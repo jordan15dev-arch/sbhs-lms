@@ -19,14 +19,14 @@ import { prisma } from "@/lib/prisma";
 import { getQueryClient } from "@/lib/query-client";
 import { parseRoles } from "@/lib/roles";
 
-import { enrollInCourse } from "./actions";
+import { enrollInSubject } from "./actions";
 
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;
 
-/** Course catalogue for students: published courses only. */
-export default async function BrowseCoursesPage() {
+/** Subject catalogue for students: published subjects only. */
+export default async function BrowseSubjectsPage() {
   // The session check reads the clock (token expiry), which is unstable
   // during prerendering — stop the static shell here.
   await connection();
@@ -38,12 +38,12 @@ export default async function BrowseCoursesPage() {
   });
 
   if (!session) {
-    redirect("/auth/sign-in?redirectTo=/dashboard/student/courses");
+    redirect("/auth/sign-in?redirectTo=/dashboard/student/subjects");
   }
 
   const isStudent = parseRoles(session.user.role).includes("student");
 
-  const courses = await prisma.course.findMany({
+  const subjects = await prisma.subject.findMany({
     where: { published: true },
     orderBy: { createdAt: "asc" },
     include: {
@@ -61,16 +61,16 @@ export default async function BrowseCoursesPage() {
   return (
     <main className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg">Browse courses</h2>
+        <h2 className="text-lg">Browse subjects</h2>
         <p className="text-sm text-muted-foreground">
           Enroll to start tracking your progress.
         </p>
       </div>
 
-      {courses.length === 0 ? (
+      {subjects.length === 0 ? (
         <Empty className="w-full">
           <EmptyHeader>
-            <EmptyTitle>No courses published yet</EmptyTitle>
+            <EmptyTitle>No subjects published yet</EmptyTitle>
             <EmptyDescription>
               Check back soon — teachers are still writing material.
             </EmptyDescription>
@@ -78,32 +78,32 @@ export default async function BrowseCoursesPage() {
         </Empty>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {courses.map((course) => {
-            const lessonCount = course.modules.reduce(
+          {subjects.map((subject) => {
+            const lessonCount = subject.modules.reduce(
               (total, module) => total + module.lessons.length,
               0
             );
-            const enrolled = course.enrollments.length > 0;
+            const enrolled = subject.enrollments.length > 0;
 
             return (
-              <Card key={course.id}>
+              <Card key={subject.id}>
                 <CardHeader>
-                  <CardTitle>{course.title}</CardTitle>
+                  <CardTitle>{subject.title}</CardTitle>
                   <CardDescription>
-                    {course.teacher.name} · {lessonCount} lessons
+                    {subject.teacher.name} · {lessonCount} lessons
                   </CardDescription>
                 </CardHeader>
 
-                {course.description ? (
-                  <CardContent>{course.description}</CardContent>
+                {subject.description ? (
+                  <CardContent>{subject.description}</CardContent>
                 ) : null}
 
                 <CardFooter className="justify-between gap-2">
                   {enrolled ? (
                     <Badge variant="secondary">Enrolled</Badge>
                   ) : isStudent ? (
-                    <form action={enrollInCourse}>
-                      <input type="hidden" name="courseId" value={course.id} />
+                    <form action={enrollInSubject}>
+                      <input type="hidden" name="subjectId" value={subject.id} />
                       <Button type="submit">Enroll</Button>
                     </form>
                   ) : (

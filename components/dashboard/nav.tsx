@@ -14,7 +14,7 @@ export function DashboardNav() {
 
   const links = [
     { href: "/dashboard", label: "Overview" },
-    { href: "/dashboard/student/courses", label: "Browse courses" }
+    { href: "/dashboard/student/subjects", label: "Browse subjects" }
   ];
 
   return (

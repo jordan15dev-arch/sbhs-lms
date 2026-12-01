@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { CourseCard } from "@/components/dashboard/course-card";
+import { SubjectCard } from "@/components/dashboard/subject-card";
 import { ContinueCard } from "@/components/dashboard/continue-card";
 import { NoEnrollments } from "@/components/dashboard/no-enrollments";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -18,7 +18,7 @@ export const instant = false;
 
 /**
  * Student home: summary stats, a "continue learning" card, and the
- * enrolled-courses grid (or an empty state with a browse CTA).
+ * enrolled-subjects grid (or an empty state with a browse CTA).
  *
  * The layout above already gates on session; this page additionally checks
  * that the visitor actually holds the student role.
@@ -49,7 +49,7 @@ export default async function StudentDashboardPage() {
       {/* Summary stats */}
       <section aria-label="Summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
-          label="Courses enrolled"
+          label="Subjects enrolled"
           value={data.stats.enrolled}
         />
         <StatCard
@@ -71,7 +71,7 @@ export default async function StudentDashboardPage() {
         />
       </section>
 
-      {data.courses.length === 0 ? (
+      {data.subjects.length === 0 ? (
         <NoEnrollments />
       ) : (
         <>
@@ -81,13 +81,13 @@ export default async function StudentDashboardPage() {
             </section>
           ) : null}
 
-          <section aria-label="Enrolled courses" className="flex flex-col gap-4">
+          <section aria-label="Enrolled subjects" className="flex flex-col gap-4">
             <h2 className="text-sm font-medium text-muted-foreground">
-              My courses
+              My subjects
             </h2>
             <div className="grid gap-4 md:grid-cols-2">
-              {data.courses.map((course) => (
-                <CourseCard key={course.id} course={course} />
+              {data.subjects.map((subject) => (
+                <SubjectCard key={subject.id} subject={subject} />
               ))}
             </div>
           </section>

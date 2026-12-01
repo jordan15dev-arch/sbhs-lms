@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 
-export type CourseCardData = {
+export type SubjectCardData = {
   id: string;
   title: string;
   teacherName: string;
@@ -12,10 +12,10 @@ export type CourseCardData = {
 };
 
 export type ContinueItem = {
-  courseId: string;
-  courseTitle: string;
+  subjectId: string;
+  subjectTitle: string;
   lessonTitle: string;
-  /** 1-based position of the lesson across the whole course. */
+  /** 1-based position of the lesson across the whole subject. */
   lessonNumber: number;
   total: number;
 };
@@ -27,7 +27,7 @@ export type StudentDashboardData = {
     streakDays: number;
     averageCompletion: number;
   };
-  courses: CourseCardData[];
+  subjects: SubjectCardData[];
   continueItem: ContinueItem | null;
 };
 
@@ -82,7 +82,7 @@ function streakDays(days: Set<string>): number {
  * Everything the student dashboard renders, from a single enrollment query.
  *
  * Progress is computed, never stored: completed lessons ÷ total lessons in
- * the course.
+ * the subject.
  */
 export async function getStudentDashboard(
   studentId: string
@@ -90,7 +90,7 @@ export async function getStudentDashboard(
   const enrollments = await prisma.enrollment.findMany({
     where: { studentId },
     include: {
-      course: {
+      subject: {
         include: {
           teacher: { select: { name: true } },
           modules: {
@@ -110,10 +110,10 @@ export async function getStudentDashboard(
   });
 
   const allCompletedAt: Date[] = [];
-  const courses: CourseCardData[] = [];
+  const subjects: SubjectCardData[] = [];
 
   for (const enrollment of enrollments) {
-    const lessons = enrollment.course.modules.flatMap((m) => m.lessons);
+    const lessons = enrollment.subject.modules.flatMap((m) => m.lessons);
     const completedIds = new Set(enrollment.lessonProgress.map((p) => p.lessonId));
 
     for (const progress of enrollment.lessonProgress) {
@@ -122,10 +122,10 @@ export async function getStudentDashboard(
 
     const completed = lessons.filter((l) => completedIds.has(l.id)).length;
 
-    courses.push({
-      id: enrollment.course.id,
-      title: enrollment.course.title,
-      teacherName: enrollment.course.teacher.name,
+    subjects.push({
+      id: enrollment.subject.id,
+      title: enrollment.subject.title,
+      teacherName: enrollment.subject.teacher.name,
       completed,
       total: lessons.length,
       percent:
@@ -136,7 +136,7 @@ export async function getStudentDashboard(
   }
 
   // "Continue where you left off": the first incomplete lesson of the most
-  // recently active course (falls back to the newest enrollment).
+  // recently active subject (falls back to the newest enrollment).
   let continueItem: ContinueItem | null = null;
   const withActivity = [...enrollments].sort((a, b) => {
     const lastA = a.lessonProgress.reduce(
@@ -151,7 +151,7 @@ export async function getStudentDashboard(
   });
 
   for (const enrollment of withActivity) {
-    const lessons = enrollment.course.modules.flatMap((m) => m.lessons);
+    const lessons = enrollment.subject.modules.flatMap((m) => m.lessons);
     const completedIds = new Set(
       enrollment.lessonProgress.map((p) => p.lessonId)
     );
@@ -159,8 +159,8 @@ export async function getStudentDashboard(
 
     if (index !== -1) {
       continueItem = {
-        courseId: enrollment.course.id,
-        courseTitle: enrollment.course.title,
+        subjectId: enrollment.subject.id,
+        subjectTitle: enrollment.subject.title,
         lessonTitle: lessons[index].title,
         lessonNumber: index + 1,
         total: lessons.length
@@ -170,7 +170,7 @@ export async function getStudentDashboard(
   }
 
   const daySet = completedDays(allCompletedAt);
-  const percents = courses.map((course) => course.percent);
+  const percents = subjects.map((subject) => subject.percent);
 
   return {
     stats: {
@@ -182,7 +182,7 @@ export async function getStudentDashboard(
           ? 0
           : Math.round(percents.reduce((sum, p) => sum + p, 0) / percents.length)
     },
-    courses,
+    subjects,
     continueItem
   };
 }

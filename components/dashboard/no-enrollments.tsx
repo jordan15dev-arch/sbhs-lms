@@ -19,7 +19,7 @@ export function NoEnrollments() {
         <EmptyMedia variant="icon">
           <BookOpenIcon aria-hidden />
         </EmptyMedia>
-        <EmptyTitle>No courses yet</EmptyTitle>
+        <EmptyTitle>No subjects yet</EmptyTitle>
         <EmptyDescription>
           No enrollments yet. Browse the catalogue to find something to
           learn.
@@ -28,9 +28,9 @@ export function NoEnrollments() {
       <EmptyContent>
         <Button
           nativeButton={false}
-          render={<Link href="/dashboard/student/courses" />}
+          render={<Link href="/dashboard/student/subjects" />}
         >
-          Browse courses
+          Browse subjects
         </Button>
       </EmptyContent>
     </Empty>

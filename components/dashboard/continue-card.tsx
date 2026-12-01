@@ -12,7 +12,7 @@ import type { ContinueItem } from "@/lib/dashboard/student";
 
 /**
  * "Continue where you left off" — the next incomplete lesson in the student's
- * most recently active course. No link yet: the lesson viewer ships in the
+ * most recently active subject. No link yet: the lesson viewer ships in the
  * next iteration, so this stays informational for now.
  */
 export function ContinueCard({ item }: { item: ContinueItem }) {
@@ -24,7 +24,7 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
           Continue learning
         </CardTitle>
         <CardDescription>
-          {item.courseTitle} · Lesson {item.lessonNumber} of {item.total}
+          {item.subjectTitle} · Lesson {item.lessonNumber} of {item.total}
         </CardDescription>
       </CardHeader>
       <CardContent className="text-sm">

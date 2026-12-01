@@ -59,7 +59,7 @@ export default async function OnboardingRolePage() {
               <GraduationCapIcon className="size-6 text-muted-foreground" />
               <CardTitle>I&apos;m a Teacher</CardTitle>
               <CardDescription>
-                Create and manage courses, and track your students.
+                Create and manage subjects, and track your students.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -79,7 +79,7 @@ export default async function OnboardingRolePage() {
               <SchoolIcon className="size-6 text-muted-foreground" />
               <CardTitle>I&apos;m a Student</CardTitle>
               <CardDescription>
-                Enroll in courses and follow your learning progress.
+                Enroll in subjects and follow your learning progress.
               </CardDescription>
             </CardHeader>
             <CardContent>
