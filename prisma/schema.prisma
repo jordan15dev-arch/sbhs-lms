@@ -36,6 +36,11 @@ model User {
   passkeys    Passkey[]
   memberships Member[]
   invitations Invitation[]
+
+  // LMS domain: courses taught vs. courses taken. A user may hold both
+  // roles, so these are independent of `role`.
+  courses     Course[]
+  enrollments Enrollment[]
 }
 
 model Session {
@@ -175,4 +180,75 @@ model Invitation {
 
   @@index([organizationId])
   @@index([email])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  published   Boolean  @default(false)
+  teacherId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teacher     User         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  modules     Module[]
+  enrollments Enrollment[]
+
+  @@index([published])
+  @@index([teacherId])
+}
+
+model Module {
+  id       String   @id @default(cuid())
+  title    String
+  position Int
+  courseId String
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@unique([courseId, position])
+}
+
+model Lesson {
+  id       String  @id @default(cuid())
+  title    String
+  position Int
+  // Markdown body — read by the lesson viewer in a later iteration.
+  content  String?
+  moduleId String
+
+  module   Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+
+  @@unique([moduleId, position])
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  studentId  String
+  courseId   String
+  enrolledAt DateTime @default(now())
+
+  student       User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonProgress LessonProgress[]
+
+  @@unique([studentId, courseId])
+  @@index([courseId])
+}
+
+model LessonProgress {
+  id           String   @id @default(cuid())
+  enrollmentId String
+  lessonId     String
+  completedAt  DateTime @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  // Powers the dashboard's "day streak" stat.
+  @@index([completedAt])
 }

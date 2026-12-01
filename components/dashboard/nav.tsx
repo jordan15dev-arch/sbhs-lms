@@ -1,0 +1,43 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { cn } from "@/lib/utils";
+
+/**
+ * Section nav for the dashboard shell. Highlighting the current route needs
+ * the pathname, so this is the one client piece of the layout.
+ */
+export function DashboardNav() {
+  const pathname = usePathname();
+
+  const links = [
+    { href: "/dashboard", label: "Overview" },
+    { href: "/dashboard/student/courses", label: "Browse courses" }
+  ];
+
+  return (
+    <nav className="flex flex-wrap items-center gap-4">
+      {links.map((link) => {
+        const active =
+          link.href === "/dashboard"
+            ? pathname === link.href
+            : pathname.startsWith(link.href);
+
+        return (
+          <Link
+            key={link.href}
+            className={cn(
+              "text-sm underline-offset-4 hover:underline",
+              active && "font-medium text-foreground underline"
+            )}
+            href={link.href}
+          >
+            {link.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
