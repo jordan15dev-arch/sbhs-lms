@@ -70,7 +70,7 @@ The smallest complete loop: author → submit → grade → weighted grade → f
 
 **B — File uploads through object storage.**
 
-Same spine, but materials and submitted work are PDFs/images via Vercel Blob or S3. Truer to school paperwork, but adds a storage account, upload permissions and size limits before anything is testable. Deferred; additive.
+Same spine, but materials and submitted work are PDFs/images via Cloudinary (chosen; `next-cloudinary` is already installed). Uploads are signed server-side and scoped per user/assessment, with a MIME allowlist and size cap. Truer to school paperwork, but adds storage config, upload permissions and size limits before anything is testable. Deferred; additive.
 
 **C — Interactive quiz engine with question/choice/attempt tables and auto-scoring.**
 

@@ -1206,7 +1206,7 @@ All actions except `markLessonRead` use the `(prevState, formData)` shape; ids c
 
 ## 11. Follow-ups (not this milestone)
 
-- Real file uploads (Approach B). The unused `next-cloudinary` dependency is already in `package.json`; remove it until then, or keep it only if Approach B is starting now.
+- Real file uploads (Approach B). `next-cloudinary` is already in `package.json` and is kept for this milestone: signed server uploads for student submissions and lesson/module materials, scoped per user/assessment, with a MIME allowlist and size cap. Not implemented in Milestone 1.
 - Interactive quizzes with auto-scoring (Approach C).
 - Notifications for upcoming and overdue work.
 - Reopen/reconsider a finalized term with an audit trail.
