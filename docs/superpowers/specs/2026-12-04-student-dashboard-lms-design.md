@@ -167,6 +167,7 @@ Rules:
 - LESSON requires `lessonId` and `moduleId`.
 - MODULE requires `moduleId`, no `lessonId`.
 - TERM requires neither and `type` must be `EXAM`.
+- `EXAM` is only allowed with `TERM` scope; `LESSON` and `MODULE` use `ACTIVITY`, `QUIZ` or `ASSIGNMENT`.
 - At most one TERM assessment per `subjectTermId` (partial unique index).
 - `maxScore > 0`.
 - A submission score must be between 0 and `maxScore`.
@@ -270,7 +271,7 @@ A teacher finalizes a subject-term for the whole class at once.
 
 Preconditions:
 
-1. No `SUBMITTED` submission in the term has a null score.
+1. No submission in the term has `status = SUBMITTED` (ungraded submitted work blocks finalization).
 2. Every category with a nonzero weight has at least one assessment in the term. Return a specific error telling the teacher to add an assessment or set that weight to 0.
 3. Weights sum to 100.
 4. The term is not already finalized.
@@ -341,7 +342,7 @@ Admin can open any subject. Teachers can open only subjects where `subject.teach
 
 ## 14. Current-term rule
 
-There is no school-calendar table this milestone. The current term is the first non-finalized term in the order `PRELIM → MIDTERM → FINALS`. If all three are finalized, the current term is `FINALS`. Term tabs always expose all three terms.
+There is no school-calendar table this milestone. The current term is the first non-finalized term in the order `PRELIM → MIDTERM → FINALS`. A missing `SubjectTerm` row counts as non-finalized, so the UI synthesizes all three terms and defaults a missing row to 20/20/30/30. If all three are finalized, the current term is `FINALS`. Term tabs always expose all three terms.
 
 ## 15. Seed and sample data
 
@@ -397,8 +398,9 @@ These were resolved with the design reviewer and are final for this milestone:
 
 ## 18. Verification
 
-- `tsx --test` unit tests for status derivation and grade computation:
+- `tsx --test` unit tests for status derivation, current term and grade computation:
   - every display status, including null due dates;
+  - current term with missing rows, unsorted input, and all three finalized;
   - provisional grade with partial categories and renormalization;
   - no graded work returns null;
   - final grade with missing/draft items as zero;

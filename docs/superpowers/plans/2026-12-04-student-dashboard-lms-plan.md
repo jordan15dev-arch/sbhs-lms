@@ -27,7 +27,7 @@ Once that loop works, the other seven Grade 10 subjects need seed content and a 
 - `Term`, `AssessmentScope`, `AssessmentType`, `StoredSubmissionStatus` enums.
 - `SubjectTerm`, `Assessment`, `Submission`, `TermGrade` models.
 - `Module.term` and its new unique key.
-- Check constraints for weights, scores and assessment scope/parent consistency.
+- Check constraints for weights, scores, assessment scope/parent consistency and the scope/type pairing.
 
 **Domain layer**
 
@@ -76,13 +76,13 @@ Teacher pages come before student pages on purpose: real content and grades must
 ### Tasks
 
 1. Confirm a clean working tree except for this plan and the spec. Commit them on a feature branch, e.g. `feat/lms-terms-assessments`.
-2. Run the current baseline:
+2. Run the current baseline (note: `npm run build` runs `prisma generate && prisma migrate deploy && next build`, so `DATABASE_URL` must be reachable):
    ```powershell
    npm run lint
    npm run build
    ```
    Record any pre-existing failures; do not fix unrelated ones.
-3. Confirm the database is reachable and migrations are applied:
+3. Confirm the database is reachable and migrations are applied (Prisma CLI automatically loads `prisma7.config.ts`):
    ```powershell
    npx prisma migrate status
    ```
@@ -303,12 +303,13 @@ ALTER TABLE "Submission"
   ADD CONSTRAINT "Submission_score_check"
   CHECK ("score" IS NULL OR "score" >= 0);
 
--- Scope/parent consistency.
+-- Scope/parent consistency and the scope/type rule:
+-- LESSON/MODULE use ACTIVITY, QUIZ or ASSIGNMENT; only TERM uses EXAM.
 ALTER TABLE "Assessment"
   ADD CONSTRAINT "Assessment_scope_parent_check"
   CHECK (
-    ("scope" = 'LESSON' AND "lessonId" IS NOT NULL AND "moduleId" IS NOT NULL) OR
-    ("scope" = 'MODULE' AND "lessonId" IS NULL AND "moduleId" IS NOT NULL) OR
+    ("scope" = 'LESSON' AND "lessonId" IS NOT NULL AND "moduleId" IS NOT NULL AND "type" <> 'EXAM') OR
+    ("scope" = 'MODULE' AND "lessonId" IS NULL AND "moduleId" IS NOT NULL AND "type" <> 'EXAM') OR
     ("scope" = 'TERM' AND "lessonId" IS NULL AND "moduleId" IS NULL AND "type" = 'EXAM')
   );
 
@@ -318,7 +319,7 @@ CREATE UNIQUE INDEX "Assessment_one_term_exam"
   WHERE "scope" = 'TERM';
 ```
 
-> A `CHECK` constraint cannot query `Assessment.maxScore`. The upper bound is enforced in `gradeSubmission`; the database guarantees only non-negative scores. If an extra guard is wanted, add an `AFTER INSERT/UPDATE` trigger, but do not block the milestone on it.
+> A `CHECK` constraint cannot query `Assessment.maxScore`, and `Assessment_scope_parent_check` only verifies nullability and the scope/type pairing, not cross-table ownership. Upper bounds (`0 < maxScore <= 9999.99`, `0 <= score <= maxScore`) and relational parent consistency (`module.subjectId === subjectTerm.subjectId`, `module.term === subjectTerm.term`, `lesson.moduleId === moduleId`) are enforced in the server actions. If an extra DB guard is wanted, add an `AFTER INSERT/UPDATE` trigger, but do not block the milestone on it.
 
 Then apply:
 
@@ -326,6 +327,8 @@ Then apply:
 npx prisma migrate dev
 npx prisma generate
 ```
+
+After it applies, run `npx prisma migrate dev` once more and confirm it does not try to drop `Assessment_one_term_exam` (Prisma cannot model a partial unique index). If it does report drift on that index, apply raw-SQL migrations with `npx prisma migrate deploy` and reserve `migrate dev` for schema-only changes.
 
 ### 1.5 Migration notes
 
@@ -356,7 +359,7 @@ Replace the `SUBJECTS` array with:
 
 | Title | Legacy titles to upgrade in place |
 | --- | --- |
-| English 10 | `English` |
+| English 10 | `English`, `Introduction to Web Development` |
 | Filipino 10 | — |
 | Mathematics 10 | `Mathematics`, `Foundations of Algebra` |
 | Science 10 | `Science`, `Biology: Cells and Systems` |
@@ -365,7 +368,7 @@ Replace the `SUBJECTS` array with:
 | TLE 10 | — |
 | Values Education 10 | — |
 
-Keep the unpublished draft subject untouched. Do not delete legacy rows: `LessonProgress` cascades from lessons.
+Keep the unpublished draft subject untouched. Do not delete legacy rows: `LessonProgress` cascades from lessons. Note that on an existing dev database, legacy `Science` had 2×4 lessons while `Science 10` Prelim has 3/3/2 lessons, so upgraded databases will retain the 4th lesson in Modules 1 and 2 unless reset.
 
 ### 2.2 Term-aware content
 
@@ -394,25 +397,26 @@ type SeedModule = {
 Science 10 content:
 
 - **Prelim**
-  - Module 1 · Scientific Method — 3 lessons; one ACTIVITY and one QUIZ; one MODULE assessment.
-  - Module 2 · Matter — 3 lessons; one ASSIGNMENT; one MODULE assessment.
-  - Module 3 · Energy — 2 lessons; one ACTIVITY; one MODULE assessment.
+  - Module 1 · Scientific Method — 3 lessons; lesson-level ACTIVITY and QUIZ; one module-level QUIZ.
+  - Module 2 · Matter — 3 lessons; lesson-level ASSIGNMENT; one module-level ACTIVITY.
+  - Module 3 · Energy — 2 lessons; lesson-level ACTIVITY; one module-level QUIZ.
   - Term exam (scope TERM, type EXAM, max 100).
-- **Midterm** — one module with 2 lessons, one lesson-level quiz, one module-level activity, term exam.
-- **Finals** — one module with 2 lessons, one lesson-level assignment, term exam.
+- **Midterm** — one module with 2 lessons; lesson-level QUIZ; module-level ACTIVITY; term exam.
+- **Finals** — one module with 2 lessons; lesson-level ASSIGNMENT; term exam.
 
-Due offsets: mix past (`-3`, `-1`) and future (`+2`, `+5`) so students see Missed, Overdue, Pending grading and Not started in the demo.
+Due offsets: mix past (`-3`, `-1`) and future (`+2`, `+5`) so students see Missed, Overdue, Pending grading and Not started in the demo. Seed at least one `SUBMITTED` (ungraded) submission in Prelim so Pending grading actually appears.
 
 Other seven subjects: created/published, no modules. `ensureSubjectTerms` still creates their three weight rows.
 
 ### 2.3 Idempotent upserts
 
-- Subjects: find by new title, else by legacy title, else create. Update title/description/published.
+- Teacher: in `seedTeacher()`, set `role: "teacher"` when creating `teacher@example.com`. If an existing row has `role` null/empty or a role list that does not include `teacher`, add `teacher` (preserve any existing roles such as `admin`) so signing in lands on `/dashboard/teacher` instead of `/onboarding/role`.
+- Subjects: find by new title, else by legacy title, else create. Update title/description/published. **Do not early-return** when `existing` matches by title — continue to upsert `SubjectTerm` rows, modules, lessons, and assessments so re-runs populate missing terms/assessments.
 - SubjectTerms: upsert on `(subjectId, term)`. Never overwrite weights or `finalizedAt` on update.
 - Modules: match on `(subjectId, term, position)`; update title; create if missing. Never delete extra modules.
 - Lessons: match on `(moduleId, position)`; update title/content; create if missing. Never delete.
-- Assessments: match on `(subjectTermId, scope, title)`; update fields; create if missing. Never delete. This is the only place the seed needs a lookup because there is no unique title constraint.
-- Demo student: keep the existing email argument. Enroll idempotently. For a few graded assessments, `upsert` on `(assessmentId, studentId)` with status `GRADED`, score, feedback, `gradedById` = teacher.
+- Assessments: match `TERM` exams on `(subjectTermId, scope)` (matching `Assessment_one_term_exam`) and `MODULE`/`LESSON` assessments on `(subjectTermId, scope, moduleId, lessonId, title)`; update fields; create if missing. Never delete.
+- Demo student: keep the existing email argument. Update `seedStudentProgress` titles from `"English"`, `"Mathematics"`, `"Science"` to `"English 10"`, `"Mathematics 10"`, `"Science 10"`. Enroll `Science 10` idempotently even if other subjects have 0 modules on a fresh DB. Seed the graded submissions in **Prelim** so the current-term card shows a non-null provisional grade, and seed one `SUBMITTED` submission in Prelim so the teacher dashboard and student list show Pending grading. For each, `upsert` on `(assessmentId, studentId)`; graded rows use status `GRADED`, score, feedback, `gradedById` = teacher.
 
 ### 2.4 Command
 
@@ -429,7 +433,7 @@ Run both twice and diff the console output; the second run must report existing 
 - Science 10 has 5 modules across three terms and one term exam per term.
 - Every subject has three `SubjectTerm` rows with weights 20/20/30/30.
 - Re-running the seed produces no duplicates.
-- The demo student has graded submissions that produce a non-null provisional grade.
+- The demo student has Prelim graded submissions that produce a non-null provisional grade, plus one submitted-but-ungraded item.
 
 ---
 
@@ -440,6 +444,7 @@ Run both twice and diff the console output; the second run must report existing 
 - `lib/lms/terms.ts`
 - `lib/lms/assessment-status.ts`
 - `lib/lms/grades.ts`
+- `lib/lms/terms.test.ts`
 - `lib/lms/assessment-status.test.ts`
 - `lib/lms/grades.test.ts`
 - `package.json` (`test` script)
@@ -456,7 +461,7 @@ export function isTermValue(value: string): value is TermValue;
 export function currentTerm(terms: { term: TermValue; finalizedAt: Date | null }[]): TermValue;
 ```
 
-`currentTerm` returns the first non-finalized term in order, or `FINALS` when all are finalized.
+`currentTerm` iterates `TERM_ORDER` rather than trusting the input order. A missing term counts as non-finalized; an empty array returns `PRELIM`; `FINALS` is returned only when all three terms are present and finalized.
 
 ### 3.2 Status derivation
 
@@ -482,7 +487,7 @@ export function deriveDisplayStatus(input: {
 }): DisplayStatus;
 ```
 
-Rules exactly as in the spec §9. A null `dueAt` never produces Missed, Overdue or Submitted late.
+Rules exactly as in the spec §9. A null `dueAt` never produces Missed, Overdue or Submitted late. Treat `now <= dueAt` as before due (`NOT_STARTED` / `IN_PROGRESS`) and `now > dueAt` as past due (`MISSED` / `OVERDUE`); for `SUBMITTED`, treat `dueAt === null || submittedAt === null || submittedAt <= dueAt` as `PENDING_GRADING`.
 
 Also export `displayStatusLabel(status): string` and a badge variant map for the UI.
 
@@ -533,17 +538,25 @@ Implementation notes:
 - Use `score !== null` to detect graded work; zero is valid.
 - Compute percentages with plain numbers; round only at the end.
 - `round2(value)` = `Math.round(value * 100) / 100`.
-- Provisional returns `grade: null` when nothing is graded.
-- Final returns a number; if a category has no items and zero weight, its percent is `null`.
+- Provisional returns `grade: null` when nothing is graded **or** when `activeWeightSum === 0` (e.g., graded work exists only in a `0`-weight category — never divide by zero).
+- Final returns a number; if a category has no items and zero weight, its percent is `null`. Guard `possible === 0` if a nonzero-weight category has no items instead of returning `NaN`.
 - Export `formatGrade(value: number | null): string` → `"—"` or one decimal, e.g. `"88.5"`.
 
 ### 3.4 Tests
+
+`terms.test.ts` covers:
+
+- empty input returns `PRELIM`;
+- unsorted input is resolved by `TERM_ORDER`;
+- a missing `PRELIM` row is treated as current even when `MIDTERM` exists;
+- first non-finalized term wins;
+- all three finalized returns `FINALS`.
 
 `assessment-status.test.ts` covers:
 
 - no row, before and after due;
 - draft before and after due;
-- submitted before due, on the due instant, and after due;
+- submitted before due, on the due instant (`now === dueAt` / `submittedAt === dueAt`), and after due;
 - graded (late or not);
 - null due date for every stored status.
 
@@ -553,6 +566,7 @@ Implementation notes:
 - one category with one graded item → that category's percent;
 - partial categories renormalize;
 - nothing graded → null;
+- graded item only in a `0`-weight category → `null` (no division by zero);
 - provisional ignores ungraded items but counts a graded zero;
 - final counts missing items as zero;
 - final with a zero-weight category and no assessments;
@@ -562,7 +576,7 @@ Implementation notes:
 `package.json`:
 
 ```json
-"test": "tsx --test lib/lms/assessment-status.test.ts lib/lms/grades.test.ts"
+"test": "tsx --test lib/lms/terms.test.ts lib/lms/assessment-status.test.ts lib/lms/grades.test.ts"
 ```
 
 Explicit file paths avoid Windows glob differences.
@@ -590,28 +604,29 @@ Use `auth.api.getSession({ headers: await headers() })` inside actions; pages ma
 
 ```ts
 export type AccessFailure = "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND";
+export type AccessResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; reason: AccessFailure };
 
-export async function requireSession(): Promise<Session>;
+export async function requireSession(): Promise<AccessResult<Session>>;
 
-/** Teacher owner or admin. Returns the subject. */
-export async function requireSubjectManager(subjectId: string): Promise<{
-  session: Session;
-  subject: Subject;
-}>;
+/** Teacher owner or admin. */
+export async function requireSubjectManager(subjectId: string): Promise<
+  AccessResult<{ session: Session; subject: Subject }>
+>;
 
 /** Student with an enrollment in the subject. */
-export async function requireStudentEnrollment(subjectId: string): Promise<{
-  session: Session;
-  subject: Subject;
-  enrollment: Enrollment;
-}>;
+export async function requireStudentEnrollment(subjectId: string): Promise<
+  AccessResult<{ session: Session; subject: Subject; enrollment: Enrollment }>
+>;
 ```
 
 Implementation details:
 
 - Read the session once per call; do not trust ids from form data.
-- `requireSubjectManager` lets `admin` through regardless of `teacherId`.
-- Access helpers throw a typed error or return a discriminated union. Pages catch and call `notFound()` / `redirect()`; actions return `{ error }`.
+- `requireSubjectManager` requires `hasAnyRole(session.user.role, ["teacher", "admin"])` and lets `admin` through regardless of `teacherId`.
+- `requireStudentEnrollment` requires `parseRoles(session.user.role).includes("student")` and an existing `Enrollment` for `(session.user.id, subjectId)`.
+- Expected access failures are values, not exceptions: return `{ ok: false, reason }`. Pages translate `UNAUTHENTICATED` to sign-in, `NOT_FOUND` to `notFound()`, and `FORBIDDEN` to `redirect(...)`; actions return `{ ok: false, error }`. Use one `accessErrorMessage(reason)` helper so the copy is not duplicated.
 - Put no UI copy in these helpers.
 
 ### 4.2 Student queries
@@ -619,27 +634,29 @@ Implementation details:
 `getStudentDashboard(studentId)` — extend the existing function in `lib/dashboard/student.ts`:
 
 - Keep stats, streak, completion and continue-learning.
-- For each enrollment, load the current `SubjectTerm` and its assessments plus the student's submissions, then compute the provisional/final grade.
-- Add `currentTerm` and `termGrade` to `SubjectCardData`.
+- Order `modules` by `[{ term: "asc" }, { position: "asc" }]` so `PRELIM → MIDTERM → FINALS` never interleave, and include `moduleId` and `lessonId` in `ContinueItem` so `ContinueCard` links directly to the lesson.
+- For each enrollment, build a three-term view from `TERM_ORDER`, synthesizing a default unfinalized row (20/20/30/30) for any missing `SubjectTerm`, then resolve `currentTerm` from that view. If finalized, read the student's snapshotted `TermGrade` row (`null` if enrolled after finalization — never recompute `0`); otherwise load the term's assessments and the student's submissions and call `computeProvisional`.
+- Add `currentTerm`, `isFinalized`, and `termGrade` to `SubjectCardData`.
+- This resolves the current term and grade per enrollment. With eight subjects the query count is bounded and acceptable; if it grows, group the term/submission lookups into one query per student.
 
 `getStudentSubjectPage(studentId, subjectId, term)`:
 
 - Verify enrollment.
-- Subject, teacher, all `SubjectTerm` rows.
-- Modules for the selected term with lessons and assessments.
+- Subject, teacher, and all three terms synthesized from `TERM_ORDER` (a missing `SubjectTerm` row defaults to 20/20/30/30 unfinalized with no assessments — do not mutate DB on student reads).
+- Modules for the selected term with lessons and `MODULE`/`LESSON` assessments; load `TERM`-scope exam separately for the term examination card while including it in grade math and score history.
 - Student's submissions for those assessments.
-- `TermGrade` if finalized.
+- `TermGrade` if finalized (safely parse `weights` JSON at runtime).
 - Derived per-assessment display status.
 - Score history for the term.
 
-`getStudentModulePage(studentId, moduleId)`:
+`getStudentModulePage(studentId, subjectId, moduleId)`:
 
-- Verify enrollment via `module.subjectId`.
+- Verify enrollment and `module.subjectId === subjectId` (`notFound()` otherwise).
 - Module, lessons, module-level assessments, own submissions.
 
-`getStudentLessonPage(studentId, lessonId)`:
+`getStudentLessonPage(studentId, subjectId, moduleId, lessonId)`:
 
-- Verify enrollment.
+- Verify enrollment, `lesson.moduleId === moduleId`, and `lesson.module.subjectId === subjectId` (`notFound()` otherwise).
 - Lesson, module, term, lesson assessments, own submissions.
 - Whether `LessonProgress` exists.
 
@@ -655,18 +672,21 @@ Implementation details:
 - Owned subjects (or all for admin).
 - For each: module counts, finalized terms, pending-grading counts.
 
+`ensureSubjectTerm(subjectId, term)`:
+
+- Manager-only lazy backfill: create a missing `SubjectTerm` with default 20/20/30/30 weights and return it. Never call this from student reads.
+
 `getTeacherTermPage(subjectId, term)`:
 
-- Subject, `SubjectTerm`, modules with lessons and assessments, submission counts, term exam, pending grading count.
-- If the `SubjectTerm` row is missing (legacy subject or direct DB insert), create it with default weights on first manager access, then continue. This keeps the term page usable without a full reseed.
+- Subject, `SubjectTerm` (via `ensureSubjectTerm`), modules with lessons and assessments, submission counts, term exam, pending grading count.
 
 `getTeacherModulePage(moduleId)` and `getTeacherLessonPage(lessonId)`:
 
-- Parent context plus assessments and counts.
+- Resolve the parent subject/term, call `ensureSubjectTerm`, then return assessments and counts. This keeps a direct link to a module or lesson usable without a full reseed.
 
 `getTeacherAssessmentPage(assessmentId)`:
 
-- Assessment, subject, term, enrolled students with their submissions and display status, derived totals.
+- Resolve the assessment's subject/term, call `ensureSubjectTerm`, then return the assessment, enrolled students with their submissions and display status, and derived totals.
 
 Use `select` deliberately; avoid loading lesson content on list pages.
 
@@ -684,6 +704,7 @@ Use `select` deliberately; avoid loading lesson content on list pages.
 
 Routes:
 
+- `app/dashboard/teacher/layout.tsx` (read the session, `export const instant = false`, `await connection()`, gate on `hasAnyRole(session.user.role, ["teacher", "admin"])`, else `redirect("/dashboard")`)
 - `app/dashboard/teacher/page.tsx` (replace the placeholder)
 - `app/dashboard/teacher/subjects/[subjectId]/page.tsx` (redirect to current term)
 - `app/dashboard/teacher/subjects/[subjectId]/terms/[term]/page.tsx`
@@ -694,6 +715,8 @@ Routes:
 - `app/dashboard/teacher/lessons/[lessonId]/actions.ts`
 - `app/dashboard/teacher/assessments/[assessmentId]/page.tsx`
 - `app/dashboard/teacher/assessments/[assessmentId]/actions.ts`
+- `lib/lms/assessment-mutations.ts` (shared `createAssessment` / `updateAssessment` implementation so term/module/lesson `actions.ts` don't duplicate it)
+- `package.json` (install `react-markdown` and `remark-gfm` in this phase, before any page imports `Markdown`)
 
 Components under `components/lms/teacher/`:
 
@@ -711,7 +734,7 @@ Shared under `components/lms/`:
 
 - `assessment-status-badge.tsx`
 - `empty-state.tsx` (reuse `components/ui/empty`)
-- `markdown.tsx` (see §7)
+- `markdown.tsx` (create it here; dependencies are installed in this phase, styling review in §7)
 
 All session-gated pages:
 
@@ -765,80 +788,101 @@ Shows:
 
 ### 5.5 Assessment page
 
-- Edit title, instructions, due date, max score (max score locked once submissions exist).
-- Type/scope/parent locked once submissions exist.
+- Edit title, instructions, due date, max score (max score and type lock once submissions exist; scope and parent `moduleId`/`lessonId` stay immutable after creation).
 - Submissions table: student name/email, display status, submitted at, score, feedback, grade form.
-- Grade form per submission: score (0..max), feedback, save. Re-grading allowed until finalize.
+- Grade form per submitted/graded submission (`IN_PROGRESS` drafts are shown as status only and cannot be graded until submitted): score (0..max), feedback, save. Re-grading allowed until finalize.
 
 ### 5.6 Server actions
 
-All return:
+Every action used with `useActionState` has the shape:
 
 ```ts
 type ActionResult = { ok: true } | { ok: false; error: string };
+
+export async function actionName(
+  prevState: ActionResult,
+  formData: FormData
+): Promise<ActionResult>;
 ```
 
-Use `useActionState` in the corresponding client form. On success call `revalidatePath` and return `{ ok: true }`; optionally `redirect` for create flows.
+Read ids and values from `formData` (hidden inputs carry ids), never trust them, and re-load the row before checking ownership or finalized state. `markLessonRead` may stay a plain `(formData: FormData) => Promise<void>` form action because it has no form state. On success call `revalidatePath` and return `{ ok: true }`; create flows may `redirect(...)` instead of returning state.
 
-**`createModule(subjectId, term, title)`**
+**`createModule(prevState, formData)`** — fields: `subjectId`, `term`, `title`
 
-1. `requireSubjectManager`.
-2. Reject if `SubjectTerm.finalizedAt` is set.
-3. Count modules for `(subjectId, term)`; reject at 18.
-4. Position = max + 1.
-5. Create; revalidate the term page.
+1. Validate `isTermValue(term)` and a non-empty `title`.
+2. `requireSubjectManager(subjectId)`; return `{ ok: false, error }` on failure.
+3. `ensureSubjectTerm(subjectId, term)`; reject if `finalizedAt` is set.
+4. Count modules for `(subjectId, term)`; reject at 18.
+5. Position = max + 1.
+6. Create; revalidate the term page and teacher dashboard.
 
-**`updateModule(moduleId, title)`** — manager; not finalized.
+**`updateModule(prevState, formData)`** — fields: `moduleId`, `title`
 
-**`createLesson(moduleId, title, content)`** — manager; not finalized; position = max + 1.
+1. Load the module; `requireSubjectManager(module.subjectId)`.
+2. Reject if the module's term is finalized; validate a non-empty `title`.
+3. Update the title; revalidate the term page, module page, and teacher dashboard.
 
-**`updateLesson(lessonId, title, content)`** — manager; not finalized.
+**`createLesson(prevState, formData)`** — fields: `moduleId`, `title`, `content`
 
-**`createAssessment(input)`**
+1. Load the module; `requireSubjectManager(module.subjectId)`.
+2. Reject if the module's term is finalized; validate a non-empty `title`.
+3. Position = max + 1 within the module.
+4. Create; revalidate the module page and teacher dashboard.
 
-1. Manager; not finalized.
-2. Validate title, `maxScore > 0`, due date parse, type.
-3. Validate scope/parent consistency.
-4. TERM scope: type must be EXAM; reject if a TERM assessment already exists.
-5. Position = max within its parent (lesson, module, or term).
-6. Create; revalidate.
+**`updateLesson(prevState, formData)`** — fields: `lessonId`, `title`, `content`
 
-**`updateAssessment(assessmentId, input)`**
+1. Load the lesson → module → subject; `requireSubjectManager`.
+2. Reject if finalized; validate a non-empty `title`.
+3. Update; revalidate the lesson page, module page, and teacher dashboard.
 
-1. Manager; not finalized.
-2. Load submission count. If > 0, ignore/reject changes to type, scope, moduleId, lessonId, maxScore.
-3. Re-validate the final scope/parent tuple.
-4. Update; revalidate.
+**`createAssessment(prevState, formData)`** — fields: `subjectTermId`, `scope`, `moduleId?`, `lessonId?`, `type`, `title`, `instructions?`, `dueAt?`, `maxScore`
 
-**`updateWeights(subjectTermId, weights)`**
+1. Load `SubjectTerm`; `requireSubjectManager(subjectTerm.subjectId)`; reject if finalized.
+2. Validate title, finite `0 < maxScore <= 9999.99` (max 2 decimals), UTC ISO due date parse (client form converts local `<input type="datetime-local">` to UTC ISO string before submit), and enum values for scope/type.
+3. Enforce scope/type: `TERM` requires `EXAM`; `LESSON` and `MODULE` require `ACTIVITY`, `QUIZ`, or `ASSIGNMENT`. Reject any other combination.
+4. Validate scope/parent consistency **and** relational ownership (`module.subjectId === subjectTerm.subjectId && module.term === subjectTerm.term`; for `LESSON`, `lesson.moduleId === moduleId`).
+5. TERM scope: reject if a TERM assessment already exists.
+6. Position = max within its parent (lesson, module, or term).
+7. Create; revalidate teacher and student subject/term paths.
 
-1. Manager; not finalized.
+**`updateAssessment(prevState, formData)`** — fields: `assessmentId`, `title`, `instructions?`, `dueAt?`, `maxScore`, `type`
+
+1. Load assessment → `SubjectTerm`; `requireSubjectManager`; reject if finalized.
+2. Keep `subjectTermId`, `scope`, `moduleId`, and `lessonId` immutable. For `TERM` scope, keep `type = EXAM`; for `LESSON`/`MODULE`, reject `type = EXAM`.
+3. Load submission count. If > 0, reject any change to `type` or `maxScore` with a specific error; the form disables both fields.
+4. Validate title, `0 < maxScore <= 9999.99`, and UTC ISO due date.
+5. Update; revalidate teacher and student subject/term/assessment paths.
+
+**`updateWeights(prevState, formData)`** — fields: `subjectTermId`, `activitiesWeight`, `quizzesWeight`, `assignmentsWeight`, `examWeight`
+
+1. Load `SubjectTerm`; `requireSubjectManager`; reject if finalized.
 2. Four non-negative integers, sum 100.
-3. Update; revalidate term and student-facing paths.
+3. Update; revalidate term, teacher dashboard, and student-facing paths.
 
-**`gradeSubmission(submissionId, score, feedback)`**
+**`gradeSubmission(prevState, formData)`** — fields: `submissionId`, `score`, `feedback`
 
-1. Manager; not finalized.
-2. Load submission + assessment; validate `0 <= score <= maxScore`.
-3. Set `status = GRADED`, `score`, `feedback`, `gradedAt`, `gradedById`.
-4. Re-grading is the same action.
-5. Revalidate the assessment page and subject/term student paths.
+1. Load submission + assessment (`subjectTerm`, `subjectId`, `term`); `requireSubjectManager`; reject if finalized.
+2. Reject if `submission.status === "IN_PROGRESS"` (only `SUBMITTED` and `GRADED` rows can be graded).
+3. Validate finite `0 <= score <= maxScore` (max 2 decimals); trim blank `feedback` to `null`.
+4. Set `status = GRADED`, `score`, `feedback`, `gradedAt`, `gradedById`.
+5. Re-grading is the same action.
+6. Revalidate `/dashboard/teacher`, `/dashboard/teacher/subjects/${subjectId}/terms/${term}`, `/dashboard/teacher/assessments/${assessmentId}`, `/dashboard/student`, `/dashboard/student/subjects/${subjectId}`, and the student assessment page.
 
-**`finalizeTerm(subjectTermId, confirmFuture)`**
+**`finalizeTerm(prevState, formData)`** — fields: `subjectTermId`, `confirmFuture` (`"on"` when checked)
 
-1. Manager; not finalized.
-2. Validate weights total 100.
-3. Query all assessments in the term with submissions.
-4. Reject if any `SUBMITTED` submission has a null score.
-5. Reject if any category with a nonzero weight has no assessments.
-6. If any `dueAt > now` and `confirmFuture !== true`, reject with a confirmation message.
-7. Load enrolled students.
-8. In a transaction:
-   - Re-read `SubjectTerm` and reject if already finalized (race guard).
-   - For each student, build `AssessmentLike[]` using their submission score or `null`; call `computeFinal`.
-   - `createMany` `TermGrade` rows.
-   - Set `finalizedAt` and `finalizedById`.
-9. Revalidate teacher and student paths.
+1. Load `SubjectTerm`; `requireSubjectManager`.
+2. Parse `confirmFuture` as `formData.get("confirmFuture") === "on"` and validate weights total 100.
+3. Run the whole operation in `prisma.$transaction(async (tx) => { ... }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })`:
+   - Re-read `SubjectTerm` with `tx` and reject if already finalized.
+   - Load **every** assessment in the term with its submissions eager-loaded (left join). Do not filter to assessments that have submissions; missing submissions count as 0.
+   - Reject if any submission has `status = "SUBMITTED"` (ungraded submitted work). Do not rely on `score === null`; `SUBMITTED` is the authoritative ungraded state.
+   - Reject if any category with a nonzero weight has no assessments.
+   - If any `dueAt > now` and `confirmFuture !== true`, reject with a confirmation message.
+   - Atomically claim finalization via `tx.subjectTerm.updateMany({ where: { id: subjectTermId, finalizedAt: null }, data: { finalizedAt: now, finalizedById } })` and reject if `count !== 1`.
+   - Load enrolled students with `tx`.
+   - For each student, build `AssessmentLike[]` using `sub?.status === "GRADED" && sub.score !== null ? Number(sub.score) : null`; call `computeFinal`.
+   - If there are enrolled students, `tx.termGrade.createMany` rows with the four category percentages, `finalGrade`, `weights`, `finalizedAt`, and `finalizedById`.
+4. Retry once on a serialization failure (`P2034`); then revalidate teacher dashboard/term/assessment and student dashboard/subject/module/lesson/assessment paths.
 
 ### 5.7 UI rules
 
@@ -847,6 +891,21 @@ Use `useActionState` in the corresponding client form. On success call `revalida
 - Finalized terms render read-only; hide or disable every form.
 - Empty term/module states explain the next action.
 - All destructive-looking actions are absent this milestone.
+
+### 5.8 Revalidation matrix
+
+| Mutation | Revalidate |
+| --- | --- |
+| `createModule` | teacher dashboard, term page |
+| `updateModule` | teacher dashboard, term page, module page |
+| `createLesson` / `updateLesson` | teacher dashboard, module page, lesson page |
+| `createAssessment` / `updateAssessment` | teacher dashboard, term page, module/lesson page, student subject/term paths |
+| `updateWeights` | teacher dashboard, term page, student subject page |
+| `gradeSubmission` | teacher dashboard, term page, assessment page, student dashboard/subject/assessment pages |
+| `finalizeTerm` | teacher dashboard, term page, assessment pages, student dashboard/subject/module/lesson/assessment paths |
+| `saveDraft` | student assessment page, student subject page |
+| `submitAssessment` | student assessment/subject pages, teacher dashboard/term/assessment pages |
+| `markLessonRead` | student dashboard, subject, module, lesson pages |
 
 ### Acceptance
 
@@ -864,8 +923,9 @@ Use `useActionState` in the corresponding client form. On success call `revalida
 
 Routes:
 
-- `app/dashboard/student/page.tsx` (update)
-- `app/dashboard/student/subjects/[subjectId]/page.tsx`
+- `app/dashboard/student/page.tsx` (update; link `SubjectCard` to `/dashboard/student/subjects/[subjectId]` and `ContinueCard` to the lesson)
+- `app/dashboard/student/subjects/page.tsx` (add link to `/dashboard/student/subjects/[subjectId]` when enrolled)
+- `app/dashboard/student/subjects/[subjectId]/page.tsx` (`searchParams: Promise<{ term?: string }>`, defaulting to `currentTerm` when omitted/invalid)
 - `app/dashboard/student/subjects/[subjectId]/actions.ts` (enrollment already exists elsewhere; add none here unless needed)
 - `app/dashboard/student/subjects/[subjectId]/modules/[moduleId]/page.tsx`
 - `app/dashboard/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]/page.tsx`
@@ -892,11 +952,11 @@ Keep the existing layout and stats. Update `SubjectCard` to show:
 - "—" when nothing is graded.
 - Existing progress bar.
 
-Continue-learning stays based on the first incomplete lesson.
+Continue-learning stays based on the first incomplete lesson and links directly to `/dashboard/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]` (removing the placeholder *"Lesson viewing arrives in the next iteration."* text). Each `SubjectCard` links to `/dashboard/student/subjects/[subjectId]`.
 
 ### 6.2 Subject page
 
-Header: subject title, teacher, term tabs.
+Header: subject title, teacher, term tabs. Tabs always render all three terms from `TERM_ORDER`; a missing `SubjectTerm` row shows the default weights and no assessments. Students switch terms with `?term=` so the subject page stays one route; teachers use `/terms/[term]` so a term page is directly shareable.
 
 Grade card:
 
@@ -928,38 +988,51 @@ Score history: graded assessments with score/max, percent and feedback link.
 
 - Title, type label, scope label, instructions, due date, max score.
 - Status badge and submitted-at.
-- If not finalized and not graded: textarea + link input; **Save draft** and **Submit**.
-- If submitted: show answer, allow edit/resubmit until graded (buttons remain).
+- If not finalized and not graded: textarea + link input. When `NOT_STARTED` or `IN_PROGRESS`, show **Save draft** and **Submit**.
+- If `SUBMITTED`: show answer, allow edit/resubmit via **Update submission** (`submitAssessment`) until graded; hide/disable **Save draft** so submitted work is not silently reverted out of the grading queue.
 - If graded: show score, percent, feedback, no form.
 - If finalized: read-only.
 - If not enrolled: redirect to the catalogue.
 
 ### 6.6 Server actions
 
-**`saveDraft(assessmentId, content, linkUrl)`**
+Both submission actions use the `(prevState, formData)` contract from §5.6 and return `ActionResult`. `markLessonRead` stays a plain form action.
 
-1. `requireStudentEnrollment` via the assessment's subject.
-2. Reject if the term is finalized or the submission is `GRADED`.
-3. Upsert the submission with `status = IN_PROGRESS`; content/link may both be empty at draft stage.
-4. Revalidate the assessment page.
+**`saveDraft(prevState, formData)`** — fields: `assessmentId`, `content`, `linkUrl`
 
-**`submitAssessment(assessmentId, content, linkUrl)`**
+1. Load the assessment → `SubjectTerm`; `requireStudentEnrollment(assessment.subjectTerm.subjectId)`.
+2. Run the read-check-write in `prisma.$transaction(async (tx) => { ... }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })`:
+   - Re-read the submission and `SubjectTerm.finalizedAt` with `tx`.
+   - Reject if finalized, or if the submission is already `SUBMITTED` or `GRADED`.
+   - Validate non-empty `linkUrl` uses `http:` or `https:` (reject `javascript:` or invalid URLs).
+   - Upsert with `status = IN_PROGRESS`; content/link may both be empty at draft stage.
+3. Retry once on a serialization failure (`P2034`); surface any other error.
+4. Revalidate the assessment page and the student subject page.
 
-1. Same guards.
-2. Require at least one of content/link.
-3. Upsert with `status = SUBMITTED`, `submittedAt = now`.
-4. Late submission is allowed and recorded by `submittedAt`; no penalty.
-5. Revalidate the assessment page and subject page.
+**`submitAssessment(prevState, formData)`** — fields: `assessmentId`, `content`, `linkUrl`
 
-**`markLessonRead(lessonId)`**
+1. Load the assessment → `SubjectTerm`; `requireStudentEnrollment(assessment.subjectTerm.subjectId)`.
+2. Run the read-check-write in a `Serializable` transaction:
+   - Re-read the submission and `SubjectTerm.finalizedAt` with `tx`.
+   - Reject if finalized or `GRADED`.
+   - Validate non-empty `linkUrl` uses `http:` or `https:`.
+   - Require at least one of trimmed `content` / `linkUrl`.
+   - Upsert with `status = SUBMITTED`, `submittedAt = now`.
+3. Late submission is allowed and recorded by `submittedAt`; no penalty.
+4. Retry once on a serialization failure (`P2034`); surface any other error.
+5. Revalidate the student assessment/subject pages **and** `/dashboard/teacher`, `/dashboard/teacher/subjects/${subjectId}/terms/${term}`, `/dashboard/teacher/assessments/${assessmentId}`.
+
+`finalizeTerm` uses the same `Serializable` isolation (§5.6), so a submission that starts before finalization either commits before the finalization check or fails/retries and then sees `finalizedAt`. This closes the late-submission race; the `updateMany` claim alone does not.
+
+**`markLessonRead(formData)`** — field: `lessonId`
 
 1. Verify enrollment via lesson → module → subject.
 2. Upsert `LessonProgress` for the enrollment/lesson.
-3. Revalidate the lesson and dashboard.
+3. Revalidate `/dashboard/student`, the subject page, the module page, and the lesson page.
 
 ### 6.7 Navigation
 
-`components/dashboard/nav.tsx` currently shows "Overview" and "Browse subjects" for everyone. Leave it unchanged unless a teacher link is needed for usability; if added, keep it role-agnostic (e.g. always show "Teaching" and let the page gate).
+`components/dashboard/nav.tsx` currently shows "Overview" and "Browse subjects" for everyone. Add a role-agnostic `"Teaching"` link to `/dashboard/teacher` (gated by `/dashboard/teacher/layout.tsx`) so dual-role `teacher+student` users can reach `/dashboard/teacher` when `/dashboard` routes them to `/dashboard/student`.
 
 ### Acceptance
 
@@ -976,13 +1049,7 @@ Score history: graded assessments with score/max, percent and feedback link.
 
 ### 7.1 Markdown rendering
 
-Add direct dependencies:
-
-```powershell
-npm install react-markdown remark-gfm
-```
-
-Create `components/lms/markdown.tsx`:
+The dependencies and `components/lms/markdown.tsx` were created in Phase 5. Use this section to review and finish the element styling (since `@tailwindcss/typography` is not installed, `prose` classes would be no-ops):
 
 ```tsx
 import ReactMarkdown from "react-markdown";
@@ -990,14 +1057,53 @@ import remarkGfm from "remark-gfm";
 
 export function Markdown({ children }: { children: string }) {
   return (
-    <div className="prose prose-sm dark:prose-invert max-w-none">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+    <div className="space-y-3 text-sm leading-relaxed">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => <h1 className="text-xl font-semibold">{children}</h1>,
+          h2: ({ children }) => <h2 className="text-lg font-semibold">{children}</h2>,
+          h3: ({ children }) => <h3 className="text-base font-semibold">{children}</h3>,
+          ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
+          ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
+              {children}
+            </a>
+          ),
+          code: ({ children }) => (
+            <code className="rounded bg-muted px-1 py-0.5 text-xs">{children}</code>
+          ),
+          pre: ({ children }) => (
+            <pre className="overflow-x-auto rounded bg-muted p-3 text-xs">{children}</pre>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="border-l-2 pl-3 text-muted-foreground">{children}</blockquote>
+          ),
+          table: ({ children }) => (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">{children}</table>
+            </div>
+          ),
+          th: ({ children }) => (
+            <th className="border-b px-2 py-1 font-medium">{children}</th>
+          ),
+          td: ({ children }) => (
+            <td className="border-b px-2 py-1 align-top">{children}</td>
+          ),
+        }}
+      >
+        {children}
+      </ReactMarkdown>
     </div>
   );
 }
 ```
-
-If Tailwind Typography is not installed, use plain spacing classes instead of `prose`, or add `@tailwindcss/typography`. Prefer plain classes to avoid another dependency.
 
 ### 7.2 Copy and states
 
@@ -1017,12 +1123,12 @@ Unit tests cover the pure logic. Add no integration framework this milestone.
 
 Use a fresh database or the seeded one.
 
-1. Sign in as `teacher@example.com`; open `/dashboard/teacher`.
+1. Sign in as `teacher@example.com` (seeded without a password — use magic link and copy the URL from the dev server console) and open `/dashboard/teacher`.
 2. Open Science 10 → Preliminary.
 3. Create a module (verify the 18-module cap by seeding if needed).
 4. Add two lessons; add a lesson activity and a module-level quiz with due dates and max scores.
 5. Edit weights: 30/20/30/20; verify the sum indicator and save.
-6. Sign in as a second browser profile (or sign out/in) as a student; enroll in Science 10.
+6. Sign up a student account (or use an existing one), run `npx tsx scripts/seed.ts student@example.com`, then sign in as that student and enroll in Science 10.
 7. Open the subject, switch terms, open a lesson, mark it read.
 8. Save a draft, then submit; verify "Pending grading".
 9. Attempt submission in a finalized term (after step 13) and verify it is blocked.
@@ -1037,6 +1143,7 @@ Use a fresh database or the seeded one.
 ### 7.5 Performance sanity
 
 - The student subject page should issue a bounded number of queries (one per level, not one per lesson).
+- The student dashboard resolves the current term and grade per enrollment. With eight subjects this is bounded; if it grows, group the term/submission lookups into one query per student.
 - Grading lists load all submissions for one assessment; acceptable for a class. Paginate later if a real class size demands it.
 - Convert Decimal values once at the query boundary.
 
@@ -1051,42 +1158,47 @@ Use a fresh database or the seeded one.
 
 ## 8. Server action contract summary
 
+All actions except `markLessonRead` use the `(prevState, formData)` shape; ids come from form data and are re-loaded and re-checked. `markLessonRead` is a plain `(formData)` form action.
+
 | Action | Actor | Guards |
 | --- | --- | --- |
 | `createModule` | owner/admin | not finalized; < 18 modules |
 | `updateModule` | owner/admin | not finalized |
 | `createLesson` / `updateLesson` | owner/admin | not finalized |
-| `createAssessment` | owner/admin | not finalized; valid scope/parent; one TERM exam |
-| `updateAssessment` | owner/admin | not finalized; scope/parent/maxScore locked after submissions |
+| `createAssessment` | owner/admin | not finalized; valid scope/parent + subject/term ownership; `EXAM` only for `TERM`; `0 < maxScore <= 9999.99`; one TERM exam |
+| `updateAssessment` | owner/admin | not finalized; `subjectTerm`/scope/parent immutable; type/maxScore locked after submissions |
 | `updateWeights` | owner/admin | not finalized; sum 100 |
-| `gradeSubmission` | owner/admin | not finalized; 0 ≤ score ≤ max |
-| `finalizeTerm` | owner/admin | not finalized; no ungraded submitted; category coverage; future confirmation |
-| `saveDraft` | enrolled student | not finalized; not graded |
-| `submitAssessment` | enrolled student | not finalized; not graded; content or link |
+| `gradeSubmission` | owner/admin | not finalized; status `SUBMITTED`/`GRADED`; `0 <= score <= maxScore` |
+| `finalizeTerm` | owner/admin | `Serializable` transaction; atomic claim; no `SUBMITTED` submissions; category coverage; future confirmation |
+| `saveDraft` | enrolled student | `Serializable` finalized check; status `NOT_STARTED`/`IN_PROGRESS`; valid `http(s)` `linkUrl` |
+| `submitAssessment` | enrolled student | `Serializable` finalized check; not graded; valid `http(s)` `linkUrl`; content or link |
 | `markLessonRead` | enrolled student | enrollment |
 
 ## 9. Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
-| `Submission` score upper bound needs the parent assessment | Enforce `0 ≤ score ≤ maxScore` in `gradeSubmission`; the DB check covers `score >= 0`. Add a trigger later if needed. |
+| `Submission` score upper bound or parent/term ownership | Enforce `0 ≤ score ≤ maxScore` and parent subject/term ownership in server actions; DB checks cover `score >= 0` and nullability. Add triggers later if needed. |
 | Prisma Decimal reaches a client component | Convert to `number`/`string` at the query boundary; never pass `Decimal` objects. |
-| Finalization race (two tabs) | Re-read `finalizedAt` inside the transaction; reject the second run. |
-| Seed duplicates assessments | Match on `(subjectTermId, scope, title)`; add a unique index later if titles must be unique. |
+| Finalization race (two tabs or late submission) | Run all precondition checks and the `updateMany({ where: { id, finalizedAt: null } })` claim inside one `Serializable` transaction; run `saveDraft`/`submitAssessment` in a `Serializable` transaction that re-reads `SubjectTerm.finalizedAt` before writing (or lock the `SubjectTerm` row with `SELECT ... FOR UPDATE`). Retry once on `P2034`. Optionally add a DB trigger rejecting submissions to finalized terms. |
+| Seed duplicates assessments | Match `TERM` on `(subjectTermId, scope)` and `MODULE`/`LESSON` on `(subjectTermId, scope, moduleId, lessonId, title)`. |
 | Existing enrollment data mixed with new subjects | Upgrade legacy titles in place; do not delete rows. Dev databases may still need a reset for a clean demo. |
 | Next 16 caching makes pages stale | `export const instant = false`, `await connection()`, `revalidatePath` after every mutation. |
-| Markdown XSS | `react-markdown` escapes HTML by default; do not enable `rehype-raw`. |
-| Time zones make a due date look wrong | Store UTC, display local; test around midnight in QA. |
+| Markdown XSS or `javascript:` links | `react-markdown` escapes HTML by default (no `rehype-raw`); validate `http:`/`https:` on `linkUrl`. |
+| Time zones make a due date look wrong | Client forms convert local `datetime-local` to UTC ISO strings before submit and format UTC back to local for edit; test around midnight in QA. |
 | Over-fetching on subject pages | Select only needed fields; avoid lesson content on lists. |
 
 ## 10. Definition of done
 
 - [ ] Migration applied; generated client updated.
 - [ ] Seed is idempotent and creates the eight Grade 10 subjects plus Science 10 content and term exams.
-- [ ] `npm test` passes for status and grade logic.
+- [ ] `npm test` passes for current-term, status and grade logic.
 - [ ] `npm run lint` and `npm run build` pass.
 - [ ] Teacher can author, weight, grade and finalize.
 - [ ] Student can enroll, read, draft, submit and see score/feedback.
+- [ ] Assessment type/scope pairing is enforced in the action and the DB check.
+- [ ] Finalization and submission use `Serializable` transactions; no late submission can land after finalization.
+- [ ] The UI synthesizes all three terms when `SubjectTerm` rows are missing.
 - [ ] Provisional grade computes and updates; final grade freezes with a snapshot.
 - [ ] All seven decisions from spec §17 are implemented.
 - [ ] Manual QA script passes.
@@ -1094,7 +1206,7 @@ Use a fresh database or the seeded one.
 
 ## 11. Follow-ups (not this milestone)
 
-- Real file uploads (Approach B).
+- Real file uploads (Approach B). The unused `next-cloudinary` dependency is already in `package.json`; remove it until then, or keep it only if Approach B is starting now.
 - Interactive quizzes with auto-scoring (Approach C).
 - Notifications for upcoming and overdue work.
 - Reopen/reconsider a finalized term with an audit trail.
