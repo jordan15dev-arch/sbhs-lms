@@ -290,6 +290,7 @@ After finalization:
 
 - No authoring, editing, grading, submission or weight changes in that subject-term.
 - Editing an already-graded score is blocked.
+- The check is atomic with the write: every such mutation runs through the same `Serializable` finalization lock as `finalizeTerm`, so a change cannot commit after finalization.
 
 ### 10.5 Editing before finalization
 

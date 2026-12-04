@@ -240,7 +240,7 @@ model Submission {
   updatedAt     DateTime               @updatedAt
 
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
-  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student    User       @relation("SubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
   gradedBy   User?      @relation("SubmissionGrader", fields: [gradedById], references: [id], onDelete: SetNull)
 
   @@unique([assessmentId, studentId])
@@ -716,6 +716,7 @@ Routes:
 - `app/dashboard/teacher/assessments/[assessmentId]/page.tsx`
 - `app/dashboard/teacher/assessments/[assessmentId]/actions.ts`
 - `lib/lms/assessment-mutations.ts` (shared `createAssessment` / `updateAssessment` implementation so term/module/lesson `actions.ts` don't duplicate it)
+- `lib/lms/term-write.ts` (`withWritableTerm` + `TermFinalizedError` / `NotFoundError`; the single finalization-lock entry point)
 - `package.json` (install `react-markdown` and `remark-gfm` in this phase, before any page imports `Markdown`)
 
 Components under `components/lms/teacher/`:
@@ -805,66 +806,74 @@ export async function actionName(
 ): Promise<ActionResult>;
 ```
 
-Read ids and values from `formData` (hidden inputs carry ids), never trust them, and re-load the row before checking ownership or finalized state. `markLessonRead` may stay a plain `(formData: FormData) => Promise<void>` form action because it has no form state. On success call `revalidatePath` and return `{ ok: true }`; create flows may `redirect(...)` instead of returning state.
+Read ids and values from `formData` (hidden inputs carry ids), never trust them, and re-load the row before checking ownership. `markLessonRead` may stay a plain `(formData: FormData) => Promise<void>` form action because it has no form state. On success call `revalidatePath` and return `{ ok: true }`; create flows may `redirect(...)` instead of returning state.
+
+**Finalization lock.** A finalized check must be atomic with the write. A plain "reject if finalized, then write" can lose to a concurrent `finalizeTerm` and violate spec §10.4 ("no changes after finalization"). Every teacher mutation below — and `saveDraft`/`submitAssessment` — runs its check and write through `withWritableTerm(subjectTermId, fn)` in `lib/lms/term-write.ts`:
+
+```ts
+export async function withWritableTerm<T>(
+  subjectTermId: string,
+  fn: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T>;
+```
+
+It opens a `Serializable` transaction, re-reads `SubjectTerm.finalizedAt` with `tx`, throws `TermFinalizedError` when set (and `NotFoundError` when the row is missing), and runs `fn` against the same `tx`. It retries once on `P2034` and re-throws any other error. Actions catch the typed errors and return `{ ok: false, error }`. `finalizeTerm` uses the same `Serializable` isolation and claim, so a mutation either commits before the finalization check or fails/retries and then sees `finalizedAt`. Do not add a second lock mechanism.
 
 **`createModule(prevState, formData)`** — fields: `subjectId`, `term`, `title`
 
 1. Validate `isTermValue(term)` and a non-empty `title`.
 2. `requireSubjectManager(subjectId)`; return `{ ok: false, error }` on failure.
-3. `ensureSubjectTerm(subjectId, term)`; reject if `finalizedAt` is set.
-4. Count modules for `(subjectId, term)`; reject at 18.
-5. Position = max + 1.
-6. Create; revalidate the term page and teacher dashboard.
+3. `const subjectTerm = await ensureSubjectTerm(subjectId, term)`.
+4. Run inside `withWritableTerm(subjectTerm.id, ...)`: count modules for `(subjectId, term)`, reject at 18, position = max + 1, create.
+5. Revalidate the term page and teacher dashboard.
 
 **`updateModule(prevState, formData)`** — fields: `moduleId`, `title`
 
-1. Load the module; `requireSubjectManager(module.subjectId)`.
-2. Reject if the module's term is finalized; validate a non-empty `title`.
-3. Update the title; revalidate the term page, module page, and teacher dashboard.
+1. Load the module; `requireSubjectManager(module.subjectId)`; validate a non-empty `title`.
+2. Resolve the module's `SubjectTerm`, then run inside `withWritableTerm`: update the title.
+3. Revalidate the term page, module page, and teacher dashboard.
 
 **`createLesson(prevState, formData)`** — fields: `moduleId`, `title`, `content`
 
-1. Load the module; `requireSubjectManager(module.subjectId)`.
-2. Reject if the module's term is finalized; validate a non-empty `title`.
-3. Position = max + 1 within the module.
-4. Create; revalidate the module page and teacher dashboard.
+1. Load the module; `requireSubjectManager(module.subjectId)`; validate a non-empty `title`.
+2. Resolve the module's `SubjectTerm`, then run inside `withWritableTerm`: position = max + 1 within the module, create.
+3. Revalidate the module page and teacher dashboard.
 
 **`updateLesson(prevState, formData)`** — fields: `lessonId`, `title`, `content`
 
-1. Load the lesson → module → subject; `requireSubjectManager`.
-2. Reject if finalized; validate a non-empty `title`.
-3. Update; revalidate the lesson page, module page, and teacher dashboard.
+1. Load the lesson → module → subject; `requireSubjectManager`; validate a non-empty `title`.
+2. Resolve the module's `SubjectTerm`, then run inside `withWritableTerm`: update.
+3. Revalidate the lesson page, module page, and teacher dashboard.
 
 **`createAssessment(prevState, formData)`** — fields: `subjectTermId`, `scope`, `moduleId?`, `lessonId?`, `type`, `title`, `instructions?`, `dueAt?`, `maxScore`
 
-1. Load `SubjectTerm`; `requireSubjectManager(subjectTerm.subjectId)`; reject if finalized.
+1. Load `SubjectTerm`; `requireSubjectManager(subjectTerm.subjectId)`.
 2. Validate title, finite `0 < maxScore <= 9999.99` (max 2 decimals), UTC ISO due date parse (client form converts local `<input type="datetime-local">` to UTC ISO string before submit), and enum values for scope/type.
 3. Enforce scope/type: `TERM` requires `EXAM`; `LESSON` and `MODULE` require `ACTIVITY`, `QUIZ`, or `ASSIGNMENT`. Reject any other combination.
 4. Validate scope/parent consistency **and** relational ownership (`module.subjectId === subjectTerm.subjectId && module.term === subjectTerm.term`; for `LESSON`, `lesson.moduleId === moduleId`).
-5. TERM scope: reject if a TERM assessment already exists.
-6. Position = max within its parent (lesson, module, or term).
-7. Create; revalidate teacher and student subject/term paths.
+5. Run inside `withWritableTerm(subjectTermId, ...)`: TERM scope rejects if a TERM assessment already exists; position = max within its parent; create.
+6. Revalidate teacher and student subject/term paths.
 
 **`updateAssessment(prevState, formData)`** — fields: `assessmentId`, `title`, `instructions?`, `dueAt?`, `maxScore`, `type`
 
-1. Load assessment → `SubjectTerm`; `requireSubjectManager`; reject if finalized.
+1. Load assessment → `SubjectTerm`; `requireSubjectManager`.
 2. Keep `subjectTermId`, `scope`, `moduleId`, and `lessonId` immutable. For `TERM` scope, keep `type = EXAM`; for `LESSON`/`MODULE`, reject `type = EXAM`.
-3. Load submission count. If > 0, reject any change to `type` or `maxScore` with a specific error; the form disables both fields.
-4. Validate title, `0 < maxScore <= 9999.99`, and UTC ISO due date.
-5. Update; revalidate teacher and student subject/term/assessment paths.
+3. Validate title, `0 < maxScore <= 9999.99`, and UTC ISO due date.
+4. Run inside `withWritableTerm(assessment.subjectTermId, ...)`: load the submission count; if > 0, reject any change to `type` or `maxScore` with a specific error; update.
+5. Revalidate teacher and student subject/term/assessment paths.
 
 **`updateWeights(prevState, formData)`** — fields: `subjectTermId`, `activitiesWeight`, `quizzesWeight`, `assignmentsWeight`, `examWeight`
 
-1. Load `SubjectTerm`; `requireSubjectManager`; reject if finalized.
-2. Four non-negative integers, sum 100.
-3. Update; revalidate term, teacher dashboard, and student-facing paths.
+1. Load `SubjectTerm`; `requireSubjectManager`; four non-negative integers, sum 100.
+2. Run inside `withWritableTerm(subjectTermId, ...)`: update the four weights.
+3. Revalidate term, teacher dashboard, and student-facing paths.
 
 **`gradeSubmission(prevState, formData)`** — fields: `submissionId`, `score`, `feedback`
 
-1. Load submission + assessment (`subjectTerm`, `subjectId`, `term`); `requireSubjectManager`; reject if finalized.
+1. Load submission + assessment (`subjectTermId`, `subjectId`, `term`); `requireSubjectManager`.
 2. Reject if `submission.status === "IN_PROGRESS"` (only `SUBMITTED` and `GRADED` rows can be graded).
 3. Validate finite `0 <= score <= maxScore` (max 2 decimals); trim blank `feedback` to `null`.
-4. Set `status = GRADED`, `score`, `feedback`, `gradedAt`, `gradedById`.
+4. Run inside `withWritableTerm(assessment.subjectTermId, ...)`: re-read the submission, set `status = GRADED`, `score`, `feedback`, `gradedAt`, `gradedById`.
 5. Re-grading is the same action.
 6. Revalidate `/dashboard/teacher`, `/dashboard/teacher/subjects/${subjectId}/terms/${term}`, `/dashboard/teacher/assessments/${assessmentId}`, `/dashboard/student`, `/dashboard/student/subjects/${subjectId}`, and the student assessment page.
 
@@ -996,33 +1005,31 @@ Score history: graded assessments with score/max, percent and feedback link.
 
 ### 6.6 Server actions
 
-Both submission actions use the `(prevState, formData)` contract from §5.6 and return `ActionResult`. `markLessonRead` stays a plain form action.
+Both submission actions use the `(prevState, formData)` contract from §5.6 and return `ActionResult`. `markLessonRead` stays a plain form action. Both run inside `withWritableTerm(assessment.subjectTermId, ...)`, the same `Serializable` finalization lock the teacher mutations use.
 
 **`saveDraft(prevState, formData)`** — fields: `assessmentId`, `content`, `linkUrl`
 
 1. Load the assessment → `SubjectTerm`; `requireStudentEnrollment(assessment.subjectTerm.subjectId)`.
-2. Run the read-check-write in `prisma.$transaction(async (tx) => { ... }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })`:
-   - Re-read the submission and `SubjectTerm.finalizedAt` with `tx`.
-   - Reject if finalized, or if the submission is already `SUBMITTED` or `GRADED`.
+2. Run inside `withWritableTerm(assessment.subjectTermId, ...)`:
+   - Re-read the submission with `tx`.
+   - Reject if the submission is already `SUBMITTED` or `GRADED`.
    - Validate non-empty `linkUrl` uses `http:` or `https:` (reject `javascript:` or invalid URLs).
    - Upsert with `status = IN_PROGRESS`; content/link may both be empty at draft stage.
-3. Retry once on a serialization failure (`P2034`); surface any other error.
-4. Revalidate the assessment page and the student subject page.
+3. Revalidate the assessment page and the student subject page.
 
 **`submitAssessment(prevState, formData)`** — fields: `assessmentId`, `content`, `linkUrl`
 
 1. Load the assessment → `SubjectTerm`; `requireStudentEnrollment(assessment.subjectTerm.subjectId)`.
-2. Run the read-check-write in a `Serializable` transaction:
-   - Re-read the submission and `SubjectTerm.finalizedAt` with `tx`.
-   - Reject if finalized or `GRADED`.
+2. Run inside `withWritableTerm(assessment.subjectTermId, ...)`:
+   - Re-read the submission with `tx`.
+   - Reject if `GRADED`.
    - Validate non-empty `linkUrl` uses `http:` or `https:`.
    - Require at least one of trimmed `content` / `linkUrl`.
    - Upsert with `status = SUBMITTED`, `submittedAt = now`.
 3. Late submission is allowed and recorded by `submittedAt`; no penalty.
-4. Retry once on a serialization failure (`P2034`); surface any other error.
-5. Revalidate the student assessment/subject pages **and** `/dashboard/teacher`, `/dashboard/teacher/subjects/${subjectId}/terms/${term}`, `/dashboard/teacher/assessments/${assessmentId}`.
+4. Revalidate the student assessment/subject pages **and** `/dashboard/teacher`, `/dashboard/teacher/subjects/${subjectId}/terms/${term}`, `/dashboard/teacher/assessments/${assessmentId}`.
 
-`finalizeTerm` uses the same `Serializable` isolation (§5.6), so a submission that starts before finalization either commits before the finalization check or fails/retries and then sees `finalizedAt`. This closes the late-submission race; the `updateMany` claim alone does not.
+`withWritableTerm` re-reads `SubjectTerm.finalizedAt` inside the same `Serializable` transaction as the upsert, so a submission that starts before finalization either commits before the finalization check or retries and then sees `finalizedAt`. The `updateMany` claim alone does not close this.
 
 **`markLessonRead(formData)`** — field: `lessonId`
 
@@ -1158,20 +1165,20 @@ Use a fresh database or the seeded one.
 
 ## 8. Server action contract summary
 
-All actions except `markLessonRead` use the `(prevState, formData)` shape; ids come from form data and are re-loaded and re-checked. `markLessonRead` is a plain `(formData)` form action.
+All actions except `markLessonRead` use the `(prevState, formData)` shape; ids come from form data and are re-loaded and re-checked. Every mutation that must not land after finalization runs its check and write through `withWritableTerm` (`Serializable`, re-reads `SubjectTerm.finalizedAt`). `markLessonRead` is a plain `(formData)` form action.
 
 | Action | Actor | Guards |
 | --- | --- | --- |
-| `createModule` | owner/admin | not finalized; < 18 modules |
-| `updateModule` | owner/admin | not finalized |
-| `createLesson` / `updateLesson` | owner/admin | not finalized |
-| `createAssessment` | owner/admin | not finalized; valid scope/parent + subject/term ownership; `EXAM` only for `TERM`; `0 < maxScore <= 9999.99`; one TERM exam |
-| `updateAssessment` | owner/admin | not finalized; `subjectTerm`/scope/parent immutable; type/maxScore locked after submissions |
-| `updateWeights` | owner/admin | not finalized; sum 100 |
-| `gradeSubmission` | owner/admin | not finalized; status `SUBMITTED`/`GRADED`; `0 <= score <= maxScore` |
+| `createModule` | owner/admin | `withWritableTerm`; < 18 modules |
+| `updateModule` | owner/admin | `withWritableTerm` |
+| `createLesson` / `updateLesson` | owner/admin | `withWritableTerm` |
+| `createAssessment` | owner/admin | `withWritableTerm`; valid scope/parent + subject/term ownership; `EXAM` only for `TERM`; `0 < maxScore <= 9999.99`; one TERM exam |
+| `updateAssessment` | owner/admin | `withWritableTerm`; `subjectTerm`/scope/parent immutable; type/maxScore locked after submissions |
+| `updateWeights` | owner/admin | `withWritableTerm`; sum 100 |
+| `gradeSubmission` | owner/admin | `withWritableTerm`; status `SUBMITTED`/`GRADED`; `0 <= score <= maxScore` |
 | `finalizeTerm` | owner/admin | `Serializable` transaction; atomic claim; no `SUBMITTED` submissions; category coverage; future confirmation |
-| `saveDraft` | enrolled student | `Serializable` finalized check; status `NOT_STARTED`/`IN_PROGRESS`; valid `http(s)` `linkUrl` |
-| `submitAssessment` | enrolled student | `Serializable` finalized check; not graded; valid `http(s)` `linkUrl`; content or link |
+| `saveDraft` | enrolled student | `withWritableTerm`; status `NOT_STARTED`/`IN_PROGRESS`; valid `http(s)` `linkUrl` |
+| `submitAssessment` | enrolled student | `withWritableTerm`; not graded; valid `http(s)` `linkUrl`; content or link |
 | `markLessonRead` | enrolled student | enrollment |
 
 ## 9. Risks and mitigations
@@ -1180,7 +1187,7 @@ All actions except `markLessonRead` use the `(prevState, formData)` shape; ids c
 | --- | --- |
 | `Submission` score upper bound or parent/term ownership | Enforce `0 ≤ score ≤ maxScore` and parent subject/term ownership in server actions; DB checks cover `score >= 0` and nullability. Add triggers later if needed. |
 | Prisma Decimal reaches a client component | Convert to `number`/`string` at the query boundary; never pass `Decimal` objects. |
-| Finalization race (two tabs or late submission) | Run all precondition checks and the `updateMany({ where: { id, finalizedAt: null } })` claim inside one `Serializable` transaction; run `saveDraft`/`submitAssessment` in a `Serializable` transaction that re-reads `SubjectTerm.finalizedAt` before writing (or lock the `SubjectTerm` row with `SELECT ... FOR UPDATE`). Retry once on `P2034`. Optionally add a DB trigger rejecting submissions to finalized terms. |
+| Finalization race (two tabs, late submission, or late grade/edit) | `finalizeTerm` and every mutation that checks `finalizedAt` (authoring, weights, grading, `saveDraft`/`submitAssessment`) run through `withWritableTerm` or the same `Serializable` transaction, so the check and write are atomic. Retry once on `P2034`. The `updateMany` claim alone only prevents double-finalization. Optionally add a DB trigger rejecting child writes to finalized terms. |
 | Seed duplicates assessments | Match `TERM` on `(subjectTermId, scope)` and `MODULE`/`LESSON` on `(subjectTermId, scope, moduleId, lessonId, title)`. |
 | Existing enrollment data mixed with new subjects | Upgrade legacy titles in place; do not delete rows. Dev databases may still need a reset for a clean demo. |
 | Next 16 caching makes pages stale | `export const instant = false`, `await connection()`, `revalidatePath` after every mutation. |
@@ -1197,7 +1204,7 @@ All actions except `markLessonRead` use the `(prevState, formData)` shape; ids c
 - [ ] Teacher can author, weight, grade and finalize.
 - [ ] Student can enroll, read, draft, submit and see score/feedback.
 - [ ] Assessment type/scope pairing is enforced in the action and the DB check.
-- [ ] Finalization and submission use `Serializable` transactions; no late submission can land after finalization.
+- [ ] Every finalized check is atomic with its write (`withWritableTerm` / `Serializable`); no authoring, weight, grade or submission change can land after finalization.
 - [ ] The UI synthesizes all three terms when `SubjectTerm` rows are missing.
 - [ ] Provisional grade computes and updates; final grade freezes with a snapshot.
 - [ ] All seven decisions from spec §17 are implemented.
