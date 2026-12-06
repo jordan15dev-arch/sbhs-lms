@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PlayIcon } from "lucide-react";
 
 import {
@@ -10,12 +11,10 @@ import {
 
 import type { ContinueItem } from "@/lib/dashboard/student";
 
-/**
- * "Continue where you left off" — the next incomplete lesson in the student's
- * most recently active subject. No link yet: the lesson viewer ships in the
- * next iteration, so this stays informational for now.
- */
+/** "Continue where you left off" — the next incomplete lesson. */
 export function ContinueCard({ item }: { item: ContinueItem }) {
+  const href = `/dashboard/student/subjects/${item.subjectId}/modules/${item.moduleId}/lessons/${item.lessonId}`;
+
   return (
     <Card>
       <CardHeader>
@@ -28,10 +27,12 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="text-sm">
-        <span className="font-medium">{item.lessonTitle}</span>
-        <p className="text-xs text-muted-foreground">
-          Lesson viewing arrives in the next iteration.
-        </p>
+        <Link
+          className="font-medium underline-offset-4 hover:underline"
+          href={href}
+        >
+          {item.lessonTitle}
+        </Link>
       </CardContent>
     </Card>
   );
