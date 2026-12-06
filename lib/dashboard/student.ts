@@ -2,6 +2,12 @@
 
 import { prisma } from "@/lib/prisma";
 
+import { computeProvisional } from "@/lib/lms/grades";
+import {
+  currentTerm,
+  type TermValue
+} from "@/lib/lms/terms";
+
 export type SubjectCardData = {
   id: string;
   title: string;
@@ -9,11 +15,17 @@ export type SubjectCardData = {
   completed: number;
   total: number;
   percent: number;
+  currentTerm: TermValue;
+  isFinalized: boolean;
+  /** Provisional while unfinalized, snapshot after finalization, null if none. */
+  termGrade: number | null;
 };
 
 export type ContinueItem = {
   subjectId: string;
   subjectTitle: string;
+  moduleId: string;
+  lessonId: string;
   lessonTitle: string;
   /** 1-based position of the lesson across the whole subject. */
   lessonNumber: number;
@@ -93,12 +105,23 @@ export async function getStudentDashboard(
       subject: {
         include: {
           teacher: { select: { name: true } },
+          subjectTerms: {
+            select: {
+              id: true,
+              term: true,
+              activitiesWeight: true,
+              quizzesWeight: true,
+              assignmentsWeight: true,
+              examWeight: true,
+              finalizedAt: true
+            }
+          },
           modules: {
-            orderBy: { position: "asc" },
+            orderBy: [{ term: "asc" }, { position: "asc" }],
             include: {
               lessons: {
                 orderBy: { position: "asc" },
-                select: { id: true, title: true }
+                select: { id: true, title: true, moduleId: true }
               }
             }
           }
@@ -111,6 +134,15 @@ export async function getStudentDashboard(
 
   const allCompletedAt: Date[] = [];
   const subjects: SubjectCardData[] = [];
+  const currentBySubject = new Map<
+    string,
+    {
+      current: TermValue;
+      row:
+        | (typeof enrollments)[number]["subject"]["subjectTerms"][number]
+        | null;
+    }
+  >();
 
   for (const enrollment of enrollments) {
     const lessons = enrollment.subject.modules.flatMap((m) => m.lessons);
@@ -121,6 +153,14 @@ export async function getStudentDashboard(
     }
 
     const completed = lessons.filter((l) => completedIds.has(l.id)).length;
+    const terms = enrollment.subject.subjectTerms;
+    const current = currentTerm(terms);
+    const termRow = terms.find((row) => row.term === current) ?? null;
+
+    currentBySubject.set(enrollment.subject.id, {
+      current,
+      row: termRow
+    });
 
     subjects.push({
       id: enrollment.subject.id,
@@ -131,8 +171,87 @@ export async function getStudentDashboard(
       percent:
         lessons.length === 0
           ? 0
-          : Math.round((completed / lessons.length) * 100)
+          : Math.round((completed / lessons.length) * 100),
+      currentTerm: current,
+      isFinalized: Boolean(termRow?.finalizedAt),
+      termGrade: null
     });
+  }
+
+  // Resolve the current-term grade for every enrollment in two queries.
+  const termIds = [
+    ...new Set(
+      [...currentBySubject.values()]
+        .map((context) => context.row?.id)
+        .filter((id): id is string => Boolean(id))
+    )
+  ];
+
+  const [termAssessments, termSnapshots] = await Promise.all([
+    prisma.assessment.findMany({
+      where: { subjectTermId: { in: termIds } },
+      select: {
+        subjectTermId: true,
+        type: true,
+        maxScore: true,
+        submissions: {
+          where: { studentId },
+          select: { status: true, score: true }
+        }
+      }
+    }),
+    prisma.termGrade.findMany({
+      where: { studentId, subjectTermId: { in: termIds } },
+      select: { subjectTermId: true, finalGrade: true }
+    })
+  ]);
+
+  const assessmentsByTerm = new Map<string, typeof termAssessments>();
+  for (const assessment of termAssessments) {
+    const list = assessmentsByTerm.get(assessment.subjectTermId) ?? [];
+    list.push(assessment);
+    assessmentsByTerm.set(assessment.subjectTermId, list);
+  }
+
+  const snapshotByTerm = new Map(
+    termSnapshots.map((row) => [row.subjectTermId, Number(row.finalGrade)])
+  );
+
+  for (const subject of subjects) {
+    const context = currentBySubject.get(subject.id);
+
+    if (!context?.row) {
+      continue;
+    }
+
+    if (context.row.finalizedAt) {
+      subject.termGrade = snapshotByTerm.get(context.row.id) ?? null;
+      continue;
+    }
+
+    const items = (assessmentsByTerm.get(context.row.id) ?? []).map(
+      (assessment) => {
+        const graded = assessment.submissions.find(
+          (submission) => submission.status === "GRADED"
+        );
+
+        return {
+          type: assessment.type,
+          maxScore: Number(assessment.maxScore),
+          score:
+            graded?.score === null || graded?.score === undefined
+              ? null
+              : Number(graded.score)
+        };
+      }
+    );
+
+    subject.termGrade = computeProvisional(items, {
+      activities: context.row.activitiesWeight,
+      quizzes: context.row.quizzesWeight,
+      assignments: context.row.assignmentsWeight,
+      exam: context.row.examWeight
+    }).grade;
   }
 
   // "Continue where you left off": the first incomplete lesson of the most
@@ -161,6 +280,8 @@ export async function getStudentDashboard(
       continueItem = {
         subjectId: enrollment.subject.id,
         subjectTitle: enrollment.subject.title,
+        moduleId: lessons[index].moduleId,
+        lessonId: lessons[index].id,
         lessonTitle: lessons[index].title,
         lessonNumber: index + 1,
         total: lessons.length
