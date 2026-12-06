@@ -1,31 +1,63 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { ensureSessionServer } from "@better-auth-ui/core/server";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
-// Renders under the session-gated /dashboard layout, which redirects when
-// signed out — opt out of instant-navigation validation like its siblings.
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { TeacherSubjectCard } from "@/components/lms/teacher/subject-card";
+import { auth } from "@/lib/auth";
+import { getQueryClient } from "@/lib/query-client";
+import { hasAnyRole } from "@/lib/roles";
+import { getTeacherDashboard } from "@/lib/lms/teacher-queries";
+
 export const instant = false;
 
 /**
- * Placeholder for the teacher dashboard — subject authoring lands in a later
- * iteration (see scripts/seed.ts for the subject shape it will build on).
+ * Teacher home: owned subjects (all subjects for admins) with module counts,
+ * finalized terms and anything still awaiting grading.
  */
-export default function TeacherDashboardPage() {
+export default async function TeacherDashboardPage() {
+  await connection();
+
+  const queryClient = getQueryClient();
+
+  const session = await ensureSessionServer(queryClient, auth, {
+    headers: await headers()
+  });
+
+  if (!session) {
+    redirect("/auth/sign-in?redirectTo=/dashboard/teacher");
+  }
+
+  const isAdmin = hasAnyRole(session.user.role, ["admin"]);
+  const { subjects } = await getTeacherDashboard(session.user.id, isAdmin);
+
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle>Manage subjects</CardTitle>
-        <CardDescription>
-          Create subjects, add content, and review your students.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        Subject management is coming in the next iteration.
-      </CardContent>
-    </Card>
+    <section className="flex flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h2 className="text-lg font-medium">Your subjects</h2>
+        <p className="text-sm text-muted-foreground">
+          Pick a subject to manage its modules, lessons, assessments and
+          grades.
+        </p>
+      </header>
+
+      {subjects.length === 0 ? (
+        <Empty className="w-full">
+          <EmptyHeader>
+            <EmptyTitle>No subjects yet</EmptyTitle>
+            <EmptyDescription>
+              Subjects are created from the admin panel.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {subjects.map((subject) => (
+            <TeacherSubjectCard key={subject.id} subject={subject} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
