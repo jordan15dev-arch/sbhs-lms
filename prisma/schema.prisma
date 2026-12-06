@@ -39,8 +39,12 @@ model User {
 
   // LMS domain: subjects taught vs. subjects taken. A user may hold both
   // roles, so these are independent of `role`.
-  subjects    Subject[]
-  enrollments Enrollment[]
+  subjects          Subject[]
+  enrollments       Enrollment[]
+  submissions       Submission[] @relation("SubmissionStudent")
+  gradedSubmissions Submission[] @relation("SubmissionGrader")
+  termGrades        TermGrade[]
+  finalizedTerms    SubjectTerm[] @relation("SubjectTermFinalizer")
 }
 
 model Session {
@@ -191,9 +195,10 @@ model Subject {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  teacher     User         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  modules     Module[]
-  enrollments Enrollment[]
+  teacher      User          @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  modules      Module[]
+  enrollments  Enrollment[]
+  subjectTerms SubjectTerm[]
 
   @@index([published])
   @@index([teacherId])
@@ -203,12 +208,14 @@ model Module {
   id        String   @id @default(cuid())
   title     String
   position  Int
+  term      Term     @default(PRELIM)
   subjectId String
 
-  subject  Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  lessons  Lesson[]
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+  assessments Assessment[]
 
-  @@unique([subjectId, position])
+  @@unique([subjectId, term, position])
 }
 
 model Lesson {
@@ -219,8 +226,9 @@ model Lesson {
   content  String?
   moduleId String
 
-  module   Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  progress LessonProgress[]
+  module      Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress    LessonProgress[]
+  assessments Assessment[]
 
   @@unique([moduleId, position])
 }
@@ -251,4 +259,119 @@ model LessonProgress {
   @@unique([enrollmentId, lessonId])
   // Powers the dashboard's "day streak" stat.
   @@index([completedAt])
+}
+
+enum Term {
+  PRELIM
+  MIDTERM
+  FINALS
+}
+
+enum AssessmentScope {
+  LESSON
+  MODULE
+  TERM
+}
+
+enum AssessmentType {
+  ACTIVITY
+  QUIZ
+  ASSIGNMENT
+  EXAM
+}
+
+enum StoredSubmissionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+model SubjectTerm {
+  id                String    @id @default(cuid())
+  subjectId         String
+  term              Term
+  activitiesWeight  Int       @default(20)
+  quizzesWeight     Int       @default(20)
+  assignmentsWeight Int       @default(30)
+  examWeight        Int       @default(30)
+  finalizedAt       DateTime?
+  finalizedById     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  finalizedBy User?        @relation("SubjectTermFinalizer", fields: [finalizedById], references: [id], onDelete: SetNull)
+  assessments Assessment[]
+  termGrades  TermGrade[]
+
+  @@unique([subjectId, term])
+  @@index([subjectId])
+}
+
+model Assessment {
+  id            String          @id @default(cuid())
+  subjectTermId String
+  moduleId      String?
+  lessonId      String?
+  scope         AssessmentScope
+  type          AssessmentType
+  title         String
+  instructions  String?
+  dueAt         DateTime?
+  maxScore      Decimal         @db.Decimal(6, 2)
+  position      Int
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  subjectTerm SubjectTerm  @relation(fields: [subjectTermId], references: [id], onDelete: Cascade)
+  module      Module?      @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  lesson      Lesson?      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([subjectTermId])
+  @@index([moduleId])
+  @@index([lessonId])
+}
+
+model Submission {
+  id           String                 @id @default(cuid())
+  assessmentId String
+  studentId    String
+  content      String?
+  linkUrl      String?
+  status       StoredSubmissionStatus @default(IN_PROGRESS)
+  submittedAt  DateTime?
+  score        Decimal?               @db.Decimal(6, 2)
+  feedback     String?
+  gradedAt     DateTime?
+  gradedById   String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student    User       @relation("SubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  gradedBy   User?      @relation("SubmissionGrader", fields: [gradedById], references: [id], onDelete: SetNull)
+
+  @@unique([assessmentId, studentId])
+  @@index([studentId])
+}
+
+model TermGrade {
+  id             String    @id @default(cuid())
+  subjectTermId  String
+  studentId      String
+  activitiesPct  Decimal?  @db.Decimal(5, 2)
+  quizzesPct     Decimal?  @db.Decimal(5, 2)
+  assignmentsPct Decimal?  @db.Decimal(5, 2)
+  examPct        Decimal?  @db.Decimal(5, 2)
+  finalGrade     Decimal   @db.Decimal(5, 2)
+  weights        Json
+  finalizedAt    DateTime
+  finalizedById  String?
+
+  subjectTerm SubjectTerm @relation(fields: [subjectTermId], references: [id], onDelete: Cascade)
+  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectTermId, studentId])
+  @@index([studentId])
 }
