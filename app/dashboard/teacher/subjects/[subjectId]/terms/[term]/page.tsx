@@ -1,0 +1,265 @@
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+
+import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
+import { FinalizeForm } from "@/components/lms/teacher/finalize-form";
+import { ModuleForm } from "@/components/lms/teacher/module-form";
+import { TermNav } from "@/components/lms/teacher/term-nav";
+import { WeightsForm } from "@/components/lms/teacher/weights-form";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from "@/components/ui/card";
+import { requireSubjectManager } from "@/lib/lms/access";
+import { categoryLabel, formatDateTime } from "@/lib/lms/format";
+import { getTeacherTermPage } from "@/lib/lms/teacher-queries";
+import { isTermValue, termLabel } from "@/lib/lms/terms";
+
+import {
+  createAssessment,
+  createModule,
+  finalizeTerm,
+  updateAssessment,
+  updateWeights
+} from "./actions";
+
+export const instant = false;
+
+/** Manage one subject-term: weights, modules, the term exam, finalization. */
+export default async function TeacherTermPage({
+  params
+}: {
+  params: Promise<{ subjectId: string; term: string }>;
+}) {
+  await connection();
+
+  const { subjectId, term: termRaw } = await params;
+
+  if (!isTermValue(termRaw)) {
+    notFound();
+  }
+  const term = termRaw;
+
+  const access = await requireSubjectManager(subjectId);
+
+  if (!access.ok) {
+    if (access.reason === "UNAUTHENTICATED") {
+      redirect(`/auth/sign-in?redirectTo=/dashboard/teacher/subjects/${subjectId}/terms/${term}`);
+    }
+    if (access.reason === "NOT_FOUND") {
+      notFound();
+    }
+    redirect("/dashboard/teacher");
+  }
+
+  const data = await getTeacherTermPage(subjectId, term);
+
+  if (!data) {
+    notFound();
+  }
+
+  const { subjectTerm, weights, finalized } = data;
+
+  const missingCategories = (
+    ["activities", "quizzes", "assignments", "exam"] as const
+  )
+    .filter((category) => {
+      const type =
+        category === "activities"
+          ? "ACTIVITY"
+          : category === "quizzes"
+            ? "QUIZ"
+            : category === "assignments"
+              ? "ASSIGNMENT"
+              : "EXAM";
+
+      return weights[category] > 0 && data.categoryCounts[type] === 0;
+    })
+    .map(categoryLabel);
+
+  return (
+    <section className="flex flex-col gap-5">
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-medium">{data.subject.title}</h2>
+          <Badge variant={finalized ? "secondary" : "outline"}>
+            {termLabel(term)}
+            {finalized ? " · finalized" : " · provisional"}
+          </Badge>
+        </div>
+        <TermNav
+          subjectId={subjectId}
+          current={term}
+          terms={data.terms}
+        />
+      </header>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Grading weights</CardTitle>
+            <CardDescription>
+              Percentages must total 100. Saved weights are used for every
+              provisional and final grade in this term.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <WeightsForm
+              action={updateWeights}
+              subjectTermId={subjectTerm.id}
+              weights={weights}
+              disabled={finalized}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Finalize term</CardTitle>
+            <CardDescription>
+              Finalizing locks the term and snapshots every enrolled student&apos;s
+              grade.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FinalizeForm
+              action={finalizeTerm}
+              subjectTermId={subjectTerm.id}
+              pendingGrading={data.pendingGrading}
+              missingCategories={missingCategories}
+              futureDueCount={data.futureDueCount}
+              finalized={finalized}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Term examination</CardTitle>
+          <CardDescription>
+            One exam per term, worth the exam weight.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {data.termExam ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-medium">{data.termExam.title}</span>
+                <Badge variant="outline">
+                  {data.termExam.maxScore} points
+                </Badge>
+                <span className="text-muted-foreground">
+                  Due {formatDateTime(data.termExam.dueAt)}
+                </span>
+                <a
+                  className="underline underline-offset-4"
+                  href={`/dashboard/teacher/assessments/${data.termExam.id}`}
+                >
+                  Manage submissions
+                </a>
+              </div>
+              {!finalized ? (
+                <AssessmentForm
+                  action={updateAssessment}
+                  subjectTermId={subjectTerm.id}
+                  term={term}
+                  scope="TERM"
+                  assessmentId={data.termExam.id}
+                  defaults={{
+                    title: data.termExam.title,
+                    instructions: null,
+                    dueAt: data.termExam.dueAt,
+                    maxScore: data.termExam.maxScore,
+                    type: data.termExam.type
+                  }}
+                  locked={data.termExam.submissionCount > 0}
+                  submitLabel="Save exam"
+                />
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  This term is finalized; the exam is read-only.
+                </p>
+              )}
+            </div>
+          ) : finalized ? (
+            <p className="text-muted-foreground text-sm">
+              No term exam was created before finalization.
+            </p>
+          ) : (
+            <AssessmentForm
+              action={createAssessment}
+              subjectTermId={subjectTerm.id}
+              term={term}
+              scope="TERM"
+              defaults={{ maxScore: 100, type: "EXAM" }}
+              submitLabel="Create term exam"
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Modules</CardTitle>
+          <CardDescription>
+            {data.modules.length} of 18 modules in {termLabel(term)}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {data.modules.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No modules yet. Create the first one below.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {data.modules.map((module) => (
+                <li
+                  key={module.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
+                >
+                  <div className="flex flex-col">
+                    <a
+                      className="font-medium underline-offset-4 hover:underline"
+                      href={`/dashboard/teacher/modules/${module.id}`}
+                    >
+                      {module.position}. {module.title}
+                    </a>
+                    <span className="text-muted-foreground text-xs">
+                      {module.lessons.length} lesson
+                      {module.lessons.length === 1 ? "" : "s"} ·{" "}
+                      {module.assessments.length} assessment
+                      {module.assessments.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <Badge variant="outline">
+                    {module.assessments.reduce(
+                      (sum, assessment) => sum + assessment.pendingCount,
+                      0
+                    )}{" "}
+                    pending
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {!finalized ? (
+            <div className="max-w-md">
+              <ModuleForm
+                action={createModule}
+                subjectId={subjectId}
+                term={term}
+                submitLabel="Create module"
+              />
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}

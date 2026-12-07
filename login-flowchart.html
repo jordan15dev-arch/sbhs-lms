@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SBHS LMS — Login Flowchart</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --start: #48bb78;
+      --start-stroke: #2f855a;
+      --end: #e53e3e;
+      --end-stroke: #c53030;
+      --process: #4299e1;
+      --process-stroke: #2b6cb0;
+      --decision: #f59e0b;
+      --decision-stroke: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .page {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    .canvas-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow: auto;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .svg-wrap {
+      transform-origin: top left;
+      transition: transform 0.15s ease;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      max-width: 1120px;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .swimlane {
+      fill: #f8fafc;
+      stroke: #e2e8f0;
+      stroke-width: 1.5;
+      stroke-dasharray: 6 4;
+      rx: 12;
+    }
+
+    .swimlane-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      fill: #64748b;
+    }
+
+    .node {
+      cursor: pointer;
+      transition: filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .node:hover {
+      filter: brightness(0.96) drop-shadow(0 4px 8px rgba(15, 23, 42, 0.14));
+    }
+
+    .node.active > rect,
+    .node.active > path {
+      stroke: #0f172a;
+      stroke-width: 3;
+      filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.2));
+    }
+
+    .start {
+      fill: var(--start);
+      stroke: var(--start-stroke);
+      stroke-width: 2;
+    }
+
+    .end {
+      fill: var(--end);
+      stroke: var(--end-stroke);
+      stroke-width: 2;
+    }
+
+    .process {
+      fill: var(--process);
+      stroke: var(--process-stroke);
+      stroke-width: 2;
+      rx: 8;
+    }
+
+    .decision {
+      fill: var(--decision);
+      stroke: var(--decision-stroke);
+      stroke-width: 2;
+    }
+
+    .node-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      fill: #ffffff;
+      pointer-events: none;
+    }
+
+    .node-sub {
+      font-size: 11.5px;
+      font-weight: 500;
+      fill: rgba(255, 255, 255, 0.92);
+      pointer-events: none;
+    }
+
+    .decision-text {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #1e293b;
+      pointer-events: none;
+    }
+
+    .connector {
+      fill: none;
+      stroke: #475569;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .edge-label-bg {
+      fill: #ffffff;
+      opacity: 0.92;
+    }
+
+    .edge-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      fill: #334155;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 20px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 16px;
+      flex-shrink: 0;
+      border-radius: 4px;
+    }
+
+    .swatch.start {
+      background: var(--start);
+      border-radius: 999px;
+      border: 1.5px solid var(--start-stroke);
+    }
+
+    .swatch.end {
+      background: var(--end);
+      border-radius: 999px;
+      border: 1.5px solid var(--end-stroke);
+    }
+
+    .swatch.process {
+      background: var(--process);
+      border: 1.5px solid var(--process-stroke);
+    }
+
+    .swatch.decision {
+      width: 16px;
+      height: 16px;
+      margin: 0 3px;
+      background: var(--decision);
+      border: 1.5px solid var(--decision-stroke);
+      transform: rotate(45deg);
+      border-radius: 2px;
+    }
+
+    .detail-badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-bottom: 8px;
+    }
+
+    .detail-title {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .detail-desc {
+      margin: 0 0 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .detail-meta {
+      font-size: 0.82rem;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .detail-meta code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div>
+        <h1>SBHS LMS — Login &amp; Role Routing Flowchart</h1>
+        <p>Authentication, Better Auth session gating, one-time role onboarding, and dashboard dispatch. Click any node for implementation details.</p>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="zoom-out">Zoom -</button>
+        <button type="button" id="zoom-reset">100%</button>
+        <button type="button" id="zoom-in">Zoom +</button>
+      </div>
+    </header>
+
+    <main class="canvas-card">
+      <div class="svg-wrap" id="svg-wrap">
+        <svg viewBox="0 0 1120 1130" role="img" aria-label="SBHS LMS Login Flowchart">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+            </marker>
+          </defs>
+
+          <!-- Swimlanes -->
+          <rect x="20" y="20" width="1080" height="515" class="swimlane" />
+          <text x="1082" y="44" text-anchor="end" class="swimlane-label">1. Entry &amp; Authentication</text>
+
+          <rect x="20" y="548" width="1080" height="252" class="swimlane" />
+          <text x="1082" y="572" text-anchor="end" class="swimlane-label">2. Session Gate &amp; Onboarding</text>
+
+          <rect x="20" y="813" width="1080" height="295" class="swimlane" />
+          <text x="1082" y="837" text-anchor="end" class="swimlane-label">3. Role Dispatch &amp; Destination</text>
+
+          <!-- Connectors -->
+          <!-- Start -> Valid Session? -->
+          <path d="M560,100 L560,165" class="connector" marker-end="url(#arrow)" />
+
+          <!-- Valid Session? --No--> Auth Page -->
+          <path d="M465,210 L360,210" class="connector" marker-end="url(#arrow)" />
+          <rect x="396" y="198" width="32" height="20" rx="4" class="edge-label-bg" />
+          <text x="412" y="212" text-anchor="middle" class="edge-label">No</text>
+
+          <!-- Valid Session? --Yes--> User Has Role? -->
+          <path d="M560,255 L560,565" class="connector" marker-end="url(#arrow)" />
+          <rect x="536" y="395" width="48" height="22" rx="4" class="edge-label-bg" />
+          <text x="560" y="410" text-anchor="middle" class="edge-label">Yes</text>
+
+          <!-- Auth Page -> Submit Credentials -->
+          <path d="M250,240 L250,305" class="connector" marker-end="url(#arrow)" />
+
+          <!-- Submit Credentials -> Auth Valid? -->
+          <path d="M250,375 L250,430" class="connector" marker-end="url(#arrow)" />
+
+          <!-- Auth Valid? --No (Retry)--> Auth Page -->
+          <path d="M155,475 L74,475 L74,210 L140,210" class="connector" marker-end="url(#arrow)" />
+          <rect x="34" y="328" width="80" height="22" rx="4" class="edge-label-bg" />
+          <text x="74" y="343" text-anchor="middle" class="edge-label">No (Error)</text>
+
+          <!-- Auth Valid? --Yes--> Create Session -->
+          <path d="M250,520 L250,575" class="connector" marker-end="url(#arrow)" />
+          <rect x="232" y="534" width="36" height="20" rx="4" class="edge-label-bg" />
+          <text x="250" y="548" text-anchor="middle" class="edge-label">Yes</text>
+
+          <!-- Create Session -> User Has Role? -->
+          <path d="M360,610 L465,610" class="connector" marker-end="url(#arrow)" />
+
+          <!-- User Has Role? --No--> Role Onboarding -->
+          <path d="M655,610 L770,610" class="connector" marker-end="url(#arrow)" />
+          <rect x="676" y="598" width="74" height="20" rx="4" class="edge-label-bg" />
+          <text x="713" y="612" text-anchor="middle" class="edge-label">No (null)</text>
+
+          <!-- Role Onboarding -> Choose Role -->
+          <path d="M880,645 L880,710" class="connector" marker-end="url(#arrow)" />
+
+          <!-- Choose Role -> Dashboard Dispatcher -->
+          <path d="M770,745 L670,745" class="connector" marker-end="url(#arrow)" />
+
+          <!-- User Has Role? --Yes--> Dashboard Dispatcher -->
+          <path d="M560,655 L560,710" class="connector" marker-end="url(#arrow)" />
+          <rect x="542" y="672" width="36" height="20" rx="4" class="edge-label-bg" />
+          <text x="560" y="686" text-anchor="middle" class="edge-label">Yes</text>
+
+          <!-- Dashboard Dispatcher -> Role is Student? -->
+          <path d="M560,780 L560,840" class="connector" marker-end="url(#arrow)" />
+
+          <!-- Role is Student? --Yes--> Student Dashboard -->
+          <path d="M465,885 L360,885" class="connector" marker-end="url(#arrow)" />
+          <rect x="394" y="873" width="36" height="20" rx="4" class="edge-label-bg" />
+          <text x="412" y="887" text-anchor="middle" class="edge-label">Yes</text>
+
+          <!-- Role is Student? --No--> Role is Teacher? -->
+          <path d="M560,930 L560,995" class="connector" marker-end="url(#arrow)" />
+          <rect x="544" y="952" width="32" height="20" rx="4" class="edge-label-bg" />
+          <text x="560" y="966" text-anchor="middle" class="edge-label">No</text>
+
+          <!-- Role is Teacher? --Yes--> Teacher Dashboard -->
+          <path d="M465,1040 L360,1040" class="connector" marker-end="url(#arrow)" />
+          <rect x="394" y="1028" width="36" height="20" rx="4" class="edge-label-bg" />
+          <text x="412" y="1042" text-anchor="middle" class="edge-label">Yes</text>
+
+          <!-- Role is Teacher? --No (admin)--> Admin Dashboard -->
+          <path d="M655,1040 L770,1040" class="connector" marker-end="url(#arrow)" />
+          <rect x="676" y="1028" width="74" height="20" rx="4" class="edge-label-bg" />
+          <text x="713" y="1042" text-anchor="middle" class="edge-label">No (admin)</text>
+
+          <!-- Nodes -->
+          <!-- Start -->
+          <g class="node active" data-id="start">
+            <rect x="450" y="50" width="220" height="50" rx="25" class="start" />
+            <text x="560" y="80" text-anchor="middle" class="node-title">Visit App ( / )</text>
+          </g>
+
+          <!-- Decision: Valid Session? -->
+          <g class="node" data-id="has-session">
+            <path d="M560,165 L655,210 L560,255 L465,210 Z" class="decision" />
+            <text x="560" y="206" text-anchor="middle" class="decision-text">Valid Session</text>
+            <text x="560" y="223" text-anchor="middle" class="decision-text">Cookie?</text>
+          </g>
+
+          <!-- Process: Auth Page -->
+          <g class="node" data-id="auth-page">
+            <rect x="140" y="180" width="220" height="60" class="process" />
+            <text x="250" y="205" text-anchor="middle" class="node-title">Open Auth Page</text>
+            <text x="250" y="224" text-anchor="middle" class="node-sub">/auth/sign-in or /auth/sign-up</text>
+          </g>
+
+          <!-- Process: Submit Credentials -->
+          <g class="node" data-id="auth-methods">
+            <rect x="140" y="305" width="220" height="70" class="process" />
+            <text x="250" y="330" text-anchor="middle" class="node-title">Authenticate User</text>
+            <text x="250" y="348" text-anchor="middle" class="node-sub">Email/Username + Password,</text>
+            <text x="250" y="363" text-anchor="middle" class="node-sub">Google, Magic Link, or Passkey</text>
+          </g>
+
+          <!-- Decision: Auth Valid? -->
+          <g class="node" data-id="auth-valid">
+            <path d="M250,430 L345,475 L250,520 L155,475 Z" class="decision" />
+            <text x="250" y="471" text-anchor="middle" class="decision-text">Credentials</text>
+            <text x="250" y="488" text-anchor="middle" class="decision-text">Valid?</text>
+          </g>
+
+          <!-- Process: Create Session -->
+          <g class="node" data-id="create-session">
+            <rect x="140" y="575" width="220" height="70" class="process" />
+            <text x="250" y="600" text-anchor="middle" class="node-title">Issue Session &amp; Redirect</text>
+            <text x="250" y="618" text-anchor="middle" class="node-sub">Self-sign-up sets role = null</text>
+            <text x="250" y="633" text-anchor="middle" class="node-sub">Redirect to redirectTo (/dashboard)</text>
+          </g>
+
+          <!-- Decision: User Has Role? -->
+          <g class="node" data-id="has-role">
+            <path d="M560,565 L655,610 L560,655 L465,610 Z" class="decision" />
+            <text x="560" y="606" text-anchor="middle" class="decision-text">User Has</text>
+            <text x="560" y="623" text-anchor="middle" class="decision-text">a Role?</text>
+          </g>
+
+          <!-- Process: Role Onboarding -->
+          <g class="node" data-id="onboarding">
+            <rect x="770" y="575" width="220" height="70" class="process" />
+            <text x="880" y="602" text-anchor="middle" class="node-title">Role Onboarding</text>
+            <text x="880" y="621" text-anchor="middle" class="node-sub">Redirect to /onboarding/role</text>
+          </g>
+
+          <!-- Process: Choose Role -->
+          <g class="node" data-id="choose-role">
+            <rect x="770" y="710" width="220" height="70" class="process" />
+            <text x="880" y="736" text-anchor="middle" class="node-title">Pick Teacher or Student</text>
+            <text x="880" y="754" text-anchor="middle" class="node-sub">chooseRole() updates DB once</text>
+            <text x="880" y="769" text-anchor="middle" class="node-sub">where role IS NULL</text>
+          </g>
+
+          <!-- Process: Dashboard Dispatcher -->
+          <g class="node" data-id="dispatcher">
+            <rect x="450" y="710" width="220" height="70" class="process" />
+            <text x="560" y="738" text-anchor="middle" class="node-title">Dashboard Dispatcher</text>
+            <text x="560" y="757" text-anchor="middle" class="node-sub">/dashboard parses user.role</text>
+          </g>
+
+          <!-- Decision: Role includes student? -->
+          <g class="node" data-id="is-student">
+            <path d="M560,840 L655,885 L560,930 L465,885 Z" class="decision" />
+            <text x="560" y="881" text-anchor="middle" class="decision-text">Role is</text>
+            <text x="560" y="898" text-anchor="middle" class="decision-text">Student?</text>
+          </g>
+
+          <!-- Decision: Role includes teacher? -->
+          <g class="node" data-id="is-teacher">
+            <path d="M560,995 L655,1040 L560,1085 L465,1040 Z" class="decision" />
+            <text x="560" y="1036" text-anchor="middle" class="decision-text">Role is</text>
+            <text x="560" y="1053" text-anchor="middle" class="decision-text">Teacher?</text>
+          </g>
+
+          <!-- End: Student Dashboard -->
+          <g class="node" data-id="end-student">
+            <rect x="140" y="855" width="220" height="60" rx="30" class="end" />
+            <text x="250" y="881" text-anchor="middle" class="node-title">Student Dashboard</text>
+            <text x="250" y="900" text-anchor="middle" class="node-sub">/dashboard/student</text>
+          </g>
+
+          <!-- End: Teacher Dashboard -->
+          <g class="node" data-id="end-teacher">
+            <rect x="140" y="1010" width="220" height="60" rx="30" class="end" />
+            <text x="250" y="1036" text-anchor="middle" class="node-title">Teacher Dashboard</text>
+            <text x="250" y="1055" text-anchor="middle" class="node-sub">/dashboard/teacher</text>
+          </g>
+
+          <!-- End: Admin Dashboard -->
+          <g class="node" data-id="end-admin">
+            <rect x="770" y="1010" width="220" height="60" rx="30" class="end" />
+            <text x="880" y="1036" text-anchor="middle" class="node-title">Admin Dashboard</text>
+            <text x="880" y="1055" text-anchor="middle" class="node-sub">/dashboard/admin → /admin/users</text>
+          </g>
+        </svg>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Legend</h2>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch start"></span> Start Node</div>
+          <div class="legend-item"><span class="swatch process"></span> Process / Route Step</div>
+          <div class="legend-item"><span class="swatch decision"></span> Decision / Branch</div>
+          <div class="legend-item"><span class="swatch end"></span> End Destination</div>
+        </div>
+      </section>
+
+      <section class="panel" id="detail-panel">
+        <span class="detail-badge" id="detail-type">Start</span>
+        <h2 class="detail-title" id="detail-title">Visit App ( / )</h2>
+        <p class="detail-desc" id="detail-desc">
+          Entry point checks the session cookie on the server using ensureSessionServer() and redirects visitors to /dashboard or /auth/sign-in.
+        </p>
+        <div class="detail-meta" id="detail-meta">
+          <div><strong>File:</strong> <code>app/page.tsx</code></div>
+          <div><strong>Route:</strong> <code>/</code></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <script>
+    const DETAILS = {
+      "start": {
+        type: "Start",
+        title: "Visit App ( / )",
+        desc: "Entry point checks the session cookie on the server via ensureSessionServer() and immediately redirects.",
+        file: "app/page.tsx",
+        route: "/"
+      },
+      "has-session": {
+        type: "Decision",
+        title: "Valid Session Cookie?",
+        desc: "Protected routes (/dashboard/*, /onboarding/role, /admin/*) also verify session headers per request and redirect unauthenticated users to /auth/sign-in?redirectTo=...",
+        file: "app/page.tsx, app/dashboard/layout.tsx",
+        route: "Server Session Gate"
+      },
+      "auth-page": {
+        type: "Process",
+        title: "Open Auth Page",
+        desc: "Renders Better Auth UI views validated against viewPaths.auth plus magicLinkPlugin and organizationPlugin paths.",
+        file: "app/auth/[path]/page.tsx",
+        route: "/auth/sign-in, /auth/sign-up"
+      },
+      "auth-methods": {
+        type: "Process",
+        title: "Authenticate User",
+        desc: "Supports Email/Username + Password (no email verification required), Google OAuth, Magic Link (logged to console in dev), and Passkeys.",
+        file: "lib/auth.ts, components/providers.tsx",
+        route: "/api/auth/[...all]"
+      },
+      "auth-valid": {
+        type: "Decision",
+        title: "Credentials Valid?",
+        desc: "If Better Auth rejects the sign-in or sign-up attempt, an error toast is shown and the user stays on the auth screen to retry.",
+        file: "components/auth/auth.tsx",
+        route: "/auth/sign-in"
+      },
+      "create-session": {
+        type: "Process",
+        title: "Issue Session & Redirect",
+        desc: "On self sign-up, databaseHooks.user.create.before clears defaultRole so role starts as null. Users created via /admin/create-user keep defaultRole ('student'). Redirects to redirectTo (default /dashboard).",
+        file: "lib/auth.ts, components/providers.tsx",
+        route: "→ /dashboard"
+      },
+      "has-role": {
+        type: "Decision",
+        title: "User Has a Role?",
+        desc: "DashboardLayout parses session.user.role via parseRoles(). If empty (role is null), the user must choose teacher or student before accessing any dashboard.",
+        file: "app/dashboard/layout.tsx, lib/roles.ts",
+        route: "/dashboard/*"
+      },
+      "onboarding": {
+        type: "Process",
+        title: "Role Onboarding",
+        desc: "Presents a one-time role picker ('I'm a Teacher' or 'I'm a Student'). Already-roled users visiting /onboarding/role are redirected to /dashboard.",
+        file: "app/onboarding/role/page.tsx",
+        route: "/onboarding/role"
+      },
+      "choose-role": {
+        type: "Process",
+        title: "Pick Teacher or Student",
+        desc: "Server action chooseRole() validates PICKABLE_ROLES and runs prisma.user.updateMany({ where: { id, role: null } }), preventing self-promotion to admin.",
+        file: "app/onboarding/role/actions.ts",
+        route: "Server Action → /dashboard"
+      },
+      "dispatcher": {
+        type: "Process",
+        title: "Dashboard Dispatcher",
+        desc: "Checks parseRoles(session.user.role) in precedence order: student first, then teacher, then admin-only.",
+        file: "app/dashboard/page.tsx",
+        route: "/dashboard"
+      },
+      "is-student": {
+        type: "Decision",
+        title: "Role is Student?",
+        desc: "If roles.includes('student'), redirects immediately to /dashboard/student.",
+        file: "app/dashboard/page.tsx",
+        route: "/dashboard"
+      },
+      "is-teacher": {
+        type: "Decision",
+        title: "Role is Teacher?",
+        desc: "If not student and roles.includes('teacher'), redirects to /dashboard/teacher. Otherwise falls through to admin.",
+        file: "app/dashboard/page.tsx",
+        route: "/dashboard"
+      },
+      "end-student": {
+        type: "End",
+        title: "Student Dashboard",
+        desc: "Student workspace inside DashboardLayout (with Sign Out via /auth/sign-out).",
+        file: "app/dashboard/student/page.tsx",
+        route: "/dashboard/student"
+      },
+      "end-teacher": {
+        type: "End",
+        title: "Teacher Dashboard",
+        desc: "Teacher workspace inside DashboardLayout (with Sign Out via /auth/sign-out).",
+        file: "app/dashboard/teacher/page.tsx",
+        route: "/dashboard/teacher"
+      },
+      "end-admin": {
+        type: "End",
+        title: "Admin Dashboard",
+        desc: "Links to /admin/users, which gates on hasAnyRole(session.user.role, ['admin']) and returns 404 for non-admins.",
+        file: "app/dashboard/admin/page.tsx, app/admin/[path]/page.tsx",
+        route: "/dashboard/admin → /admin/users"
+      }
+    };
+
+    const nodes = document.querySelectorAll(".node");
+    const detailType = document.getElementById("detail-type");
+    const detailTitle = document.getElementById("detail-title");
+    const detailDesc = document.getElementById("detail-desc");
+    const detailMeta = document.getElementById("detail-meta");
+
+    nodes.forEach((node) => {
+      node.addEventListener("click", () => {
+        const info = DETAILS[node.dataset.id];
+        if (!info) return;
+
+        nodes.forEach((n) => n.classList.remove("active"));
+        node.classList.add("active");
+
+        detailType.textContent = info.type;
+        detailTitle.textContent = info.title;
+        detailDesc.textContent = info.desc;
+        detailMeta.innerHTML =
+          "<div><strong>File:</strong> <code>" + info.file + "</code></div>" +
+          "<div><strong>Route:</strong> <code>" + info.route + "</code></div>";
+      });
+    });
+
+    let scale = 1;
+    const svgWrap = document.getElementById("svg-wrap");
+    const zoomReset = document.getElementById("zoom-reset");
+
+    function updateZoom() {
+      svgWrap.style.transform = "scale(" + scale.toFixed(2) + ")";
+      zoomReset.textContent = Math.round(scale * 100) + "%";
+    }
+
+    document.getElementById("zoom-in").addEventListener("click", () => {
+      scale = Math.min(1.6, scale + 0.15);
+      updateZoom();
+    });
+
+    document.getElementById("zoom-out").addEventListener("click", () => {
+      scale = Math.max(0.6, scale - 0.15);
+      updateZoom();
+    });
+
+    zoomReset.addEventListener("click", () => {
+      scale = 1;
+      updateZoom();
+    });
+  </script>
+</body>
+</html>

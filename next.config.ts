@@ -8,6 +8,16 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // The browse route was renamed course → subject; keep old links working.
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/student/courses",
+        destination: "/dashboard/student/subjects",
+        permanent: false,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

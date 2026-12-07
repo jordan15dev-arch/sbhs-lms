@@ -28,5 +28,8 @@ jobs:
           bun-version: 1.3.13
       - uses: prisma/cloud-deploy-action@v1
         with:
+          working-directory: cloud
           module: module.mjs
-          build-command: npm run build
+          install-command: npm ci && npm ci --prefix ..
+          # Page collection initializes the client but does not query the database.
+          build-command: cd .. && DATABASE_URL=postgresql://localhost/build npm exec -- next build
