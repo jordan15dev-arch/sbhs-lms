@@ -36,7 +36,7 @@ export default async function StudentAssessmentPage({
 
   const { assessmentId } = await params;
 
-  const session = await requireSession();
+  const session = await requireSession(["student"]);
 
   if (!session.ok) {
     redirect(`/auth/sign-in?redirectTo=/dashboard/student/assessments/${assessmentId}`);

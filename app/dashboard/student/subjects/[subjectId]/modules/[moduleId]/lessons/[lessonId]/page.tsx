@@ -32,7 +32,7 @@ export default async function StudentLessonPage({
 
   const { subjectId, moduleId, lessonId } = await params;
 
-  const session = await requireSession();
+  const session = await requireSession(["student"]);
 
   if (!session.ok) {
     redirect(

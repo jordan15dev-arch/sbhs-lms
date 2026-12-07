@@ -2,6 +2,7 @@ import { ensureSessionServer } from "@better-auth-ui/core/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { GraduationCapIcon, SchoolIcon } from "lucide-react";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -16,13 +17,15 @@ import {
 import { auth } from "@/lib/auth";
 import { getQueryClient } from "@/lib/query-client";
 
-import { chooseRole } from "./actions";
+import { academicRoles } from "@/lib/roles";
+import { prisma } from "@/lib/prisma";
+import { chooseRole, resendVerification } from "./actions";
 
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;
 
-export default async function OnboardingRolePage() {
+export default async function OnboardingRolePage({ searchParams }: PageProps<"/onboarding/role">) {
   // The session check reads the clock (token expiry), which is unstable
   // during prerendering — stop the static shell here.
   await connection();
@@ -37,10 +40,23 @@ export default async function OnboardingRolePage() {
     redirect("/auth/sign-in?redirectTo=/onboarding/role");
   }
 
-  // Already picked a role (or is an admin) — nothing to do here.
-  if (session.user.role) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id } });
+  if (academicRoles(user).length) {
     redirect("/dashboard");
   }
+  if (!user.emailVerified) {
+    const { sent } = await searchParams;
+    return <form action={resendVerification} className="space-y-3 p-6">
+      <h1>Verify your email to continue</h1>
+      <p>{sent ? "Check your inbox for the verification link." : user.email}</p>
+      <Button type="submit">Send verification link</Button>
+    </form>;
+  }
+  if (user.banned && (!user.banExpires || user.banExpires > new Date())) return <p>Account suspended.</p>;
+  if (user.teacherReview) return <div className="space-y-3 p-6">
+    <p>{user.teacherReview === "PENDING" ? "Teacher access is awaiting administrator approval." : "Contact an administrator about your teacher access."}</p>
+    <Link href="/auth/sign-out" className="underline">Sign out</Link>
+  </div>;
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -48,8 +64,7 @@ export default async function OnboardingRolePage() {
         <div className="flex flex-col items-center gap-2 text-center">
           <h1 className="text-2xl font-semibold">How will you use the LMS?</h1>
           <p className="text-muted-foreground">
-            Pick the role that fits you. You can&apos;t change this yourself
-            later — ask an administrator if you pick wrong.
+            Student subject enrollment and teacher access require administrator approval.
           </p>
         </div>
 
@@ -69,7 +84,7 @@ export default async function OnboardingRolePage() {
                 type="submit"
                 value="teacher"
               >
-                Continue as teacher
+                Request teacher approval
               </Button>
             </CardContent>
           </Card>

@@ -28,3 +28,12 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## SBSH-LMS rules
+
+- Reuse the role dashboards in `app/dashboard`, shared UI in `components`, academic logic in `lib/lms`, and existing Prisma models. Preserve historical records; do not invent production data or grading weights.
+- For Grade 10, each subject has Preliminary, Midterm, and Finals terms. Each term has 18 numbered modules followed by its examination. Each module contains Term Activity, Learning Material, Analysis & Application, Generalization, Evaluation, and Assignment.
+- Track learning completion separately from grades. Count published, required components; use school-approved grading policy. Check exam eligibility on the server.
+- Authorize academic reads and writes using trusted Student, Teacher, or Admin records, verified enrollment, and teacher assignment. Apply the same rules to password and Google sessions.
+- Keep finalization checks and academic writes in a shared transaction using `lib/lms/term-write.ts`. Finalized terms and grade snapshots must remain immutable.
+- `npm run build` runs `prisma migrate deploy` before `next build`. Only test the production build against a disposable database.

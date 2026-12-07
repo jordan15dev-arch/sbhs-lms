@@ -527,7 +527,7 @@ export async function getTeacherAssessmentPage(
 
   const now = new Date();
   const enrolled = await prisma.enrollment.count({
-    where: { subjectId: assessment.subjectTerm.subjectId }
+    where: { subjectId: assessment.subjectTerm.subjectId, reviewStatus: "APPROVED" }
   });
 
   const submissions: TeacherSubmissionRow[] = assessment.submissions.map(

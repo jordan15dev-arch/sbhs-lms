@@ -136,7 +136,7 @@ export const emailAndPassword: NonNullable<
   BetterAuthOptions["emailAndPassword"]
 > = {
   enabled: true,
-  requireEmailVerification: false,
+  requireEmailVerification: true,
   resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_EXPIRES_IN,
   sendResetPassword: async ({ user, url, token }) => {
     // Deliberately not awaited. Better Auth answers the request identically
@@ -147,6 +147,15 @@ export const emailAndPassword: NonNullable<
     void sendPasswordResetEmail({ user, url, token });
   },
 };
+
+async function sendAccountLink(email: string, subject: string, url: string) {
+  const from = process.env.EMAIL_FROM;
+  if (!from || !process.env.RESEND_API_KEY) throw new Error("Account email is not configured.");
+  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from, to: email, subject, text: `${subject}\n\n${url}`
+  });
+  if (error) throw new Error("Account email delivery failed.");
+}
 
 /**
  * Better Auth server instance.
@@ -161,6 +170,11 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
   emailAndPassword,
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true,
+    sendVerificationEmail: ({ user, url }) => sendAccountLink(user.email, "Verify your SBSH LMS email", url)
+  },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
@@ -192,10 +206,7 @@ export const auth = betterAuth({
   plugins: [
     username(),
     magicLink({
-      // TODO: swap for a real email transport (Resend, SMTP, ...) before production.
-      sendMagicLink: async ({ email, url }) => {
-        console.log(`[auth] Magic link for ${email}: ${url}`);
-      },
+      sendMagicLink: ({ email, url }) => sendAccountLink(email, "Sign in to SBSH LMS", url),
     }),
     passkey(),
     apiKey([

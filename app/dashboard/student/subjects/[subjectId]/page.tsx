@@ -38,7 +38,7 @@ export default async function StudentSubjectPage({
   const { subjectId } = await params;
   const { term } = await searchParams;
 
-  const session = await requireSession();
+  const session = await requireSession(["student"]);
 
   if (!session.ok) {
     redirect(`/auth/sign-in?redirectTo=/dashboard/student/subjects/${subjectId}`);

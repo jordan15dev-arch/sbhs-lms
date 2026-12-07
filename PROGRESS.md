@@ -1,0 +1,9 @@
+# SBSH-LMS progress
+
+- **Completed:** Targeted source audit of role onboarding, enrollment, term navigation, assessment submissions, grade tracking, and finalization. Existing features include subject term tabs, lesson-read tracking, saved drafts, assessment history, and provisional/final grade display.
+- **Test baseline:** 25/25 existing tests passed in the audit baseline (password reset, terms, assessment status, grade arithmetic). Concurrent database writes and browser workflows were not verified.
+- **Access security implemented:** Teacher onboarding and subject enrollment now request review. Admins approve, reject, or reverse decisions at `/dashboard/admin`; each decision and its history are saved together. Academic reads and actions use current server-side roles, verified email, and approved enrollment regardless of sign-in provider.
+- **Migration:** `20261208000000_academic_access_review` marks existing Teacher roles and enrollments pending. It retains accounts, Admin roles, submissions, and grades. Tested on disposable PostgreSQL (PGlite) only. Review the roster before finalizing terms.
+- **Verification:** 29/29 tests passed, including migration with legacy records, unauthorized and stale decisions, Google-linked teacher approval, revocation, and subject/assessment/dashboard access. Type checking, targeted ESLint, and Prisma schema validation passed. Live Google OAuth and mail delivery were not exercised.
+- **Remaining:** Administrator reapproval after rollout; verification email requires configured `RESEND_API_KEY` and `EMAIL_FROM`. Concurrent grade finalization and submission integrity remain separate tasks. Repeat submissions can still overwrite answers before grading; submission deadlines are not enforced.
+- **Build status:** Production build not verified in the audit. It deploys Prisma migrations; test it only against a disposable database.

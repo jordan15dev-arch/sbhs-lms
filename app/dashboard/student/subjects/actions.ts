@@ -1,30 +1,19 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
-import { auth } from "@/lib/auth";
+import { academicPageSession } from "@/lib/lms/access";
 import { prisma } from "@/lib/prisma";
-import { parseRoles } from "@/lib/roles";
 
 /**
- * Enroll the signed-in student in a published subject.
+ * Request review for a published subject; retries never change a decision.
  *
  * Idempotent thanks to @@unique([studentId, subjectId]) — the upsert just
  * returns the existing enrollment when they click twice.
  */
 export async function enrollInSubject(formData: FormData): Promise<void> {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    redirect("/auth/sign-in?redirectTo=/dashboard/student/subjects");
-  }
-
-  // Only students enroll (admins/teachers browse read-only).
-  if (!parseRoles(session.user.role).includes("student")) {
-    redirect("/dashboard/student/subjects");
-  }
+  const session = await academicPageSession(["student"]);
 
   const subjectId = formData.get("subjectId");
 

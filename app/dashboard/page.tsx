@@ -1,10 +1,7 @@
-import { ensureSessionServer } from "@better-auth-ui/core/server";
-import { headers } from "next/headers";
+import { academicPageSession } from "@/lib/lms/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { auth } from "@/lib/auth";
-import { getQueryClient } from "@/lib/query-client";
 import { parseRoles } from "@/lib/roles";
 
 // Reads the session cookie, so this route can't be prerendered into the
@@ -24,15 +21,7 @@ export default async function Dashboard() {
   // during prerendering — stop the static shell here.
   await connection();
 
-  const queryClient = getQueryClient();
-
-  const session = await ensureSessionServer(queryClient, auth, {
-    headers: await headers()
-  });
-
-  if (!session) {
-    redirect("/auth/sign-in?redirectTo=/dashboard");
-  }
+  const session = await academicPageSession();
 
   const roles = parseRoles(session.user.role);
 

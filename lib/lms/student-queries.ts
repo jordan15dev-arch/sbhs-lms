@@ -295,7 +295,7 @@ export async function getStudentSubjectPage(
   requestedTerm?: string
 ): Promise<StudentSubjectPage | null> {
   const enrollment = await prisma.enrollment.findUnique({
-    where: { studentId_subjectId: { studentId, subjectId } },
+    where: { studentId_subjectId: { studentId, subjectId }, reviewStatus: "APPROVED" },
     include: {
       subject: { include: { teacher: { select: { name: true } } } }
     }
@@ -498,7 +498,7 @@ export async function getStudentModulePage(
   moduleId: string
 ): Promise<StudentModulePage | null> {
   const enrollment = await prisma.enrollment.findUnique({
-    where: { studentId_subjectId: { studentId, subjectId } },
+    where: { studentId_subjectId: { studentId, subjectId }, reviewStatus: "APPROVED" },
     select: { id: true }
   });
 
@@ -631,7 +631,7 @@ export async function getStudentLessonPage(
   lessonId: string
 ): Promise<StudentLessonPage | null> {
   const enrollment = await prisma.enrollment.findUnique({
-    where: { studentId_subjectId: { studentId, subjectId } },
+    where: { studentId_subjectId: { studentId, subjectId }, reviewStatus: "APPROVED" },
     select: { id: true }
   });
 
@@ -795,6 +795,7 @@ export async function getStudentAssessmentPage(
 
   const enrollment = await prisma.enrollment.findUnique({
     where: {
+      reviewStatus: "APPROVED",
       studentId_subjectId: {
         studentId,
         subjectId: assessment.subjectTerm.subject.id

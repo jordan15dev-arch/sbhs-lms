@@ -100,7 +100,7 @@ export async function getStudentDashboard(
   studentId: string
 ): Promise<StudentDashboardData> {
   const enrollments = await prisma.enrollment.findMany({
-    where: { studentId },
+    where: { studentId, reviewStatus: "APPROVED" },
     include: {
       subject: {
         include: {

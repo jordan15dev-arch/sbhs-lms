@@ -1,6 +1,4 @@
-import { ensureSessionServer } from "@better-auth-ui/core/server";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { academicPageSession } from "@/lib/lms/access";
 import { connection } from "next/server";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,9 +12,7 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getQueryClient } from "@/lib/query-client";
 import { parseRoles } from "@/lib/roles";
 
 import { enrollInSubject } from "./actions";
@@ -31,15 +27,7 @@ export default async function BrowseSubjectsPage() {
   // during prerendering — stop the static shell here.
   await connection();
 
-  const queryClient = getQueryClient();
-
-  const session = await ensureSessionServer(queryClient, auth, {
-    headers: await headers()
-  });
-
-  if (!session) {
-    redirect("/auth/sign-in?redirectTo=/dashboard/student/subjects");
-  }
+  const session = await academicPageSession();
 
   const isStudent = parseRoles(session.user.role).includes("student");
 
@@ -53,7 +41,7 @@ export default async function BrowseSubjectsPage() {
       // non-students — they see the catalogue read-only).
       enrollments: {
         where: { studentId: session.user.id },
-        select: { id: true }
+        select: { reviewStatus: true }
       }
     }
   });
@@ -63,7 +51,7 @@ export default async function BrowseSubjectsPage() {
       <div className="flex flex-col gap-1">
         <h2 className="text-lg">Browse subjects</h2>
         <p className="text-sm text-muted-foreground">
-          Enroll to start tracking your progress.
+          Request enrollment. An administrator verifies access to each subject.
         </p>
       </div>
 
@@ -83,7 +71,7 @@ export default async function BrowseSubjectsPage() {
               (total, module) => total + module.lessons.length,
               0
             );
-            const enrolled = subject.enrollments.length > 0;
+            const status = subject.enrollments[0]?.reviewStatus;
 
             return (
               <Card key={subject.id}>
@@ -99,12 +87,12 @@ export default async function BrowseSubjectsPage() {
                 ) : null}
 
                 <CardFooter className="justify-between gap-2">
-                  {enrolled ? (
-                    <Badge variant="secondary">Enrolled</Badge>
+                  {status ? (
+                    <Badge variant="secondary">{{ APPROVED: "Enrolled", PENDING: "Awaiting approval", REJECTED: "Request rejected" }[status]}</Badge>
                   ) : isStudent ? (
                     <form action={enrollInSubject}>
                       <input type="hidden" name="subjectId" value={subject.id} />
-                      <Button type="submit">Enroll</Button>
+                      <Button type="submit">Request enrollment</Button>
                     </form>
                   ) : (
                     <Badge variant="outline">Sign in as a student</Badge>

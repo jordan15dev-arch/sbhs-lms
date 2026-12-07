@@ -9,14 +9,17 @@ import { cn } from "@/lib/utils";
  * Section nav for the dashboard shell. Highlighting the current route needs
  * the pathname, so this is the one client piece of the layout.
  */
-export function DashboardNav() {
+export function DashboardNav({ showTeaching }: { showTeaching: boolean }) {
   const pathname = usePathname();
 
   const links = [
     { href: "/dashboard", label: "Overview" },
-    { href: "/dashboard/student/subjects", label: "Browse subjects" },
-    { href: "/dashboard/teacher", label: "Teaching" }
+    { href: "/dashboard/student/subjects", label: "Browse subjects" }
   ];
+
+  if (showTeaching) {
+    links.push({ href: "/dashboard/teacher", label: "Teaching" });
+  }
 
   return (
     <nav className="flex flex-wrap items-center gap-4">

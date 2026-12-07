@@ -21,8 +21,7 @@ export function NoEnrollments() {
         </EmptyMedia>
         <EmptyTitle>No subjects yet</EmptyTitle>
         <EmptyDescription>
-          No enrollments yet. Browse the catalogue to find something to
-          learn.
+          No approved enrollments yet. Browse subjects to request access or check a request.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

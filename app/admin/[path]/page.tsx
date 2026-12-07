@@ -9,7 +9,7 @@ import { connection } from "next/server";
 import { Admin } from "@/components/auth/admin/admin";
 import { auth } from "@/lib/auth";
 import { getQueryClient } from "@/lib/query-client";
-import { hasAnyRole } from "@/lib/roles";
+import { requireSession } from "@/lib/lms/access";
 
 // This route reads request headers to resolve the session, so it renders
 // per-request — opt it out of instant-navigation validation. Root `Providers`
@@ -48,7 +48,7 @@ export default async function AdminPage({
   }
 
   // Platform-admin only: teachers and students get a 404, not a tease.
-  if (!hasAnyRole(session.user.role, ["admin"])) {
+  if (!(await requireSession(["admin"])).ok) {
     notFound();
   }
 
@@ -64,6 +64,7 @@ export default async function AdminPage({
           >
             Dashboard
           </Link>
+          <Link className="text-sm underline" href="/dashboard/admin">Academic access reviews</Link>
 
           <Link
             className="text-sm underline underline-offset-4"

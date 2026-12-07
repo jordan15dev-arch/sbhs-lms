@@ -192,7 +192,7 @@ test("complete password-reset flow: email sent, link honoured, password changed"
   const logs = captureLogs();
 
   try {
-    const { instance } = createTestAuth();
+    const { db, instance } = createTestAuth();
     const email = "student@example.com";
     const oldPassword = "OldPassw0rd!23";
     const newPassword = "N3wPassw0rd!45";
@@ -200,6 +200,9 @@ test("complete password-reset flow: email sent, link honoured, password changed"
     await instance.api.signUpEmail({
       body: { email, password: oldPassword, name: "Test Student" },
     });
+    await assert.rejects(instance.api.signInEmail({ body: { email, password: oldPassword } }),
+      /email not verified/i);
+    db.user[0].emailVerified = true;
 
     await instance.api.requestPasswordReset({
       body: { email, redirectTo: `${BASE_URL}/auth/reset-password` },

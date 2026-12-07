@@ -2,7 +2,8 @@ import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { hasAnyRole, parseRoles } from "@/lib/roles";
+import { academicRoles, hasAnyRole, type AppRole } from "@/lib/roles";
+import { redirect } from "next/navigation";
 import type {
   Enrollment,
   Subject
@@ -22,21 +23,37 @@ async function readSession() {
 type SessionData = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 
 /** One session read per call; ids from form data are never trusted. */
-export async function requireSession(): Promise<AccessResult<SessionData>> {
+export async function requireSession(roles?: AppRole[]): Promise<AccessResult<SessionData>> {
   const session = await readSession();
 
   if (!session) {
     return { ok: false, reason: "UNAUTHENTICATED" };
   }
 
-  return { ok: true, data: session };
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true, emailVerified: true, banned: true, banExpires: true, teacherReview: true }
+  });
+  const allowed = user ? academicRoles(user) : [];
+  if (!allowed.length || (roles && !roles.some(role => allowed.includes(role)))) {
+    return { ok: false, reason: "FORBIDDEN" };
+  }
+  return { ok: true, data: { ...session, user: { ...session.user, role: allowed.join(",") } } };
+}
+
+export async function academicPageSession(roles?: AppRole[]) {
+  const result = await requireSession(roles);
+  if (!result.ok) {
+    redirect(result.reason === "UNAUTHENTICATED" ? "/auth/sign-in" : "/onboarding/role");
+  }
+  return result.data;
 }
 
 /** The owner teacher or any admin may manage a subject. */
 export async function requireSubjectManager(
   subjectId: string
 ): Promise<AccessResult<{ session: SessionData; subject: Subject }>> {
-  const access = await requireSession();
+  const access = await requireSession(["teacher", "admin"]);
 
   if (!access.ok) {
     return access;
@@ -45,10 +62,6 @@ export async function requireSubjectManager(
   // `access.data` is the Better Auth `{ session, user }` pair.
   const session = access.data;
   const isAdmin = hasAnyRole(session.user.role, ["admin"]);
-
-  if (!isAdmin && !hasAnyRole(session.user.role, ["teacher"])) {
-    return { ok: false, reason: "FORBIDDEN" };
-  }
 
   const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
 
@@ -63,7 +76,7 @@ export async function requireSubjectManager(
   return { ok: true, data: { session, subject } };
 }
 
-/** A student with an existing enrollment in the subject. */
+/** Only a verified enrollment grants access to a subject. */
 export async function requireStudentEnrollment(subjectId: string): Promise<
   AccessResult<{
     session: SessionData;
@@ -71,17 +84,13 @@ export async function requireStudentEnrollment(subjectId: string): Promise<
     enrollment: Enrollment;
   }>
 > {
-  const access = await requireSession();
+  const access = await requireSession(["student"]);
 
   if (!access.ok) {
     return access;
   }
 
   const session = access.data;
-
-  if (!parseRoles(session.user.role).includes("student")) {
-    return { ok: false, reason: "FORBIDDEN" };
-  }
 
   const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
 
@@ -91,6 +100,7 @@ export async function requireStudentEnrollment(subjectId: string): Promise<
 
   const enrollment = await prisma.enrollment.findUnique({
     where: {
+      reviewStatus: "APPROVED",
       studentId_subjectId: {
         studentId: session.user.id,
         subjectId

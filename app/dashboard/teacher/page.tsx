@@ -1,12 +1,8 @@
-import { ensureSessionServer } from "@better-auth-ui/core/server";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { academicPageSession } from "@/lib/lms/access";
 import { connection } from "next/server";
 
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { TeacherSubjectCard } from "@/components/lms/teacher/subject-card";
-import { auth } from "@/lib/auth";
-import { getQueryClient } from "@/lib/query-client";
 import { hasAnyRole } from "@/lib/roles";
 import { getTeacherDashboard } from "@/lib/lms/teacher-queries";
 
@@ -19,15 +15,7 @@ export const instant = false;
 export default async function TeacherDashboardPage() {
   await connection();
 
-  const queryClient = getQueryClient();
-
-  const session = await ensureSessionServer(queryClient, auth, {
-    headers: await headers()
-  });
-
-  if (!session) {
-    redirect("/auth/sign-in?redirectTo=/dashboard/teacher");
-  }
+  const session = await academicPageSession(["teacher", "admin"]);
 
   const isAdmin = hasAnyRole(session.user.role, ["admin"]);
   const { subjects } = await getTeacherDashboard(session.user.id, isAdmin);

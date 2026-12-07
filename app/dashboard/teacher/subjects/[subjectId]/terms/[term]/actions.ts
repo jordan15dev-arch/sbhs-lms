@@ -275,7 +275,7 @@ export async function finalizeTerm(
         }
 
         const students = await tx.enrollment.findMany({
-          where: { subjectId: subjectTerm.subjectId },
+          where: { subjectId: subjectTerm.subjectId, reviewStatus: "APPROVED" },
           select: { studentId: true }
         });
 

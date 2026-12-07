@@ -7,8 +7,23 @@
  */
 export type AppRole = "teacher" | "student" | "admin";
 
-/** Roles a user can pick for themselves during onboarding. */
-export const PICKABLE_ROLES = ["teacher", "student"] as const;
+/** Teacher is a request, never a self-service grant. */
+export function onboardingChange(choice: unknown) {
+  if (choice === "student") return { role: "student" } as const;
+  if (choice === "teacher") return { teacherReview: "PENDING" } as const;
+  return null;
+}
+
+export function academicRoles(user: {
+  role: string | null;
+  emailVerified: boolean;
+  teacherReview: string | null;
+  banned: boolean;
+  banExpires: Date | null;
+}) {
+  if (!user.emailVerified || (user.banned && (!user.banExpires || user.banExpires > new Date()))) return [];
+  return parseRoles(user.role).filter(role => role !== "teacher" || user.teacherReview === "APPROVED");
+}
 
 /**
  * Normalize a session user's `role` (string, comma-separated string, or

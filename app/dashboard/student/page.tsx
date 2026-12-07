@@ -1,16 +1,11 @@
-import { ensureSessionServer } from "@better-auth-ui/core/server";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { academicPageSession } from "@/lib/lms/access";
 import { connection } from "next/server";
 
 import { SubjectCard } from "@/components/dashboard/subject-card";
 import { ContinueCard } from "@/components/dashboard/continue-card";
 import { NoEnrollments } from "@/components/dashboard/no-enrollments";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { auth } from "@/lib/auth";
 import { getStudentDashboard } from "@/lib/dashboard/student";
-import { getQueryClient } from "@/lib/query-client";
-import { parseRoles } from "@/lib/roles";
 
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
@@ -28,19 +23,7 @@ export default async function StudentDashboardPage() {
   // during prerendering — stop the static shell here.
   await connection();
 
-  const queryClient = getQueryClient();
-
-  const session = await ensureSessionServer(queryClient, auth, {
-    headers: await headers()
-  });
-
-  if (!session) {
-    redirect("/auth/sign-in?redirectTo=/dashboard/student");
-  }
-
-  if (!parseRoles(session.user.role).includes("student")) {
-    redirect("/dashboard");
-  }
+  const session = await academicPageSession(["student"]);
 
   const data = await getStudentDashboard(session.user.id);
 
