@@ -5,7 +5,8 @@ import type {
 
 import type { Category } from "./grades";
 
-const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+const dateTimeFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
   dateStyle: "medium",
   timeStyle: "short"
 });
@@ -15,7 +16,7 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 });
 
 export function formatDateTime(date: Date | null): string {
-  return date ? dateTimeFormatter.format(date) : "—";
+  return date ? `${dateTimeFormatter.format(date)} Philippine Standard Time` : "—";
 }
 
 export function formatDate(date: Date | null): string {
@@ -87,17 +88,18 @@ export function categoryLabel(category: Category): string {
   return CATEGORY_LABELS[category];
 }
 
-/** Value for `<input type="datetime-local">`, in local time. */
+/** Philippine Standard Time (UTC+8) for datetime-local, including milliseconds. */
 export function toDateTimeLocalValue(date: Date | null): string {
   if (!date) {
     return "";
   }
 
-  const pad = (value: number) => String(value).padStart(2, "0");
+  const manilaWallTime = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  return manilaWallTime.toISOString().slice(0, -1);
+}
 
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate()
-  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+export function deadlineInputToUtc(local: string): string {
+  return local ? new Date(`${local}+08:00`).toISOString() : "";
 }
 
 /** "8 / 10", "8 / 10 (80%)". */

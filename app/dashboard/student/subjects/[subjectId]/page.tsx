@@ -15,6 +15,7 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { requireSession } from "@/lib/lms/access";
+import { componentLabels } from "@/lib/lms/curriculum";
 import {
   assessmentTypeLabel,
   formatDateTime,
@@ -158,7 +159,9 @@ export default async function StudentSubjectPage({
         <CardHeader>
           <CardTitle>Term examination</CardTitle>
           <CardDescription>
-            Worth the exam weight for this term.
+            {data.curriculum
+              ? `Required components completed: ${data.curriculum.completed}/${data.curriculum.required}.`
+              : "Worth the exam weight for this term."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -173,6 +176,10 @@ export default async function StudentSubjectPage({
               No term exam has been created yet.
             </p>
           )}
+          {data.curriculum && <details><summary>Required work by module</summary>
+            {data.curriculum.modules.map(m => <p key={m.position}>Module {m.position}: {m.components
+              .map(c => `${componentLabels[c.kind]} (${c.complete ? "complete" : "pending"})`).join(", ") || "No published required work"}</p>)}
+          </details>}
         </CardContent>
       </Card>
 

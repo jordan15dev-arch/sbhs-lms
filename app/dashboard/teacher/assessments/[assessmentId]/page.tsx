@@ -90,8 +90,11 @@ export default async function TeacherAssessmentPage({
           <CardHeader>
             <CardTitle>Details</CardTitle>
             <CardDescription>
-              Due {formatDateTime(assessment.dueAt)} · max{" "}
-              {assessment.maxScore} points
+              Due {formatDateTime(assessment.dueAt)}
+              {assessment.acceptUntil
+                ? ` · accepting until ${formatDateTime(assessment.acceptUntil)}`
+                : ""}{" "}
+              · max {assessment.maxScore} points
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -108,10 +111,12 @@ export default async function TeacherAssessmentPage({
                   title: assessment.title,
                   instructions: assessment.instructions,
                   dueAt: assessment.dueAt,
+                  acceptUntil: assessment.acceptUntil,
                   maxScore: assessment.maxScore,
                   type: assessment.type
                 }}
                 locked={locked}
+                updatedAt={assessment.updatedAt}
                 submitLabel="Save assessment"
               />
             ) : (

@@ -12,7 +12,9 @@ import {
   updateAssessmentAction
 } from "@/lib/lms/assessment-mutations";
 import { ensureSubjectTerm } from "@/lib/lms/teacher-queries";
+import { weightsFromTerm } from "@/lib/lms/student-queries";
 import { withWritableTerm } from "@/lib/lms/term-write";
+import { positions } from "@/lib/lms/curriculum";
 import { isTermValue } from "@/lib/lms/terms";
 import { computeFinal, validateWeights } from "@/lib/lms/grades";
 import { Prisma, type AssessmentType } from "@/src/generated/prisma/client";
@@ -59,29 +61,23 @@ export async function createModule(
   const subjectTerm = await ensureSubjectTerm(subjectId, termRaw);
 
   try {
-    await withWritableTerm(subjectTerm.id, async (tx) => {
-      const count = await tx.module.count({
-        where: { subjectId, term: termRaw }
+    await withWritableTerm(subjectTerm.id, access.data.session.user.id, async (tx) => {
+      const modules = await tx.module.findMany({
+        where: { subjectId, term: termRaw }, select: { position: true }
       });
-
-      if (count >= 18) {
+      const position = positions.find(n => !modules.some(m => m.position === n));
+      if (modules.length >= 18 || !position) {
         throw new Error(
           "A subject term can hold at most 18 modules."
         );
       }
-
-      const last = await tx.module.findFirst({
-        where: { subjectId, term: termRaw },
-        orderBy: { position: "desc" },
-        select: { position: true }
-      });
 
       await tx.module.create({
         data: {
           subjectId,
           term: termRaw,
           title,
-          position: (last?.position ?? 0) + 1
+          position
         }
       });
     });
@@ -106,7 +102,7 @@ export async function updateWeights(
   }
 
   const subjectTerm = await prisma.subjectTerm.findUnique({
-    where: { id: subjectTermId }
+    where: { id: subjectTermId }, select: { subjectId: true }
   });
 
   if (!subjectTerm) {
@@ -148,7 +144,7 @@ export async function updateWeights(
   }
 
   try {
-    await withWritableTerm(subjectTermId, async (tx) => {
+    await withWritableTerm(subjectTermId, access.data.session.user.id, async (tx) => {
       await tx.subjectTerm.update({ where: { id: subjectTermId }, data: values });
     });
   } catch (error) {
@@ -172,7 +168,7 @@ export async function finalizeTerm(
   }
 
   const subjectTerm = await prisma.subjectTerm.findUnique({
-    where: { id: subjectTermId }
+    where: { id: subjectTermId }, select: { subjectId: true }
   });
 
   if (!subjectTerm) {
@@ -186,143 +182,77 @@ export async function finalizeTerm(
 
   const userId = access.data.session.user.id;
   const confirmFuture = formData.get("confirmFuture") === "on";
-  const weights = {
-    activities: subjectTerm.activitiesWeight,
-    quizzes: subjectTerm.quizzesWeight,
-    assignments: subjectTerm.assignmentsWeight,
-    exam: subjectTerm.examWeight
-  };
-
-  if (validateWeights(weights)) {
-    return failure("Weights must total 100.");
-  }
-
   try {
-    await prisma.$transaction(
-      async (tx) => {
-        const term = await tx.subjectTerm.findUnique({
-          where: { id: subjectTermId }
-        });
+    await withWritableTerm(subjectTermId, userId, async (tx) => {
+      const term = await tx.subjectTerm.findUniqueOrThrow({ where: { id: subjectTermId } });
+      const weights = weightsFromTerm(term);
+      if (validateWeights(weights)) throw new Error("Weights must total 100.");
 
-        if (!term) {
-          throw new Error("That subject term could not be found.");
+      const assessments = await tx.assessment.findMany({
+        where: { subjectTermId },
+        select: {
+          type: true, maxScore: true, dueAt: true,
+          submissions: { select: { studentId: true, status: true, score: true } }
         }
-
-        if (term.finalizedAt) {
-          throw new Error("This term is already finalized.");
+      });
+      if (assessments.some(a => a.submissions.some(s => s.status === "SUBMITTED"))) {
+        throw new Error("Some submissions are still awaiting grading. Grade them first.");
+      }
+      const covered = new Set(assessments.map(a => a.type));
+      const weightByType: [AssessmentType, number][] = [
+        ["ACTIVITY", weights.activities], ["QUIZ", weights.quizzes],
+        ["ASSIGNMENT", weights.assignments], ["EXAM", weights.exam]
+      ];
+      for (const [type, weight] of weightByType) {
+        if (weight > 0 && !covered.has(type)) {
+          throw new Error(`Add an ${type.toLowerCase()} assessment or set that weight to 0.`);
         }
+      }
 
-        const assessments = await tx.assessment.findMany({
-          where: { subjectTermId },
-          select: {
-            type: true,
-            maxScore: true,
-            dueAt: true,
-            submissions: { select: { status: true, score: true } }
-          }
-        });
+      const now = new Date();
+      if (!confirmFuture && assessments.some(a => a.dueAt && a.dueAt > now)) {
+        throw new Error("Some assessments are still due in the future. Confirm to finalize anyway.");
+      }
+      await tx.subjectTerm.update({
+        where: { id: subjectTermId, finalizedAt: null },
+        data: { finalizedAt: now, finalizedById: userId }
+      });
 
-        if (
-          assessments.some((assessment) =>
-            assessment.submissions.some(
-              (submission) => submission.status === "SUBMITTED"
-            )
-          )
-        ) {
-          throw new Error(
-            "Some submissions are still awaiting grading. Grade them first."
-          );
-        }
+      const students = await tx.enrollment.findMany({
+        where: { subjectId: term.subjectId, reviewStatus: "APPROVED" },
+        select: { studentId: true }
+      });
+      if (!students.length) return;
 
-        const covered = new Set(
-          assessments.map((assessment) => assessment.type)
-        );
-        const weightByType: [AssessmentType, number][] = [
-          ["ACTIVITY", weights.activities],
-          ["QUIZ", weights.quizzes],
-          ["ASSIGNMENT", weights.assignments],
-          ["EXAM", weights.exam]
-        ];
-
-        for (const [type, weight] of weightByType) {
-          if (weight > 0 && !covered.has(type)) {
-            throw new Error(
-              `Add an ${type.toLowerCase()} assessment or set that weight to 0.`
-            );
-          }
-        }
-
-        const now = new Date();
-
-        if (
-          !confirmFuture &&
-          assessments.some(
-            (assessment) => assessment.dueAt && assessment.dueAt > now
-          )
-        ) {
-          throw new Error(
-            "Some assessments are still due in the future. Confirm to finalize anyway."
-          );
-        }
-
-        const claim = await tx.subjectTerm.updateMany({
-          where: { id: subjectTermId, finalizedAt: null },
-          data: { finalizedAt: now, finalizedById: userId }
-        });
-
-        if (claim.count !== 1) {
-          throw new Error("This term was already finalized.");
-        }
-
-        const students = await tx.enrollment.findMany({
-          where: { subjectId: subjectTerm.subjectId, reviewStatus: "APPROVED" },
-          select: { studentId: true }
-        });
-
-        if (students.length === 0) {
-          return;
-        }
-
-        const rows = students.map((student) => {
-          const items = assessments.map((assessment) => {
-            const graded = assessment.submissions.find(
-              (submission) => submission.status === "GRADED"
-            );
-
-            return {
-              type: assessment.type,
-              maxScore: Number(assessment.maxScore),
-              score:
-                graded && graded.score !== null
-                  ? Number(graded.score)
-                  : null
-            };
-          });
-
-          const result = computeFinal(items, weights);
-
-          return {
-            subjectTermId,
-            studentId: student.studentId,
-            activitiesPct: result.categories.activities.percent,
-            quizzesPct: result.categories.quizzes.percent,
-            assignmentsPct: result.categories.assignments.percent,
-            examPct: result.categories.exam.percent,
-            finalGrade: result.grade ?? 0,
-            weights,
-            finalizedAt: now,
-            finalizedById: userId
-          };
-        });
-
-        await tx.termGrade.createMany({
-          data: rows,
-          skipDuplicates: true
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-    );
+      // Each map belongs to one assessment, so the lookup uses both keys.
+      const scoring = assessments.map(assessment => ({
+        type: assessment.type,
+        maxScore: Number(assessment.maxScore),
+        byStudent: new Map(assessment.submissions
+          .filter(row => row.status === "GRADED" && row.score !== null)
+          .map(row => [row.studentId, Number(row.score)]))
+      }));
+      const rows = students.map(({ studentId }) => {
+        const items = scoring.map(({ type, maxScore, byStudent }) => ({
+          type, maxScore, score: byStudent.get(studentId) ?? null
+        }));
+        const result = computeFinal(items, weights);
+        return {
+          subjectTermId, studentId, weights,
+          activitiesPct: result.categories.activities.percent,
+          quizzesPct: result.categories.quizzes.percent,
+          assignmentsPct: result.categories.assignments.percent,
+          examPct: result.categories.exam.percent,
+          finalGrade: result.grade ?? 0,
+          finalizedAt: now, finalizedById: userId
+        };
+      });
+      await tx.termGrade.createMany({ data: rows });
+    });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      return failure("Could not finalize the term. No grades were changed.");
+    }
     return failure(
       error instanceof Error ? error.message : "Could not finalize the term."
     );

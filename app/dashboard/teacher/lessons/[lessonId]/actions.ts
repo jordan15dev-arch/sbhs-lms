@@ -68,7 +68,7 @@ export async function updateLesson(
   );
 
   try {
-    await withWritableTerm(subjectTerm.id, async (tx) => {
+    await withWritableTerm(subjectTerm.id, access.data.session.user.id, async (tx) => {
       await tx.lesson.update({
         where: { id: lessonId },
         data: { title, content }

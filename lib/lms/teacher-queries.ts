@@ -11,6 +11,8 @@ import { deriveDisplayStatus, type DisplayStatus } from "./assessment-status";
 import { currentTerm, TERM_ORDER, type TermValue } from "./terms";
 import { buildTermViews, weightsFromTerm } from "./student-queries";
 import type { Weights } from "./grades";
+import { lockSubjectAccess } from "./term-write";
+import { requireSubjectManager } from "./access";
 
 export type TeacherSubjectCard = {
   id: string;
@@ -96,11 +98,15 @@ export async function ensureSubjectTerm(
   subjectId: string,
   term: TermValue
 ): Promise<SubjectTermRow> {
-  return prisma.subjectTerm.upsert({
-    where: { subjectId_term: { subjectId, term } },
-    create: { subjectId, term },
-    update: {},
-    select: subjectTermSelect
+  const query = { where: { subjectId_term: { subjectId, term } }, select: subjectTermSelect };
+  const existing = await prisma.subjectTerm.findUnique(query);
+  if (existing) return existing;
+  const access = await requireSubjectManager(subjectId);
+  if (!access.ok) throw new Error("Subject manager access required.");
+  return prisma.$transaction(async tx => {
+    await lockSubjectAccess(tx, subjectId, { id: access.data.session.user.id, kind: "manager" });
+    await tx.subjectTerm.createMany({ data: { subjectId, term }, skipDuplicates: true });
+    return tx.subjectTerm.findUniqueOrThrow(query);
   });
 }
 
@@ -109,11 +115,14 @@ export type TeacherAssessment = {
   title: string;
   type: AssessmentType;
   scope: AssessmentScope;
+  instructions: string | null;
   dueAt: Date | null;
+  acceptUntil: Date | null;
   maxScore: number;
   position: number;
   moduleId: string | null;
   lessonId: string | null;
+  updatedAt: Date;
   submissionCount: number;
   pendingCount: number;
   gradedCount: number;
@@ -124,11 +133,14 @@ type AssessmentWithCounts = {
   title: string;
   type: AssessmentType;
   scope: AssessmentScope;
+  instructions: string | null;
   dueAt: Date | null;
+  acceptUntil: Date | null;
   maxScore: unknown;
   position: number;
   moduleId: string | null;
   lessonId: string | null;
+  updatedAt: Date;
   submissions: { status: StoredSubmissionStatus }[];
 };
 
@@ -138,11 +150,14 @@ function toTeacherAssessment(row: AssessmentWithCounts): TeacherAssessment {
     title: row.title,
     type: row.type,
     scope: row.scope,
+    instructions: row.instructions,
     dueAt: row.dueAt,
+    acceptUntil: row.acceptUntil,
     maxScore: Number(row.maxScore),
     position: row.position,
     moduleId: row.moduleId,
     lessonId: row.lessonId,
+    updatedAt: row.updatedAt,
     submissionCount: row.submissions.length,
     pendingCount: row.submissions.filter((sub) => sub.status === "SUBMITTED")
       .length,
@@ -155,11 +170,14 @@ const assessmentSelect = {
   title: true,
   type: true,
   scope: true,
+  instructions: true,
   dueAt: true,
+  acceptUntil: true,
   maxScore: true,
   position: true,
   moduleId: true,
   lessonId: true,
+  updatedAt: true,
   submissions: { select: { status: true } }
 } as const;
 
@@ -460,7 +478,9 @@ export type TeacherAssessmentPage = {
     scope: AssessmentScope;
     instructions: string | null;
     dueAt: Date | null;
+    acceptUntil: Date | null;
     maxScore: number;
+    updatedAt: Date;
     module: { id: string; title: string } | null;
     lesson: { id: string; title: string } | null;
   };
@@ -486,7 +506,9 @@ export async function getTeacherAssessmentPage(
       scope: true,
       instructions: true,
       dueAt: true,
+      acceptUntil: true,
       maxScore: true,
+      updatedAt: true,
       subjectTerm: {
         select: {
           id: true,
@@ -575,7 +597,9 @@ export async function getTeacherAssessmentPage(
       scope: assessment.scope,
       instructions: assessment.instructions,
       dueAt: assessment.dueAt,
+      acceptUntil: assessment.acceptUntil,
       maxScore: Number(assessment.maxScore),
+      updatedAt: assessment.updatedAt,
       module: assessment.module,
       lesson: assessment.lesson
     },

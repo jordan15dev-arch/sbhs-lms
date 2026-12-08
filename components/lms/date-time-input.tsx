@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import { toDateTimeLocalValue } from "@/lib/lms/format";
+import { deadlineInputToUtc, toDateTimeLocalValue } from "@/lib/lms/format";
 
 /**
- * Local-time picker that submits a UTC ISO string, so the stored value never
+ * Philippine Standard Time picker that submits a UTC ISO string, so the stored value never
  * depends on the server's timezone. An empty value submits an empty string
  * (no due date).
  */
@@ -15,22 +15,19 @@ export function DateTimeInput({
   disabled
 }: {
   name: string;
-  value: Date | string | null;
+  value: Date | null;
   disabled?: boolean;
 }) {
-  const initial =
-    value instanceof Date
-      ? toDateTimeLocalValue(value)
-      : (value ?? "");
-  const [local, setLocal] = useState(initial);
+  const [local, setLocal] = useState(() => toDateTimeLocalValue(value));
 
-  const iso = local ? new Date(local).toISOString() : "";
+  const iso = deadlineInputToUtc(local);
 
   return (
     <>
       <input type="hidden" name={name} value={iso} />
       <input
         type="datetime-local"
+        step="0.001"
         value={local}
         disabled={disabled}
         onChange={(event) => setLocal(event.target.value)}

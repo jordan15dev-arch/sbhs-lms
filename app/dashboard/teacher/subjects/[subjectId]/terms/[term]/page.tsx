@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
+import { CurriculumPanel } from "@/components/lms/teacher/curriculum-panel";
 import { FinalizeForm } from "@/components/lms/teacher/finalize-form";
 import { ModuleForm } from "@/components/lms/teacher/module-form";
 import { TermNav } from "@/components/lms/teacher/term-nav";
@@ -138,6 +139,7 @@ export default async function TeacherTermPage({
         </Card>
       </div>
 
+      <CurriculumPanel termId={subjectTerm.id} />
       <Card>
         <CardHeader>
           <CardTitle>Term examination</CardTitle>
@@ -172,12 +174,14 @@ export default async function TeacherTermPage({
                   assessmentId={data.termExam.id}
                   defaults={{
                     title: data.termExam.title,
-                    instructions: null,
+                    instructions: data.termExam.instructions,
                     dueAt: data.termExam.dueAt,
+                    acceptUntil: data.termExam.acceptUntil,
                     maxScore: data.termExam.maxScore,
                     type: data.termExam.type
                   }}
                   locked={data.termExam.submissionCount > 0}
+                  updatedAt={data.termExam.updatedAt}
                   submitLabel="Save exam"
                 />
               ) : (

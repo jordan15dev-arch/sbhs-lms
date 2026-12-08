@@ -36,6 +36,7 @@ export function AssessmentForm({
   assessmentId,
   defaults,
   locked = false,
+  updatedAt,
   submitLabel = "Save"
 }: {
   action: FormAction;
@@ -49,10 +50,13 @@ export function AssessmentForm({
     title?: string;
     instructions?: string | null;
     dueAt?: Date | null;
+    acceptUntil?: Date | null;
     maxScore?: number;
     type?: AssessmentType;
   };
   locked?: boolean;
+  /** When set, an update is refused if the row changed since this form was rendered. */
+  updatedAt?: Date | null;
   submitLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {
@@ -71,6 +75,13 @@ export function AssessmentForm({
       {lessonId ? <input type="hidden" name="lessonId" value={lessonId} /> : null}
       {assessmentId ? (
         <input type="hidden" name="assessmentId" value={assessmentId} />
+      ) : null}
+      {updatedAt ? (
+        <input
+          type="hidden"
+          name="expectedUpdatedAt"
+          value={String(updatedAt.getTime())}
+        />
       ) : null}
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -125,7 +136,7 @@ export function AssessmentForm({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label>Due date (leave blank for always open)</Label>
+          <Label>Due date (Philippine Standard Time, optional)</Label>
           <DateTimeInput
             name="dueAt"
             value={defaults?.dueAt ?? null}
@@ -147,6 +158,19 @@ export function AssessmentForm({
             required
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label>Accept until (Philippine Standard Time, optional hard cutoff)</Label>
+        <DateTimeInput
+          name="acceptUntil"
+          value={defaults?.acceptUntil ?? null}
+        />
+        <p className="text-muted-foreground text-xs">
+          Leave blank to keep accepting late work until the term is finalized.
+          Set it equal to the due date for a strict deadline, or later for a
+          grace period.
+        </p>
       </div>
 
       {locked ? (

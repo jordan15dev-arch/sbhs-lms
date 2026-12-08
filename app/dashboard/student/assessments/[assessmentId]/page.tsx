@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { SubmissionForm } from "@/components/lms/student/submission-form";
+import { WorkflowForm } from "@/components/lms/workflow-form";
+import { beginExam } from "@/lib/lms/student-actions";
 import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge";
 import { Markdown } from "@/components/lms/markdown";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +15,7 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { requireSession } from "@/lib/lms/access";
+import { isSubmissionWindowClosed } from "@/lib/lms/deadline";
 import {
   assessmentScopeLabel,
   assessmentTypeLabel,
@@ -54,11 +57,19 @@ export default async function StudentAssessmentPage({
   const { assessment, subject, term, finalized } = data;
   const submission = assessment.submission;
   const status = assessment.displayStatus;
+  const now = new Date();
 
   const graded = status === "GRADED";
   const submitted =
     submission?.status === "SUBMITTED" || submission?.status === "GRADED";
-  const canEdit = !finalized && !graded;
+  const closed = isSubmissionWindowClosed(
+    { dueAt: assessment.dueAt, acceptUntil: assessment.acceptUntil },
+    now
+  );
+  // A confirmed submission is final: the form only exists before the first
+  // successful turn-in, so retries cannot rewrite stored answers or grades.
+  const canStart = data.eligibility && !data.eligibility.reason && !submission;
+  const canEdit = !finalized && !graded && !submitted && !closed && !data.eligibility?.reason && !canStart;
 
   return (
     <section className="flex flex-col gap-5">
@@ -83,8 +94,17 @@ export default async function StudentAssessmentPage({
           Due {formatDateTime(assessment.dueAt)} · max{" "}
           {assessment.maxScore} points
         </p>
+        <p className="text-sm text-muted-foreground">
+          {assessment.acceptUntil
+            ? `Late work is accepted until ${formatDateTime(
+                assessment.acceptUntil
+              )}.`
+            : "Late work is accepted until the term is finalized."}
+        </p>
       </header>
 
+      {data.eligibility?.opensAt && <p>Exam opens {formatDateTime(data.eligibility.opensAt)}</p>}
+      {data.eligibility?.reason && <p>{data.eligibility.reason}</p>}
       {assessment.instructions ? (
         <Card>
           <CardHeader>
@@ -124,6 +144,10 @@ export default async function StudentAssessmentPage({
                 </p>
               )}
             </div>
+          ) : canStart ? (
+            <WorkflowForm action={beginExam} fields={{ assessmentId }} label="Start exam">
+              Opening creates a draft. Only turning in your work uses the attempt.
+            </WorkflowForm>
           ) : canEdit ? (
             <SubmissionForm
               assessmentId={assessment.id}
@@ -153,7 +177,11 @@ export default async function StudentAssessmentPage({
               <p className="text-muted-foreground text-sm">
                 {finalized
                   ? "This term is finalized; your work is read-only."
-                  : "Waiting to be graded."}
+                  : submitted
+                    ? "This work has been turned in. The original answers, time and grade are kept."
+                    : closed
+                      ? "The submission window has closed."
+                      : "Waiting to be graded."}
               </p>
             </div>
           )}

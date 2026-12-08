@@ -63,7 +63,7 @@ export async function updateModule(
   );
 
   try {
-    await withWritableTerm(subjectTerm.id, async (tx) => {
+    await withWritableTerm(subjectTerm.id, access.data.session.user.id, async (tx) => {
       await tx.module.update({
         where: { id: moduleId },
         data: { title }
@@ -116,7 +116,7 @@ export async function createLesson(
   );
 
   try {
-    await withWritableTerm(subjectTerm.id, async (tx) => {
+    await withWritableTerm(subjectTerm.id, access.data.session.user.id, async (tx) => {
       const last = await tx.lesson.findFirst({
         where: { moduleId },
         orderBy: { position: "desc" },

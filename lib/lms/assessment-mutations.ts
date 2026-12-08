@@ -6,7 +6,9 @@ import {
   requireSubjectManager
 } from "./access";
 import { withWritableTerm } from "./term-write";
+import { assertNotStarted, invalidateReadiness } from "./curriculum";
 import { isTermValue } from "./terms";
+import { validateAcceptUntil } from "./deadline";
 import { prisma } from "@/lib/prisma";
 import type {
   AssessmentScope,
@@ -38,7 +40,7 @@ function parseMaxScore(raw: string | null): number | null {
 function parseDueAt(raw: string | null): Date | null {
   const trimmed = raw?.trim();
 
-  if (!trimmed) {
+  if (!trimmed || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) {
     return null;
   }
 
@@ -52,8 +54,9 @@ export type AssessmentFormData = {
   lessonId: string | null;
   type: AssessmentType;
   title: string;
-  instructions: string | null;
+  instructions: string | null | undefined;
   dueAt: Date | null;
+  acceptUntil: Date | null;
   maxScore: number;
 };
 
@@ -65,6 +68,7 @@ function readAssessmentFields(
   const typeRaw = formData.get("type");
   const titleRaw = formData.get("title");
   const dueRaw = formData.get("dueAt");
+  const acceptRaw = formData.get("acceptUntil");
   const maxRaw = formData.get("maxScore");
 
   const scope =
@@ -120,6 +124,20 @@ function readAssessmentFields(
     return { ok: false, error: "Enter a valid due date." };
   }
 
+  const acceptUntil = parseDueAt(
+    typeof acceptRaw === "string" ? acceptRaw : null
+  );
+
+  if (typeof acceptRaw === "string" && acceptRaw.trim() && acceptUntil === null) {
+    return { ok: false, error: "Enter a valid accept-until date." };
+  }
+
+  const deadlineError = validateAcceptUntil(dueAt, acceptUntil);
+
+  if (deadlineError) {
+    return { ok: false, error: deadlineError };
+  }
+
   const moduleIdRaw = formData.get("moduleId");
   const lessonIdRaw = formData.get("lessonId");
   const instructionsRaw = formData.get("instructions");
@@ -139,8 +157,9 @@ function readAssessmentFields(
       type,
       title,
       instructions:
-        typeof instructionsRaw === "string" ? instructionsRaw : null,
+        typeof instructionsRaw === "string" ? instructionsRaw : undefined,
       dueAt,
+      acceptUntil,
       maxScore
     }
   };
@@ -183,40 +202,31 @@ export async function createAssessmentAction(
     return failure(accessErrorMessage(access.reason));
   }
 
-  // Ownership of the parent module/lesson, checked before the transaction.
-  if (fields.scope !== "TERM") {
-    const parentModule = fields.moduleId
-      ? await prisma.module.findUnique({ where: { id: fields.moduleId } })
-      : null;
-
-    if (
-      !parentModule ||
-      parentModule.subjectId !== subjectTerm.subjectId ||
-      parentModule.term !== subjectTerm.term
-    ) {
-      return failure("That module does not belong to this subject term.");
-    }
-
-    if (fields.scope === "LESSON") {
-      if (!fields.lessonId) {
-        return failure("Choose a lesson.");
-      }
-
-      const lesson = await prisma.lesson.findUnique({
-        where: { id: fields.lessonId }
-      });
-
-      if (!lesson || lesson.moduleId !== parentModule.id) {
-        return failure("That lesson does not belong to this module.");
-      }
-    }
-  } else if (fields.moduleId || fields.lessonId) {
-    return failure("A term exam cannot be attached to a module or lesson.");
-  }
-
   try {
-    await withWritableTerm(subjectTermId, async (tx) => {
+    await withWritableTerm(subjectTermId, access.data.session.user.id, async (tx) => {
+      if (fields.scope !== "TERM") {
+        const parentModule = fields.moduleId && await tx.module.findUnique({
+          where: { id: fields.moduleId, subjectId: subjectTerm.subjectId, term: subjectTerm.term }
+        });
+        if (!parentModule) {
+          throw new Error("That module does not belong to this subject term.");
+        }
+        if (fields.scope === "LESSON") {
+          if (!fields.lessonId) throw new Error("Choose a lesson.");
+          const lesson = await tx.lesson.findUnique({
+            where: { id: fields.lessonId, moduleId: parentModule.id }
+          });
+          if (!lesson) throw new Error("That lesson does not belong to this module.");
+        }
+      } else if (fields.moduleId || fields.lessonId) {
+        throw new Error("A term exam cannot be attached to a module or lesson.");
+      }
+
       if (fields.scope === "TERM") {
+        const term = await tx.subjectTerm.findUniqueOrThrow({ where: { id: subjectTermId } });
+        if (term.examOpensAt && fields.dueAt && fields.dueAt < term.examOpensAt) {
+          throw new Error("The due date cannot precede exam opening.");
+        }
         const existing = await tx.assessment.findFirst({
           where: { subjectTermId, scope: "TERM" }
         });
@@ -245,8 +255,9 @@ export async function createAssessmentAction(
           scope: fields.scope,
           type: fields.type,
           title: fields.title,
-          instructions: fields.instructions,
+          instructions: fields.instructions ?? null,
           dueAt: fields.dueAt,
+          acceptUntil: fields.acceptUntil,
           maxScore: fields.maxScore,
           position: (last?.position ?? 0) + 1
         }
@@ -277,6 +288,13 @@ export async function updateAssessmentAction(
     return failure(parsed.error);
   }
   const fields = parsed.fields;
+  const expectedRaw = formData.get("expectedUpdatedAt");
+  const expectedUpdatedAt =
+    typeof expectedRaw === "string" && expectedRaw ? Number(expectedRaw) : null;
+
+  if (expectedUpdatedAt !== null && !Number.isFinite(expectedUpdatedAt)) {
+    return failure("Refresh the page before saving.");
+  }
 
   const assessment = await prisma.assessment.findUnique({
     where: { id: assessmentId },
@@ -301,14 +319,31 @@ export async function updateAssessmentAction(
   }
 
   try {
-    await withWritableTerm(assessment.subjectTermId, async (tx) => {
+    await withWritableTerm(assessment.subjectTermId, access.data.session.user.id, async (tx) => {
       const current = await tx.assessment.findUnique({
         where: { id: assessmentId },
-        select: { type: true, maxScore: true, scope: true, moduleId: true, lessonId: true }
+        select: { type: true, maxScore: true, scope: true, moduleId: true, lessonId: true, updatedAt: true }
       });
 
       if (!current) {
         throw new Error("That assessment could not be found.");
+      }
+
+      if (expectedUpdatedAt !== null && current.updatedAt.getTime() !== expectedUpdatedAt) {
+        throw new Error("This assessment changed. Refresh before saving.");
+      }
+
+      if (current.scope === "TERM") {
+        const term = await tx.subjectTerm.findUniqueOrThrow({
+          where: { id: assessment.subjectTermId }, include: { subject: { select: { grade10Workflow: true } } }
+        });
+        if (term.subject.grade10Workflow) {
+          await assertNotStarted(tx, term.id);
+          if (term.examOpensAt && fields.dueAt && term.examOpensAt > fields.dueAt) {
+            throw new Error("The due date cannot precede exam opening.");
+          }
+          await invalidateReadiness(tx, term.id);
+        }
       }
 
       if (current.scope === "TERM" && fields.type !== "EXAM") {
@@ -336,8 +371,9 @@ export async function updateAssessmentAction(
         where: { id: assessmentId },
         data: {
           title: fields.title,
-          instructions: fields.instructions,
+          ...(fields.instructions !== undefined ? { instructions: fields.instructions } : {}),
           dueAt: fields.dueAt,
+          acceptUntil: fields.acceptUntil,
           ...(submissionCount === 0
             ? { type: fields.type, maxScore: fields.maxScore }
             : {})

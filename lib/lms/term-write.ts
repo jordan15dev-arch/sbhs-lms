@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { academicRoles } from "@/lib/roles";
 import { Prisma } from "@/src/generated/prisma/client";
 
 /** The subject-term has been finalized; nothing may change any more. */
@@ -17,48 +18,91 @@ export class NotFoundError extends Error {
   }
 }
 
-function isSerializationFailure(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2034"
-  );
+type Tx = Prisma.TransactionClient;
+type Actor = { id: string; kind: "manager" | "student" };
+export class SubjectAccessError extends Error {}
+
+export async function lockSubjectAccess(tx: Tx, subjectId: string, actor: Actor) {
+  const [subject] = await tx.$queryRaw<{ teacherId: string }[]>`
+    SELECT "teacherId" FROM "Subject" WHERE id = ${subjectId} FOR SHARE`;
+  const [user] = await tx.$queryRaw<Parameters<typeof academicRoles>[0][]>`
+    SELECT role, "emailVerified", "teacherReview", banned, "banExpires"
+    FROM "User" WHERE id = ${actor.id} FOR SHARE`;
+  const roles = user ? academicRoles(user) : [];
+  if (!subject || !(actor.kind === "student" ? roles.includes("student") :
+    roles.includes("admin") || (subject.teacherId === actor.id && roles.includes("teacher")))) {
+    throw new SubjectAccessError("You do not have access to this subject.");
+  }
 }
 
-/**
- * Run a mutation under the finalization lock.
- *
- * The `finalizedAt` check and the write share one `Serializable` transaction,
- * so a concurrent `finalizeTerm` either commits before this check (and the
- * mutation is rejected) or loses the serialization conflict and retries. A
- * plain "reject if finalized, then write" cannot make that guarantee.
- */
+export async function lockApprovedEnrollment(tx: Tx, studentId: string, subjectId: string) {
+  const [row] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Enrollment" WHERE "studentId" = ${studentId}
+      AND "subjectId" = ${subjectId} AND "reviewStatus" = 'APPROVED' FOR SHARE`;
+  return row;
+}
+
+/** Legacy lessons may predate their SubjectTerm. Lock the subject instead of
+ * creating a term from a student action; finalization holds FOR SHARE on it. */
+export async function recordLessonRead(studentId: string, lessonId: string, subjectId: string) {
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${subjectId} FOR NO KEY UPDATE`;
+    await lockSubjectAccess(tx, subjectId, { id: studentId, kind: "student" });
+    const enrollment = await lockApprovedEnrollment(tx, studentId, subjectId);
+    if (!enrollment) return;
+    const lesson = await tx.lesson.findFirst({
+      where: { id: lessonId, module: { subjectId } }, select: { module: { select: { term: true } } }
+    });
+    if (!lesson) return;
+    const term = await tx.subjectTerm.findUnique({
+      where: { subjectId_term: { subjectId, term: lesson.module.term } }, select: { finalizedAt: true }
+    });
+    if (term?.finalizedAt) return;
+    await tx.lessonProgress.upsert({
+      where: { enrollmentId_lessonId: { enrollmentId: enrollment.id, lessonId } },
+      create: { enrollmentId: enrollment.id, lessonId }, update: {}
+    });
+  });
+}
+
 export async function withWritableTerm<T>(
   subjectTermId: string,
+  managerId: string,
   fn: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  return withTermTransaction(subjectTermId, { id: managerId, kind: "manager" }, (tx, finalized) => {
+    if (finalized) throw new TermFinalizedError();
+    return fn(tx);
+  });
+}
+
+/** Lock order: term, subject, actor, then academic rows. READ COMMITTED gives
+ * subsequent reads a fresh snapshot after waiting for the preceding writer. */
+export async function withTermTransaction<T>(
+  subjectTermId: string,
+  actor: Actor,
+  fn: (tx: Prisma.TransactionClient, finalized: boolean, subjectId: string) => Promise<T>
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
     try {
       return await prisma.$transaction(
         async (tx) => {
-          const term = await tx.subjectTerm.findUnique({
-            where: { id: subjectTermId },
-            select: { finalizedAt: true }
-          });
+          const [term] = await tx.$queryRaw<{subjectId: string; finalizedAt: Date | null}[]>`
+            SELECT "subjectId", "finalizedAt" FROM "SubjectTerm"
+            WHERE id = ${subjectTermId} FOR NO KEY UPDATE`;
 
           if (!term) {
             throw new NotFoundError("That subject term could not be found.");
           }
 
-          if (term.finalizedAt) {
-            throw new TermFinalizedError();
-          }
-
-          return fn(tx);
+          await lockSubjectAccess(tx, term.subjectId, actor);
+          return fn(tx, term.finalizedAt !== null, term.subjectId);
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
       );
     } catch (error) {
-      if (attempt === 0 && isSerializationFailure(error)) {
+      if (attempt < 3 && error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === "P2034" || (error.code === "P2010" && /40001|40P01/.test(error.message)))) {
         continue;
       }
 
@@ -66,5 +110,4 @@ export async function withWritableTerm<T>(
     }
   }
 
-  throw new Error("Unreachable: withWritableTerm retry loop exhausted.");
 }

@@ -6,8 +6,18 @@ import {
   requireStudentEnrollment
 } from "@/lib/lms/access";
 import { failure, OK } from "@/lib/lms/action-result";
-import { withWritableTerm } from "@/lib/lms/term-write";
+import {
+  confirmSubmission,
+  startExam,
+  saveSubmissionDraft,
+  SubmissionClosedError,
+  SubmissionConfirmedError,
+  SubmissionUnavailableError,
+  type SubmissionWriteInput
+} from "@/lib/lms/submission-write";
+import { NotFoundError, recordLessonRead, TermFinalizedError } from "@/lib/lms/term-write";
 import { prisma } from "@/lib/prisma";
+import { CurriculumError } from "./curriculum";
 
 function isValidHttpUrl(value: string): boolean {
   try {
@@ -18,14 +28,22 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
-export async function saveDraft(
-  _prevState: unknown,
-  formData: FormData
-): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * The action's pre-read only resolves ids for authorization. The authoritative
+ * window, enrollment, status and finalization checks run in `submission-write`
+ * inside one row-locked transaction with the write.
+ */
+async function readSubmissionTarget(
+  formData: FormData,
+  withContent: boolean
+): Promise<
+  | { ok: true; target: SubmissionWriteInput }
+  | { ok: false; error: string }
+> {
   const assessmentId = formData.get("assessmentId");
 
   if (typeof assessmentId !== "string" || !assessmentId) {
-    return failure("Missing assessment.");
+    return { ok: false, error: "Missing assessment." };
   }
 
   const contentRaw = formData.get("content");
@@ -43,7 +61,7 @@ export async function saveDraft(
   });
 
   if (!assessment) {
-    return failure("That assessment could not be found.");
+    return { ok: false, error: "That assessment could not be found." };
   }
 
   const access = await requireStudentEnrollment(
@@ -51,47 +69,78 @@ export async function saveDraft(
   );
 
   if (!access.ok) {
-    return failure(accessErrorMessage(access.reason));
+    return { ok: false, error: accessErrorMessage(access.reason) };
   }
 
   if (linkUrl && !isValidHttpUrl(linkUrl)) {
-    return failure("Enter a valid http(s) link.");
+    return { ok: false, error: "Enter a valid http(s) link." };
   }
 
-  const studentId = access.data.session.user.id;
+  if (withContent && !(content && content.trim().length > 0) && !linkUrl) {
+    return { ok: false, error: "Add an answer or a link before submitting." };
+  }
+
+  return {
+    ok: true,
+    target: {
+      assessmentId,
+      subjectTermId: assessment.subjectTerm.id,
+      studentId: access.data.session.user.id,
+      content,
+      linkUrl
+    }
+  };
+}
+
+/**
+ * Only the domain errors below carry a message meant for the student; anything
+ * else (a driver failure, a lost race past the retry budget) gets the fallback
+ * so internals never leak into the form.
+ */
+function writeFailure(error: unknown, fallback: string) {
+  if (
+    error instanceof SubmissionClosedError ||
+    error instanceof CurriculumError ||
+    error instanceof SubmissionConfirmedError ||
+    error instanceof SubmissionUnavailableError ||
+    error instanceof NotFoundError ||
+    error instanceof TermFinalizedError
+  ) {
+    return failure(error.message);
+  }
+
+  console.error("[submissions]", error);
+  return failure(fallback);
+}
+
+export async function saveDraft(
+  _prevState: unknown,
+  formData: FormData
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = await readSubmissionTarget(formData, false);
+
+  if (!parsed.ok) {
+    return failure(parsed.error);
+  }
 
   try {
-    await withWritableTerm(assessment.subjectTerm.id, async (tx) => {
-      const existing = await tx.submission.findUnique({
-        where: { assessmentId_studentId: { assessmentId, studentId } },
-        select: { status: true }
-      });
-
-      if (
-        existing &&
-        (existing.status === "SUBMITTED" || existing.status === "GRADED")
-      ) {
-        throw new Error("This submission has already been turned in.");
-      }
-
-      await tx.submission.upsert({
-        where: { assessmentId_studentId: { assessmentId, studentId } },
-        create: {
-          assessmentId,
-          studentId,
-          content,
-          linkUrl,
-          status: "IN_PROGRESS"
-        },
-        update: { content, linkUrl, status: "IN_PROGRESS" }
-      });
-    });
+    await saveSubmissionDraft(parsed.target);
   } catch (error) {
-    return failure(
-      error instanceof Error ? error.message : "Could not save the draft."
-    );
+    return writeFailure(error, "Could not save the draft.");
   }
 
+  revalidateDashboard();
+  return OK;
+}
+
+export async function beginExam(_: unknown, form: FormData) {
+  const parsed = await readSubmissionTarget(form, false);
+  if (!parsed.ok) return failure(parsed.error);
+  try {
+    await startExam(parsed.target);
+  } catch (error) {
+    return writeFailure(error, "Could not open the exam.");
+  }
   revalidateDashboard();
   return OK;
 }
@@ -100,83 +149,18 @@ export async function submitAssessment(
   _prevState: unknown,
   formData: FormData
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const assessmentId = formData.get("assessmentId");
+  const parsed = await readSubmissionTarget(formData, true);
 
-  if (typeof assessmentId !== "string" || !assessmentId) {
-    return failure("Missing assessment.");
+  if (!parsed.ok) {
+    return failure(parsed.error);
   }
-
-  const contentRaw = formData.get("content");
-  const content = typeof contentRaw === "string" ? contentRaw : null;
-  const linkEntry = formData.get("linkUrl");
-  const linkRaw = typeof linkEntry === "string" ? linkEntry.trim() : "";
-  const linkUrl = linkRaw.length > 0 ? linkRaw : null;
-
-  const assessment = await prisma.assessment.findUnique({
-    where: { id: assessmentId },
-    select: {
-      id: true,
-      subjectTerm: { select: { id: true, subjectId: true } }
-    }
-  });
-
-  if (!assessment) {
-    return failure("That assessment could not be found.");
-  }
-
-  const access = await requireStudentEnrollment(
-    assessment.subjectTerm.subjectId
-  );
-
-  if (!access.ok) {
-    return failure(accessErrorMessage(access.reason));
-  }
-
-  if (linkUrl && !isValidHttpUrl(linkUrl)) {
-    return failure("Enter a valid http(s) link.");
-  }
-
-  if (!(content && content.trim().length > 0) && !linkUrl) {
-    return failure("Add an answer or a link before submitting.");
-  }
-
-  const studentId = access.data.session.user.id;
 
   try {
-    await withWritableTerm(assessment.subjectTerm.id, async (tx) => {
-      const existing = await tx.submission.findUnique({
-        where: { assessmentId_studentId: { assessmentId, studentId } },
-        select: { status: true }
-      });
-
-      if (existing && existing.status === "GRADED") {
-        throw new Error("This submission has already been graded.");
-      }
-
-      const now = new Date();
-
-      await tx.submission.upsert({
-        where: { assessmentId_studentId: { assessmentId, studentId } },
-        create: {
-          assessmentId,
-          studentId,
-          content,
-          linkUrl,
-          status: "SUBMITTED",
-          submittedAt: now
-        },
-        update: {
-          content,
-          linkUrl,
-          status: "SUBMITTED",
-          submittedAt: now
-        }
-      });
-    });
+    // A repeated request is idempotent: the stored answers, timestamp and
+    // grade of the first confirmed submission are returned unchanged.
+    await confirmSubmission(parsed.target);
   } catch (error) {
-    return failure(
-      error instanceof Error ? error.message : "Could not submit the work."
-    );
+    return writeFailure(error, "Could not submit the work.");
   }
 
   revalidateDashboard();
@@ -209,19 +193,7 @@ export async function markLessonRead(formData: FormData): Promise<void> {
     return;
   }
 
-  await prisma.lessonProgress.upsert({
-    where: {
-      enrollmentId_lessonId: {
-        enrollmentId: access.data.enrollment.id,
-        lessonId
-      }
-    },
-    create: {
-      enrollmentId: access.data.enrollment.id,
-      lessonId
-    },
-    update: {}
-  });
+  await recordLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId);
 
   revalidateDashboard();
 }

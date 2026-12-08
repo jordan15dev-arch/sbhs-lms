@@ -188,6 +188,7 @@ model Invitation {
 }
 
 model Subject {
+  grade10Workflow Boolean @default(false)
   id          String   @id @default(cuid())
   title       String
   description String?
@@ -206,6 +207,7 @@ model Subject {
 }
 
 model Module {
+  components CurriculumSlot[]
   id        String   @id @default(cuid())
   title     String
   position  Int
@@ -220,6 +222,7 @@ model Module {
 }
 
 model Lesson {
+  slots CurriculumSlot[]
   id       String  @id @default(cuid())
   title    String
   position Int
@@ -232,6 +235,7 @@ model Lesson {
   assessments Assessment[]
 
   @@unique([moduleId, position])
+  @@unique([id, moduleId])
 }
 
 model Enrollment {
@@ -312,6 +316,10 @@ enum StoredSubmissionStatus {
 }
 
 model SubjectTerm {
+  curriculumReadyAt DateTime?
+  curriculumRevision Int @default(0)
+  examStartedAt DateTime?
+  examOpensAt DateTime?
   id                String    @id @default(cuid())
   subjectId         String
   term              Term
@@ -334,6 +342,7 @@ model SubjectTerm {
 }
 
 model Assessment {
+  slots CurriculumSlot[]
   id            String          @id @default(cuid())
   subjectTermId String
   moduleId      String?
@@ -342,7 +351,11 @@ model Assessment {
   type          AssessmentType
   title         String
   instructions  String?
+  // `dueAt` is advisory: later work is late but still accepted. `acceptUntil`,
+  // when set, is the hard submission cutoff; null keeps the existing late
+  // policy (accepted until the term is finalized).
   dueAt         DateTime?
+  acceptUntil   DateTime?
   maxScore      Decimal         @db.Decimal(6, 2)
   position      Int
   createdAt     DateTime        @default(now())
@@ -356,6 +369,31 @@ model Assessment {
   @@index([subjectTermId])
   @@index([moduleId])
   @@index([lessonId])
+  @@unique([id, moduleId, type])
+}
+
+enum ComponentKind {
+  TERM_ACTIVITY
+  LEARNING_MATERIAL
+  ANALYSIS_APPLICATION
+  GENERALIZATION
+  EVALUATION
+  ASSIGNMENT
+}
+
+model CurriculumSlot {
+  moduleId String
+  kind ComponentKind
+  published Boolean @default(false)
+  required Boolean @default(true)
+  lessonId String? @unique
+  assessmentId String? @unique
+  assessmentType AssessmentType?
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  lesson Lesson? @relation(fields: [lessonId, moduleId], references: [id, moduleId], onDelete: Restrict, onUpdate: Restrict)
+  assessment Assessment? @relation(fields: [assessmentId, moduleId, assessmentType], references: [id, moduleId, type], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([moduleId, kind])
 }
 
 model Submission {

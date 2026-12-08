@@ -85,10 +85,10 @@ export async function gradeSubmission(
   const userId = access.data.session.user.id;
 
   try {
-    await withWritableTerm(subjectTermId, async (tx) => {
+    await withWritableTerm(subjectTermId, userId, async (tx) => {
       const current = await tx.submission.findUnique({
-        where: { id: submissionId },
-        select: { status: true }
+        where: { id: submissionId, assessment: { subjectTermId } },
+        select: { status: true, assessment: { select: { maxScore: true } } }
       });
 
       if (!current || current.status === "IN_PROGRESS") {
@@ -97,6 +97,9 @@ export async function gradeSubmission(
         );
       }
 
+      if (score > Number(current.assessment.maxScore)) {
+        throw new Error(`Score must be between 0 and ${current.assessment.maxScore}.`);
+      }
       await tx.submission.update({
         where: { id: submissionId },
         data: {

@@ -1,7 +1,10 @@
 // Server-only: queries Prisma directly. Import from server components only.
 
 import { prisma } from "@/lib/prisma";
+import { curriculumProgress, examEligibility } from "./curriculum";
+import { lockApprovedEnrollment, NotFoundError, SubjectAccessError, withTermTransaction } from "./term-write";
 import type {
+  Prisma,
   AssessmentScope,
   AssessmentType,
   StoredSubmissionStatus
@@ -56,6 +59,7 @@ export type StudentAssessment = {
   scope: AssessmentScope;
   instructions: string | null;
   dueAt: Date | null;
+  acceptUntil: Date | null;
   maxScore: number;
   displayStatus: DisplayStatus;
   submission: StudentSubmission | null;
@@ -184,8 +188,9 @@ type AssessmentRow = {
   title: string;
   type: AssessmentType;
   scope: AssessmentScope;
-  instructions: string | null;
+  instructions?: string | null;
   dueAt: Date | null;
+  acceptUntil: Date | null;
   maxScore: unknown;
   moduleId: string | null;
   lessonId: string | null;
@@ -227,8 +232,9 @@ export function toAssessmentView(
     title: row.title,
     type: row.type,
     scope: row.scope,
-    instructions: row.instructions,
+    instructions: row.instructions ?? null,
     dueAt: row.dueAt,
+    acceptUntil: row.acceptUntil,
     maxScore: Number(row.maxScore),
     displayStatus: deriveDisplayStatus({
       status: submission?.status ?? null,
@@ -260,6 +266,7 @@ function toGradeInputs(
 }
 
 export type StudentSubjectPage = {
+  curriculum: Awaited<ReturnType<typeof curriculumProgress>> | null;
   subject: {
     id: string;
     title: string;
@@ -349,8 +356,8 @@ export async function getStudentSubjectPage(
         title: true,
         type: true,
         scope: true,
-        instructions: true,
         dueAt: true,
+        acceptUntil: true,
         maxScore: true,
         moduleId: true,
         lessonId: true,
@@ -463,6 +470,8 @@ export async function getStudentSubjectPage(
   );
 
   return {
+    curriculum: enrollment.subject.grade10Workflow && selectedRow.id
+      ? await curriculumProgress(prisma, selectedRow.id, { id: enrollment.id, studentId }) : null,
     subject: {
       id: enrollment.subject.id,
       title: enrollment.subject.title,
@@ -547,8 +556,8 @@ export async function getStudentModulePage(
         title: true,
         type: true,
         scope: true,
-        instructions: true,
         dueAt: true,
+        acceptUntil: true,
         maxScore: true,
         moduleId: true,
         lessonId: true,
@@ -685,8 +694,8 @@ export async function getStudentLessonPage(
         title: true,
         type: true,
         scope: true,
-        instructions: true,
         dueAt: true,
+        acceptUntil: true,
         maxScore: true,
         moduleId: true,
         lessonId: true,
@@ -738,6 +747,7 @@ export async function getStudentLessonPage(
 }
 
 export type StudentAssessmentPage = {
+  eligibility: Awaited<ReturnType<typeof examEligibility>>;
   assessment: StudentAssessment & {
     moduleId: string | null;
     lessonId: string | null;
@@ -753,15 +763,31 @@ export async function getStudentAssessmentPage(
   studentId: string,
   assessmentId: string
 ): Promise<StudentAssessmentPage | null> {
-  const assessment = await prisma.assessment.findUnique({
+  const target = await prisma.assessment.findUnique({ where: { id: assessmentId }, select: { subjectTermId: true } });
+  if (!target) return null;
+  try {
+    return await withTermTransaction(target.subjectTermId, { id: studentId, kind: "student" }, async (tx, finalized, subjectId) => {
+      const enrollment = await lockApprovedEnrollment(tx, studentId, subjectId);
+      if (!enrollment) return null;
+      return readAssessmentPage(tx, target.subjectTermId, assessmentId, studentId, enrollment.id, finalized);
+    });
+  } catch (error) {
+    if (error instanceof SubjectAccessError || error instanceof NotFoundError) return null;
+    throw error;
+  }
+}
+
+async function readAssessmentPage(tx: Prisma.TransactionClient, subjectTermId: string, assessmentId: string,
+  studentId: string, enrollmentId: string, finalized: boolean): Promise<StudentAssessmentPage | null> {
+  const assessment = await tx.assessment.findUnique({
     where: { id: assessmentId },
     select: {
       id: true,
       title: true,
       type: true,
       scope: true,
-      instructions: true,
       dueAt: true,
+      acceptUntil: true,
       maxScore: true,
       position: true,
       moduleId: true,
@@ -793,31 +819,27 @@ export async function getStudentAssessmentPage(
     return null;
   }
 
-  const enrollment = await prisma.enrollment.findUnique({
-    where: {
-      reviewStatus: "APPROVED",
-      studentId_subjectId: {
-        studentId,
-        subjectId: assessment.subjectTerm.subject.id
-      }
-    },
-    select: { id: true }
-  });
-
-  if (!enrollment) {
-    return null;
-  }
+  const submission = assessment.submissions[0];
+  const now = new Date();
+  const eligibility = await examEligibility(tx, { ...assessment, subjectTermId }, { id: enrollmentId, studentId },
+    !!submission && submission.status !== "IN_PROGRESS", now);
+  // Listing queries never select instructions. Only an explicitly started,
+  // still eligible exam can disclose its body, under the same locks.
+  const body = !eligibility || (!eligibility.reason && submission)
+    ? await tx.assessment.findUniqueOrThrow({ where: { id: assessmentId }, select: { instructions: true } })
+    : null;
 
   return {
+    eligibility,
     assessment: {
-      ...toAssessmentView(assessment, new Date()),
+      ...toAssessmentView({ ...assessment, instructions: body?.instructions }, now),
       moduleId: assessment.moduleId,
       lessonId: assessment.lessonId,
       position: assessment.position
     },
     subject: assessment.subjectTerm.subject,
     term: assessment.subjectTerm.term,
-    finalized: Boolean(assessment.subjectTerm.finalizedAt),
+    finalized,
     finalizedAt: assessment.subjectTerm.finalizedAt
   };
 }

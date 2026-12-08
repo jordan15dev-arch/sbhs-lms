@@ -22,6 +22,13 @@ export function parseReview(form: FormData): AccessReview | null {
 /** Read the reviewer from the database inside the same transaction as the decision. */
 export async function reviewAccess(db: PrismaClient, reviewerId: string, review: AccessReview) {
   return db.$transaction(async tx => {
+    if (review.kind === "enrollment") {
+      // Order roster changes against the subject SHARE lock held through
+      // finalization, including approvals of previously ineligible students.
+      await tx.$queryRaw`SELECT s.id FROM "Subject" s JOIN "Enrollment" e
+        ON e."subjectId" = s.id WHERE e.id = ${review.id} FOR NO KEY UPDATE OF s`;
+    }
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${reviewerId} FOR SHARE`;
     const actor = await tx.user.findUnique({ where: { id: reviewerId } });
     if (!actor || !academicRoles(actor).includes("admin")) throw new Error("Administrator access required.");
     const { id, decision, expected } = review;
@@ -54,5 +61,5 @@ export async function reviewAccess(db: PrismaClient, reviewerId: string, review:
       reviewerId, reviewer: actor.email, targetId: target.id, target: target.email,
       subjectId: subject?.id, subject: subject?.title, decision
     } });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }

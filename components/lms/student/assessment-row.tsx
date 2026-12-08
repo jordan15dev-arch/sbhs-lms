@@ -4,6 +4,7 @@ import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge"
 import {
   assessmentTypeLabel,
   dueHint,
+  formatDateTime,
   formatScore
 } from "@/lib/lms/format";
 import type { StudentAssessment } from "@/lib/lms/student-queries";
@@ -32,6 +33,9 @@ export function AssessmentRow({
         <span className="text-muted-foreground text-xs">
           {assessmentTypeLabel(assessment.type)} · {assessment.maxScore} points
           · {dueHint(assessment.dueAt, now)}
+          {assessment.acceptUntil
+            ? ` · cutoff ${formatDateTime(assessment.acceptUntil)}`
+            : ""}
         </span>
       </div>
 

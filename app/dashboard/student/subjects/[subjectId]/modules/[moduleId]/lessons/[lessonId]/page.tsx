@@ -75,7 +75,8 @@ export default async function StudentLessonPage({
         <CardHeader>
           <CardTitle>Material</CardTitle>
           <CardDescription>
-            <MarkReadButton lessonId={data.lesson.id} read={data.isRead} />
+            {data.finalized && !data.isRead ? "Not marked as read" :
+              <MarkReadButton lessonId={data.lesson.id} read={data.isRead} />}
           </CardDescription>
         </CardHeader>
         <CardContent>
