@@ -1,0 +1,4 @@
+# Prisma migration files are checksummed byte-for-byte. Never rewrite their
+# line endings on checkout (Git would otherwise convert them to CRLF on
+# Windows and make already-applied migrations look modified).
+prisma/migrations/** -text
