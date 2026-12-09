@@ -83,9 +83,33 @@ test("migration pauses legacy access; administrator decisions gate reads and per
     assert.ok(await getStudentSubjectPage("s", "math"));
     assert.ok(await getStudentAssessmentPage("s", "exam"));
     assert.equal((await getStudentDashboard("s")).stats.enrolled, 1);
+    const { countDueSoon, getUpcomingDeadlines } = await import("@/features/assessments/student-deadlines");
+    const now = new Date("2026-12-09T00:00:00Z");
+    const nextWeek = new Date(+now + 7 * 86_400_000);
+    const calendarModule = await prisma.module.create({ data: { title: "Calendar module", position: 1, subjectId: "math" } });
+    for (const [id, dueAt] of [["today", now], ["next-week", nextWeek]] as const) {
+      await prisma.assessment.create({ data: {
+        id, dueAt, subjectTermId: "pre", moduleId: calendarModule.id, scope: "MODULE", type: "QUIZ",
+        title: id, maxScore: 10, position: 2
+      } });
+    }
+    assert.equal(await countDueSoon("s", now), 1);
+    assert.equal(await countDueSoon("t", now), 0);
+    assert.deepEqual((await getUpcomingDeadlines("s", now)).map(item => item.id), ["today", "next-week"]);
+    await prisma.submission.create({ data: { assessmentId: "today", studentId: "s", status: "IN_PROGRESS" } });
+    assert.equal(await countDueSoon("s", now), 1);
+    await prisma.submission.update({ where: { assessmentId_studentId: { assessmentId: "today", studentId: "s" } }, data: { status: "SUBMITTED" } });
+    assert.equal(await countDueSoon("s", now), 0);
+    await prisma.subject.update({ where: { id: "math" }, data: { grade10Workflow: true } });
+    assert.deepEqual(await getUpcomingDeadlines("s", now), []);
+    await prisma.curriculumSlot.create({ data: {
+      moduleId: calendarModule.id, kind: "EVALUATION", assessmentId: "next-week", assessmentType: "QUIZ", published: true
+    } });
+    assert.deepEqual((await getUpcomingDeadlines("s", now)).map(item => item.id), ["next-week"]);
     assert.equal(await getStudentSubjectPage("t", "math"), null);
     await reviewAccess(prisma, "a", { ...enrollment, expected: "APPROVED", decision: "REJECTED" });
     assert.equal(await getStudentSubjectPage("s", "math"), null);
+    assert.deepEqual(await getUpcomingDeadlines("s", now), []);
     await reviewAccess(prisma, "a", { ...approval, expected: "APPROVED", decision: "REJECTED" });
     assert.deepEqual(academicRoles(await teacher()), []);
     const history = await prisma.accessDecision.findMany();

@@ -1,39 +1,19 @@
 import Link from "next/link";
-import { PlayIcon } from "lucide-react";
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
-
+import { ArrowRight, Book } from "lucide-react";
 import type { ContinueItem } from "@/features/performance/student";
 
-/** "Continue where you left off" — the next incomplete lesson. */
 export function ContinueCard({ item }: { item: ContinueItem }) {
-  const href = `/student/subjects/${item.subjectId}/modules/${item.moduleId}/lessons/${item.lessonId}`;
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <PlayIcon className="size-4 text-muted-foreground" aria-hidden />
-          Continue learning
-        </CardTitle>
-        <CardDescription>
-          {item.subjectTitle} · Lesson {item.lessonNumber} of {item.total}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="text-sm">
-        <Link
-          className="font-medium underline-offset-4 hover:underline"
-          href={href}
-        >
-          {item.lessonTitle}
-        </Link>
-      </CardContent>
-    </Card>
-  );
+  return <section aria-label="Continue learning" className="relative isolate flex min-h-[168px] flex-wrap items-center gap-5 overflow-hidden rounded-2xl border border-blue-300 bg-linear-to-r from-pink-100 to-white p-6 text-slate-950 after:absolute after:top-1/2 after:right-[6%] after:-z-10 after:size-56 after:-translate-y-1/2 after:rounded-full after:bg-indigo-50">
+    <Book size={56} className="rounded-xl bg-blue-700 p-4 text-white" aria-hidden />
+    <div className="min-w-0 flex-1 basis-56">
+      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-blue-700 px-2 py-1 font-semibold text-white">Continue learning</span>
+        {item.subject} · Module {item.module}</div>
+      <h2 className="my-2 text-xl font-semibold">{item.title}</h2>
+      <div className="max-w-sm"><div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+        <div className="h-full rounded-full bg-blue-700" style={{ width: `${100 * item.completed / item.total}%` }} /></div>
+        <p className="mt-2 text-xs">{item.completed} of {item.total} lessons complete</p></div>
+    </div>
+    <Link href={item.href} className="flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800">
+      Resume lesson <ArrowRight size={16} /></Link>
+  </section>;
 }

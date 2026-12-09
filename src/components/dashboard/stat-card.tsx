@@ -1,26 +1,12 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { LucideIcon } from "lucide-react";
 
-/** Single number + label, used for the dashboard's summary stats row. */
-export function StatCard({
-  label,
-  value,
-  hint
-}: {
-  label: string;
-  value: string | number;
-  hint?: string;
+export function StatCard({ label, value, hint, icon: Icon }: {
+  label: string; value: number | string; hint: string; icon: LucideIcon;
 }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-2xl tabular-nums">{value}</p>
-        {hint ? (
-          <p className="text-xs text-muted-foreground">{hint}</p>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
+  return <div className="relative h-full min-h-[140px] rounded-2xl border bg-card p-5 shadow-xs">
+    <Icon aria-hidden size={38} className="absolute top-4 right-4 rounded-lg bg-pink-100 p-2 text-blue-700" />
+    <p className="pr-10 text-xs text-muted-foreground">{label}</p>
+    <p className="mt-4 text-3xl font-bold tabular-nums">{value}</p>
+    <p className="mt-4 text-xs text-muted-foreground">{hint}</p>
+  </div>;
 }
