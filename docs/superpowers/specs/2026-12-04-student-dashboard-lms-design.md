@@ -1,6 +1,12 @@
 # SBHS LMS — Terms, Assessments & Grading
 
-- **Status:** Approved
+> **Historical document — archived 2026-12-09.**
+>
+> This is the approved 2026-12-04 milestone design, preserved unchanged for rationale and history. Several rules were later hardened, especially verified email and administrative approval, `acceptUntil` cutoffs, Philippine-time deadline entry, `READ COMMITTED` row locking, Grade 10 component slots, readiness revisions and the durable exam-start marker.
+>
+> **Do not use this document to infer current behavior.** Use the [current academic workflow specification](../../specs/academic-workflows.md), [architecture](../../architecture.md), [progress](../../../PROGRESS.md) and [roadmap](../../../ROADMAP.md).
+
+- **Status:** Approved (historical)
 - **Date:** 2026-12-04
 - **Scope:** Milestone 1 — Science 10 vertical slice
 - **Implementation plan:** [2026-12-04-student-dashboard-lms-plan.md](../plans/2026-12-04-student-dashboard-lms-plan.md)

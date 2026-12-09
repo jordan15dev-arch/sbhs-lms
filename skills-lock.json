@@ -7,6 +7,13 @@
       "source": "better-auth-ui/better-auth-ui",
       "sourceType": "github"
     },
+    "brainstorming": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "a7424777b7f81e3eb9b4556d29fe233553736d8255780d3e1feea190fef61fef",
+      "skillPath": "skills/brainstorming/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
     "frontend-design": {
       "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
@@ -78,6 +85,13 @@
       "computedHash": "f6e8519788f89e6ee404091eba28236af67551e450f100c9595b208d840770d9",
       "skillPath": "prisma-upgrade-v7/SKILL.md",
       "source": "prisma/skills",
+      "sourceType": "github"
+    },
+    "writing-plans": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "ef082ddb5354d736059397133b3682e8a0c85c57906affe47c9da354cbb7c91e",
+      "skillPath": "skills/writing-plans/SKILL.md",
+      "source": "obra/superpowers",
       "sourceType": "github"
     }
   },

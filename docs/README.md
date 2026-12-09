@@ -1,57 +1,71 @@
-# SBHS LMS documentation
+# SBSH LMS documentation
 
-Product and implementation documents live under `docs/superpowers/`.
-
-## Current milestone
-
-**Terms, Assessments & Grading — Science 10 vertical slice.**
-
-The first milestone proves the complete LMS loop on one subject:
-
-```
-teacher authors term content
-  → student enrolls, reads, drafts, submits
-    → teacher grades
-      → provisional weighted term grade updates
-        → teacher finalizes
-          → final grade is frozen
-```
-
-## Documents
-
-| Document | Purpose |
-| --- | --- |
-| [Design spec](superpowers/specs/2026-12-04-student-dashboard-lms-design.md) | Intent, goals, non-goals, data model, status and grade rules, screens, authorization, decisions. |
-| [Implementation plan](superpowers/plans/2026-12-04-student-dashboard-lms-plan.md) | Phase-by-phase build order, files, server actions, tests, risks and definition of done. |
+This directory is the entry point for current SBHS-LMS documentation. Start with the repository [README.md](../README.md) for setup, then use the map below.
 
 ## Reading order
 
-1. Spec — why and what.
-2. Plan — how and in what order.
-3. The repository `README.md` for local setup.
+### For a new developer or coding agent
 
-## Status
+1. [AGENTS.md](../AGENTS.md) — repository rules and academic invariants.
+2. [README.md](../README.md) — purpose, stack and commands.
+3. [architecture.md](architecture.md) — directory layout, data model, authorization and transaction boundaries.
+4. [specs/academic-workflows.md](specs/academic-workflows.md) — current requirements by domain, with source and test references.
+5. [PROGRESS.md](../PROGRESS.md) — what was implemented, verified, deployed and still pending.
+6. [ROADMAP.md](../ROADMAP.md) — priorities and deferred scope.
+7. [operations.md](operations.md) — environment, migration, deployment, backup, test and UAT procedures.
 
-- Design: approved 2026-12-04.
-- Plan: ready for implementation.
-- Code: not started.
+### By task
 
-## Scope reminders
+| Task | Read |
+| --- | --- |
+| Set up the app locally | [README.md](../README.md), then [operations.md](operations.md#local-setup) |
+| Change access, approval or authorization behavior | [specs/academic-workflows.md](specs/academic-workflows.md#acc--academic-access-and-authorization), [architecture.md](architecture.md#6-authorization-layers) |
+| Change submissions or deadlines | [specs/academic-workflows.md](specs/academic-workflows.md#sub--assessment-submission-lifecycle), [architecture.md](architecture.md#7-transaction-and-locking-guarantees) |
+| Change grades or finalization | [specs/academic-workflows.md](specs/academic-workflows.md#grd--grade-calculation-and-finalization), [PROGRESS.md](../PROGRESS.md#historical-grade-accuracy-warning) |
+| Change curriculum, completion or exams | [specs/academic-workflows.md](specs/academic-workflows.md#cur--curriculum-management), [specs/academic-workflows.md](specs/academic-workflows.md#exm--examination-eligibility-and-lifecycle) |
+| Deploy, migrate or restore | [operations.md](operations.md#deployment-and-migrations), [operations.md](operations.md#backup-and-recovery) |
+| Run or extend tests | [operations.md](operations.md#automated-testing) |
+| Prepare or record UAT | [operations.md](operations.md#user-acceptance-testing) |
+| Report project status | [PROGRESS.md](../PROGRESS.md), [ROADMAP.md](../ROADMAP.md) |
 
-In scope for this milestone:
+## Current documents
 
-- Eight Grade 10 subjects seeded; Science 10 fully populated.
-- Three terms per subject with configurable weights.
-- Lesson-level and module-level assessments, plus one term exam.
-- Student submission (text + optional link), teacher grading, feedback.
-- Provisional weighted term grade and frozen final grade.
-- Teacher authoring and grading pages.
+| Document | Owns | Status |
+| --- | --- | --- |
+| [architecture.md](architecture.md) | System overview, stack, directory structure, database relationships, authorization layers, locking and transaction guarantees. | Current |
+| [specs/academic-workflows.md](specs/academic-workflows.md) | Functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`), acceptance criteria, sources, tests and known limitations. | Current |
+| [operations.md](operations.md) | Environment variables, local setup, migrations, deployment paths, backup and recovery, automated testing, UAT and operational tasks. | Current |
+| [PROGRESS.md](../PROGRESS.md) | Dated implementation, verification, migration, deployment and outstanding evidence. | Current record |
+| [ROADMAP.md](../ROADMAP.md) | Priority status, preserved original acceptance criteria and deferred requirements. | Current plan |
+| [AGENTS.md](../AGENTS.md) | Rules for coding agents, including restrictions on historical records and database use. | Current |
 
-Out of scope:
+## Status vocabulary
 
-- File uploads.
-- Auto-graded quizzes.
-- Notifications.
-- Multiple teachers per subject, sections, attendance, report cards.
-- Reopening a finalized term.
-- Deletion UI.
+Documentation distinguishes these labels:
+
+- **Implemented** — code exists and is reachable.
+- **Automatically verified** — a named automated test exercises the behavior.
+- **Deployed** — the implementation was promoted to production. It does not prove a production workflow succeeded.
+- **Manually verified** — a person performed and recorded the workflow.
+- **Pending operational configuration** — the feature exists but depends on approvals, data setup or provider configuration.
+- **Planned** — not implemented.
+- **Known limitation** — implemented behavior with a documented restriction.
+
+## Archived documents
+
+These files are preserved in place for history and rationale. They are **not** current specifications and must not be used to infer behavior.
+
+| Document | Why archived | Replaced by |
+| --- | --- | --- |
+| [superpowers/specs/2026-12-04-student-dashboard-lms-design.md](superpowers/specs/2026-12-04-student-dashboard-lms-design.md) | Approved milestone design; several rules were later hardened. | [specs/academic-workflows.md](specs/academic-workflows.md) |
+| [superpowers/plans/2026-12-04-student-dashboard-lms-plan.md](superpowers/plans/2026-12-04-student-dashboard-lms-plan.md) | Original build order and QA script; implementation is complete and some details changed. | [PROGRESS.md](../PROGRESS.md), [specs/academic-workflows.md](specs/academic-workflows.md) |
+| [../login-flowchart.html](../login-flowchart.html) | Early login and routing diagram; it predates verified email, teacher approval and enrollment approval. | [specs/academic-workflows.md](specs/academic-workflows.md#acc--academic-access-and-authorization), [architecture.md](architecture.md#6-authorization-layers) |
+
+## Ownership rules
+
+- Requirements and behavior live in `specs/academic-workflows.md`.
+- Procedures live in `operations.md`; results and dates live in `PROGRESS.md`.
+- Priorities, unfinished criteria and deferred scope live in `ROADMAP.md`.
+- Structural facts and invariants live in `architecture.md`.
+- Do not duplicate detailed rules across files. Link to the owning section.
+- Do not describe a planned requirement as implemented. Do not present software defaults as school policy.

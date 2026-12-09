@@ -1,9 +1,44 @@
 # SBSH-LMS roadmap
 
-| Priority | Existing behavior or gap | Acceptance criterion |
+Status labels used here and in the specification:
+
+`Implemented` · `Automatically verified` · `Deployed` · `Manually verified` · `Pending operational configuration` · `Planned` · `Known limitation`
+
+“Deployed” means the code was promoted to production at application revision `2274bb9`. It does not imply that a person completed a production workflow. See [PROGRESS.md](PROGRESS.md).
+
+## Priorities
+
+| Priority | Original acceptance criterion (preserved) | Current status | Evidence and remaining work |
+| --- | --- | --- | --- |
+| **High — finalization** | A serializable write helper and finalized grade snapshots exist; concurrent behavior is unverified. Race finalization against grading, submissions, assessment/module edits, and weight changes. Each write is reflected in the finalized state or rejected; no later write changes it. | **Implemented, automatically verified, deployed.** The serializable-only helper was replaced by explicit PostgreSQL row locks at `READ COMMITTED` (`lib/lms/term-write.ts`). | 51/51 PostgreSQL 18 subtests, recorded before application commit `9455cf5`, including competing finalizers, grading, drafts, submissions, content edits, weights, roster decisions and snapshot rollback. Remaining: historical grades created before the fix were never inspected or repaired; that requires separate authorization. |
+| **High — access** | Onboarding allows self-selection of Teacher; students can self-enroll in published subjects. Password login does not require verified email. Password and Google users meet the same verification, approval, and role checks. Students need verified enrollment; teachers see only assigned subjects and sections. | **Implemented and automatically verified for verification, approval, roles and assignment; deployed.** No section model exists, so the “sections” part of the original criterion is **planned**. | 34/34 regression tests include teacher approval, enrollment review, revocation and provider-independent access. Remaining: an administrator must review the current roster; no production approvals were made as part of this documentation task. |
+| **High — submission integrity** | Drafts exist. Repeat submission can replace submitted answers and timestamps before grading; the submit action does not check the deadline. Duplicate requests preserve the first confirmed attempt. Server-side deadline and attempt checks apply; late draft saves cannot overwrite submissions. | **Implemented, automatically verified, deployed.** Deadline enforcement is transactional; confirmed retries are read-only. | Submission-integrity suite (part of 34/34) and PostgreSQL workflow cases (part of 51/51) cover retries, cutoff, finalization, enrollment withdrawal and Manila time. Remaining: browser UAT of the cutoff field and submission flow. |
+| **Next — learning workflow** | Term tabs, ordered modules, lessons, and term exams exist. The schema does not enforce 18 modules or identify the six component types. Each term tracks modules 1–18 using the components in `AGENTS.md`. Exam access checks completion, enrollment, schedule, and remaining attempts on open and submit, explaining any lock. | **Implemented and automatically verified; deployed.** Position bounds, six typed component slots, readiness revisions, completion tracking, exam gating and a durable start marker exist. | 51/51 PostgreSQL subtests include the legacy migration fixture, slot constraints, stale readiness, schedule bounds, concurrent starts, marker rollback and inclusive instants. Remaining operational work: designate Grade 10 subjects, create 18 modules per term and map all six slots before confirming readiness. Content exists only for the seeded Science 10 demo. |
+| **Next — performance** | Provisional grades and final snapshots exist; default weights do not establish school policy. Grade breakdowns and reports reconcile to approved weights and stored results. Pending work, graded zeroes, completion, and released grades remain distinct. | **Not started (Priority 5).** | No reporting or reconciliation feature exists. Software defaults are 20% activities, 20% quizzes, 30% assignments, 30% exam; they are **not school-approved policy**. No DepEd transmutation or report-card generation is implemented. |
+
+## Deferred requirements
+
+These were listed in the original implementation plan as follow-ups. They are not implemented; none should be described as complete.
+
+| Requirement | Status | Note |
 | --- | --- | --- |
-| High — finalization | A serializable write helper and finalized grade snapshots exist; concurrent behavior is unverified. | Race finalization against grading, submissions, assessment/module edits, and weight changes. Each write is reflected in the finalized state or rejected; no later write changes it. |
-| High — access | Onboarding allows self-selection of Teacher; students can self-enroll in published subjects. Password login does not require verified email. | Password and Google users meet the same verification, approval, and role checks. Students need verified enrollment; teachers see only assigned subjects and sections. |
-| High — submission integrity | Drafts exist. Repeat submission can replace submitted answers and timestamps before grading; the submit action does not check the deadline. | Duplicate requests preserve the first confirmed attempt. Server-side deadline and attempt checks apply; late draft saves cannot overwrite submissions. |
-| Next — learning workflow | Term tabs, ordered modules, lessons, and term exams exist. The schema does not enforce 18 modules or identify the six component types. | Each term tracks modules 1–18 using the components in `AGENTS.md`. Exam access checks completion, enrollment, schedule, and remaining attempts on open and submit, explaining any lock. |
-| Next — performance | Provisional grades and final snapshots exist; default weights do not establish school policy. | Grade breakdowns and reports reconcile to approved weights and stored results. Pending work, graded zeroes, completion, and released grades remain distinct. |
+| Real file uploads for submissions and learning materials | **Planned** | `next-cloudinary` is installed but no upload path is configured. Submissions are text plus an optional HTTP(S) link. |
+| Interactive quizzes with auto-scoring | **Planned** | Every assessment is teacher-graded. |
+| Notifications for upcoming or overdue work | **Planned** | No email or in-app notification system. |
+| Reopen or reconsider a finalized term | **Planned** | Finalized terms and snapshots are immutable. Reopening would require a new audited design. |
+| Grade transmutation, report cards, parent/guardian view | **Planned** | No transmutation table, report card or guardian role. |
+| Class sections, schedules, attendance, multiple teachers per subject | **Planned** | Each subject has one owning `teacherId`. |
+| Full 18-module content for the other seven Grade 10 subjects | **Planned** | Only the Science 10 demo content is seeded. |
+| Deletion UI for modules, lessons or assessments | **Known limitation** | No delete entry point. Database relations use restrictive or cascade rules as documented in the architecture. |
+| Submission window strictness without a cutoff | **Known limitation** | A null `acceptUntil` accepts late work until the term is finalized; there is no per-assessment closure unless a cutoff is set. |
+
+## Operational prerequisites before real classroom use
+
+1. An administrator approves teacher requests and subject enrollments at `/dashboard/admin`. Pending records grant no academic access.
+2. Each subject that must use Grade 10 curriculum rules is explicitly designated. No title or role inference is performed.
+3. Each term has 18 numbered modules with all six component slots mapped, at least one published and required slot per module, and a term exam; only then can readiness be confirmed.
+4. Production email (`RESEND_API_KEY`, `EMAIL_FROM`) is configured if verification and password reset must work.
+5. Google sign-in and the custom-domain callback are verified against the real deployment if those features are expected.
+6. User acceptance testing is performed and recorded. The automated suites do not prove browser workflows.
+
+See [docs/operations.md](docs/operations.md) for procedures and [docs/specs/academic-workflows.md](docs/specs/academic-workflows.md) for behavior.

@@ -1,6 +1,12 @@
 # Implementation Plan — SBHS LMS Terms, Assessments & Grading
 
-- **Status:** Ready for implementation
+> **Historical document — archived 2026-12-09.**
+>
+> This plan guided the December 2026 implementation and is preserved unchanged. The build is complete, but some details were superseded: verified email and administrative approval, `acceptUntil` cutoffs, Philippine-time entry, explicit PostgreSQL row locking at `READ COMMITTED`, six typed curriculum slots, readiness revisions and the exam-start marker. Its manual QA script is not evidence that any walkthrough was executed.
+>
+> Current behavior: [academic workflow specification](../../specs/academic-workflows.md). Evidence: [PROGRESS.md](../../../PROGRESS.md). Remaining work: [ROADMAP.md](../../../ROADMAP.md). Two optional paths named below, `scripts/seed-lms.ts` and `components/ui/empty`, were never created; the implemented seed entry point is `scripts/seed.ts`.
+
+- **Status:** Historical (implementation complete; plan superseded in part)
 - **Date:** 2026-12-04
 - **Milestone:** 1 — Science 10 vertical slice
 - **Spec:** [2026-12-04-student-dashboard-lms-design.md](../specs/2026-12-04-student-dashboard-lms-design.md)
