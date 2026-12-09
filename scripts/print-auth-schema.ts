@@ -4,6 +4,6 @@
 import "dotenv/config";
 import { getSchema } from "better-auth/db";
 
-import { auth } from "../lib/auth";
+import { auth } from "@/server/auth/auth";
 
 console.log(JSON.stringify(getSchema(auth.options), null, 2));

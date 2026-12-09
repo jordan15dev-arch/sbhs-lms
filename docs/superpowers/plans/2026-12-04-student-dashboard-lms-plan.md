@@ -4,7 +4,7 @@
 >
 > This plan guided the December 2026 implementation and is preserved unchanged. The build is complete, but some details were superseded: verified email and administrative approval, `acceptUntil` cutoffs, Philippine-time entry, explicit PostgreSQL row locking at `READ COMMITTED`, six typed curriculum slots, readiness revisions and the exam-start marker. Its manual QA script is not evidence that any walkthrough was executed.
 >
-> Current behavior: [academic workflow specification](../../specs/academic-workflows.md). Evidence: [PROGRESS.md](../../../PROGRESS.md). Remaining work: [ROADMAP.md](../../../ROADMAP.md). Two optional paths named below, `scripts/seed-lms.ts` and `components/ui/empty`, were never created; the implemented seed entry point is `scripts/seed.ts`.
+> Current behavior: [academic workflow specification](../../specifications/academic-workflows.md). Evidence: [PROGRESS.md](../../../PROGRESS.md). Remaining work: [ROADMAP.md](../../../ROADMAP.md). Two optional paths named below, `scripts/seed-lms.ts` and `src/components/ui/empty`, were never created; the implemented seed entry point is `prisma/seed.ts`.
 
 - **Status:** Historical (implementation complete; plan superseded in part)
 - **Date:** 2026-12-04
@@ -88,7 +88,7 @@ Teacher pages come before student pages on purpose: real content and grades must
    npm run build
    ```
    Record any pre-existing failures; do not fix unrelated ones.
-3. Confirm the database is reachable and migrations are applied (Prisma CLI automatically loads `prisma7.config.ts`):
+3. Confirm the database is reachable and migrations are applied (Prisma CLI automatically loads `prisma.config.ts`):
    ```powershell
    npx prisma migrate status
    ```
@@ -356,8 +356,8 @@ After it applies, run `npx prisma migrate dev` once more and confirm it does not
 
 ### Files
 
-- `scripts/seed.ts` (rewrite the subject/content section; keep the CLI behavior)
-- Optionally `scripts/seed-lms.ts` if the file becomes too large; keep `npx tsx scripts/seed.ts` as the entry point.
+- `prisma/seed.ts` (rewrite the subject/content section; keep the CLI behavior)
+- Optionally `scripts/seed-lms.ts` if the file becomes too large; keep `npx tsx prisma/seed.ts` as the entry point.
 
 ### 2.1 Grade 10 subjects
 
@@ -427,8 +427,8 @@ Other seven subjects: created/published, no modules. `ensureSubjectTerms` still 
 ### 2.4 Command
 
 ```powershell
-npx tsx scripts/seed.ts
-npx tsx scripts/seed.ts student@example.com
+npx tsx prisma/seed.ts
+npx tsx prisma/seed.ts student@example.com
 ```
 
 Run both twice and diff the console output; the second run must report existing rows, not new duplicates.
@@ -447,12 +447,12 @@ Run both twice and diff the console output; the second run must report existing 
 
 ### Files
 
-- `lib/lms/terms.ts`
-- `lib/lms/assessment-status.ts`
-- `lib/lms/grades.ts`
-- `lib/lms/terms.test.ts`
-- `lib/lms/assessment-status.test.ts`
-- `lib/lms/grades.test.ts`
+- `src/lib/lms/terms.ts`
+- `src/lib/lms/assessment-status.ts`
+- `src/lib/lms/grades.ts`
+- `tests/unit/terms.test.ts`
+- `tests/unit/assessment-status.test.ts`
+- `tests/unit/grades.test.ts`
 - `package.json` (`test` script)
 - `tsconfig.json` only if test files need exclusion from the app build (Next already ignores `*.test.ts` for routes).
 
@@ -582,7 +582,7 @@ Implementation notes:
 `package.json`:
 
 ```json
-"test": "tsx --test lib/lms/terms.test.ts lib/lms/assessment-status.test.ts lib/lms/grades.test.ts"
+"test": "tsx --test tests/unit/terms.test.ts tests/unit/assessment-status.test.ts tests/unit/grades.test.ts"
 ```
 
 Explicit file paths avoid Windows glob differences.
@@ -598,11 +598,11 @@ Explicit file paths avoid Windows glob differences.
 
 ### Files
 
-- `lib/lms/access.ts`
-- `lib/lms/student-queries.ts`
-- `lib/lms/teacher-queries.ts`
-- `lib/lms/format.ts` (dates, grade labels)
-- `lib/dashboard/student.ts` (extend the existing home query; do not duplicate it)
+- `src/lib/lms/access.ts`
+- `src/lib/lms/student-queries.ts`
+- `src/lib/lms/teacher-queries.ts`
+- `src/lib/lms/format.ts` (dates, grade labels)
+- `src/features/performance/student.ts` (extend the existing home query; do not duplicate it)
 
 ### 4.1 Access helpers
 
@@ -637,7 +637,7 @@ Implementation details:
 
 ### 4.2 Student queries
 
-`getStudentDashboard(studentId)` — extend the existing function in `lib/dashboard/student.ts`:
+`getStudentDashboard(studentId)` — extend the existing function in `src/features/performance/student.ts`:
 
 - Keep stats, streak, completion and continue-learning.
 - Order `modules` by `[{ term: "asc" }, { position: "asc" }]` so `PRELIM → MIDTERM → FINALS` never interleave, and include `moduleId` and `lessonId` in `ContinueItem` so `ContinueCard` links directly to the lesson.
@@ -710,22 +710,22 @@ Use `select` deliberately; avoid loading lesson content on list pages.
 
 Routes:
 
-- `app/dashboard/teacher/layout.tsx` (read the session, `export const instant = false`, `await connection()`, gate on `hasAnyRole(session.user.role, ["teacher", "admin"])`, else `redirect("/dashboard")`)
-- `app/dashboard/teacher/page.tsx` (replace the placeholder)
-- `app/dashboard/teacher/subjects/[subjectId]/page.tsx` (redirect to current term)
-- `app/dashboard/teacher/subjects/[subjectId]/terms/[term]/page.tsx`
-- `app/dashboard/teacher/subjects/[subjectId]/terms/[term]/actions.ts`
-- `app/dashboard/teacher/modules/[moduleId]/page.tsx`
-- `app/dashboard/teacher/modules/[moduleId]/actions.ts`
-- `app/dashboard/teacher/lessons/[lessonId]/page.tsx`
-- `app/dashboard/teacher/lessons/[lessonId]/actions.ts`
-- `app/dashboard/teacher/assessments/[assessmentId]/page.tsx`
-- `app/dashboard/teacher/assessments/[assessmentId]/actions.ts`
-- `lib/lms/assessment-mutations.ts` (shared `createAssessment` / `updateAssessment` implementation so term/module/lesson `actions.ts` don't duplicate it)
-- `lib/lms/term-write.ts` (`withWritableTerm` + `TermFinalizedError` / `NotFoundError`; the single finalization-lock entry point)
+- `src/app/(protected)/teacher/layout.tsx` (read the session, `export const instant = false`, `await connection()`, gate on `hasAnyRole(session.user.role, ["teacher", "admin"])`, else `redirect("/dashboard")`)
+- `src/app/(protected)/teacher/page.tsx` (replace the placeholder)
+- `src/app/(protected)/teacher/subjects/[subjectId]/page.tsx` (redirect to current term)
+- `src/app/(protected)/teacher/subjects/[subjectId]/terms/[term]/page.tsx`
+- `src/app/(protected)/teacher/subjects/[subjectId]/terms/[term]/actions.ts`
+- `src/app/(protected)/teacher/modules/[moduleId]/page.tsx`
+- `src/app/(protected)/teacher/modules/[moduleId]/actions.ts`
+- `src/app/(protected)/teacher/lessons/[lessonId]/page.tsx`
+- `src/app/(protected)/teacher/lessons/[lessonId]/actions.ts`
+- `src/app/(protected)/teacher/assessments/[assessmentId]/page.tsx`
+- `src/app/(protected)/teacher/assessments/[assessmentId]/actions.ts`
+- `src/lib/lms/assessment-mutations.ts` (shared `createAssessment` / `updateAssessment` implementation so term/module/lesson `actions.ts` don't duplicate it)
+- `src/lib/lms/term-write.ts` (`withWritableTerm` + `TermFinalizedError` / `NotFoundError`; the single finalization-lock entry point)
 - `package.json` (install `react-markdown` and `remark-gfm` in this phase, before any page imports `Markdown`)
 
-Components under `components/lms/teacher/`:
+Components under `src/components/lms/teacher/`:
 
 - `subject-card.tsx`
 - `term-nav.tsx`
@@ -737,10 +737,10 @@ Components under `components/lms/teacher/`:
 - `submissions-table.tsx`
 - `grade-form.tsx`
 
-Shared under `components/lms/`:
+Shared under `src/components/lms/`:
 
 - `assessment-status-badge.tsx`
-- `empty-state.tsx` (reuse `components/ui/empty`)
+- `empty-state.tsx` (reuse `src/components/ui/empty`)
 - `markdown.tsx` (create it here; dependencies are installed in this phase, styling review in §7)
 
 All session-gated pages:
@@ -814,7 +814,7 @@ export async function actionName(
 
 Read ids and values from `formData` (hidden inputs carry ids), never trust them, and re-load the row before checking ownership. `markLessonRead` may stay a plain `(formData: FormData) => Promise<void>` form action because it has no form state. On success call `revalidatePath` and return `{ ok: true }`; create flows may `redirect(...)` instead of returning state.
 
-**Finalization lock.** A finalized check must be atomic with the write. A plain "reject if finalized, then write" can lose to a concurrent `finalizeTerm` and violate spec §10.4 ("no changes after finalization"). Every teacher mutation below — and `saveDraft`/`submitAssessment` — runs its check and write through `withWritableTerm(subjectTermId, fn)` in `lib/lms/term-write.ts`:
+**Finalization lock.** A finalized check must be atomic with the write. A plain "reject if finalized, then write" can lose to a concurrent `finalizeTerm` and violate spec §10.4 ("no changes after finalization"). Every teacher mutation below — and `saveDraft`/`submitAssessment` — runs its check and write through `withWritableTerm(subjectTermId, fn)` in `src/lib/lms/term-write.ts`:
 
 ```ts
 export async function withWritableTerm<T>(
@@ -938,17 +938,17 @@ It opens a `Serializable` transaction, re-reads `SubjectTerm.finalizedAt` with `
 
 Routes:
 
-- `app/dashboard/student/page.tsx` (update; link `SubjectCard` to `/dashboard/student/subjects/[subjectId]` and `ContinueCard` to the lesson)
-- `app/dashboard/student/subjects/page.tsx` (add link to `/dashboard/student/subjects/[subjectId]` when enrolled)
-- `app/dashboard/student/subjects/[subjectId]/page.tsx` (`searchParams: Promise<{ term?: string }>`, defaulting to `currentTerm` when omitted/invalid)
-- `app/dashboard/student/subjects/[subjectId]/actions.ts` (enrollment already exists elsewhere; add none here unless needed)
-- `app/dashboard/student/subjects/[subjectId]/modules/[moduleId]/page.tsx`
-- `app/dashboard/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]/page.tsx`
-- `app/dashboard/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]/actions.ts`
-- `app/dashboard/student/assessments/[assessmentId]/page.tsx`
-- `app/dashboard/student/assessments/[assessmentId]/actions.ts`
+- `src/app/(protected)/student/page.tsx` (update; link `SubjectCard` to `/dashboard/student/subjects/[subjectId]` and `ContinueCard` to the lesson)
+- `src/app/(protected)/student/subjects/page.tsx` (add link to `/dashboard/student/subjects/[subjectId]` when enrolled)
+- `src/app/(protected)/student/subjects/[subjectId]/page.tsx` (`searchParams: Promise<{ term?: string }>`, defaulting to `currentTerm` when omitted/invalid)
+- `src/app/(protected)/student/subjects/[subjectId]/actions.ts` (enrollment already exists elsewhere; add none here unless needed)
+- `src/app/(protected)/student/subjects/[subjectId]/modules/[moduleId]/page.tsx`
+- `src/app/(protected)/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]/page.tsx`
+- `src/app/(protected)/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]/actions.ts`
+- `src/app/(protected)/student/assessments/[assessmentId]/page.tsx`
+- `src/app/(protected)/student/assessments/[assessmentId]/actions.ts`
 
-Components under `components/lms/student/`:
+Components under `src/components/lms/student/`:
 
 - `term-tabs.tsx`
 - `grade-card.tsx`
@@ -1045,7 +1045,7 @@ Both submission actions use the `(prevState, formData)` contract from §5.6 and 
 
 ### 6.7 Navigation
 
-`components/dashboard/nav.tsx` currently shows "Overview" and "Browse subjects" for everyone. Add a role-agnostic `"Teaching"` link to `/dashboard/teacher` (gated by `/dashboard/teacher/layout.tsx`) so dual-role `teacher+student` users can reach `/dashboard/teacher` when `/dashboard` routes them to `/dashboard/student`.
+`src/components/dashboard/nav.tsx` currently shows "Overview" and "Browse subjects" for everyone. Add a role-agnostic `"Teaching"` link to `/dashboard/teacher` (gated by `/dashboard/teacher/layout.tsx`) so dual-role `teacher+student` users can reach `/dashboard/teacher` when `/dashboard` routes them to `/dashboard/student`.
 
 ### Acceptance
 
@@ -1062,7 +1062,7 @@ Both submission actions use the `(prevState, formData)` contract from §5.6 and 
 
 ### 7.1 Markdown rendering
 
-The dependencies and `components/lms/markdown.tsx` were created in Phase 5. Use this section to review and finish the element styling (since `@tailwindcss/typography` is not installed, `prose` classes would be no-ops):
+The dependencies and `src/components/lms/markdown.tsx` were created in Phase 5. Use this section to review and finish the element styling (since `@tailwindcss/typography` is not installed, `prose` classes would be no-ops):
 
 ```tsx
 import ReactMarkdown from "react-markdown";
@@ -1141,7 +1141,7 @@ Use a fresh database or the seeded one.
 3. Create a module (verify the 18-module cap by seeding if needed).
 4. Add two lessons; add a lesson activity and a module-level quiz with due dates and max scores.
 5. Edit weights: 30/20/30/20; verify the sum indicator and save.
-6. Sign up a student account (or use an existing one), run `npx tsx scripts/seed.ts student@example.com`, then sign in as that student and enroll in Science 10.
+6. Sign up a student account (or use an existing one), run `npx tsx prisma/seed.ts student@example.com`, then sign in as that student and enroll in Science 10.
 7. Open the subject, switch terms, open a lesson, mark it read.
 8. Save a draft, then submit; verify "Pending grading".
 9. Attempt submission in a finalized term (after step 13) and verify it is blocked.

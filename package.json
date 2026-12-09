@@ -8,8 +8,8 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
-    "test:postgres": "tsx --test lib/lms/finalization.postgres.test.ts",
-    "test": "tsx --test lib/lms/terms.test.ts lib/lms/assessment-status.test.ts lib/lms/grades.test.ts lib/auth/reset-password.test.ts lib/lms/access-review.test.ts lib/lms/submission-integrity.test.ts"
+    "test:postgres": "tsx --test tests/concurrency/finalization.postgres.test.ts",
+    "test": "tsx --test tests/unit/terms.test.ts tests/unit/assessment-status.test.ts tests/unit/grades.test.ts tests/integration/reset-password.test.ts tests/integration/access-review.test.ts tests/integration/submission-integrity.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

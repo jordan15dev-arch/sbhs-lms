@@ -4,7 +4,7 @@
 import "dotenv/config";
 import { getAuthTables } from "better-auth/db";
 
-import { auth } from "../lib/auth";
+import { auth } from "@/server/auth/auth";
 
 const tables = getAuthTables(auth.options);
 

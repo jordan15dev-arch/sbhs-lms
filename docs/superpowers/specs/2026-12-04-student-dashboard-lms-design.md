@@ -4,7 +4,7 @@
 >
 > This is the approved 2026-12-04 milestone design, preserved unchanged for rationale and history. Several rules were later hardened, especially verified email and administrative approval, `acceptUntil` cutoffs, Philippine-time deadline entry, `READ COMMITTED` row locking, Grade 10 component slots, readiness revisions and the durable exam-start marker.
 >
-> **Do not use this document to infer current behavior.** Use the [current academic workflow specification](../../specs/academic-workflows.md), [architecture](../../architecture.md), [progress](../../../PROGRESS.md) and [roadmap](../../../ROADMAP.md).
+> **Do not use this document to infer current behavior.** Use the [current academic workflow specification](../../specifications/academic-workflows.md), [architecture](../../architecture/overview.md), [progress](../../../PROGRESS.md) and [roadmap](../../../ROADMAP.md).
 
 - **Status:** Approved (historical)
 - **Date:** 2026-12-04
@@ -237,7 +237,7 @@ Display status is derived from the stored status, `dueAt`, `submittedAt` and the
 
 A null `dueAt` means the item is always open and can never be missed, overdue or late.
 
-The derivation lives in a pure function in `lib/lms/assessment-status.ts`.
+The derivation lives in a pure function in `src/lib/lms/assessment-status.ts`.
 
 ## 10. Grade rules
 
@@ -345,7 +345,7 @@ Admin can open any subject. Teachers can open only subjects where `subject.teach
 - Student: enrolled only; own submissions only.
 - Teacher: owns the subject, or holds the `admin` role.
 - Finalization: owner or admin only.
-- `lib/lms/access.ts` centralizes `requireSession`, `requireSubjectManager(subjectId)` and `requireStudentEnrollment(subjectId)`. They return typed results; routes translate failures into `notFound()` or `redirect()`.
+- `src/lib/lms/access.ts` centralizes `requireSession`, `requireSubjectManager(subjectId)` and `requireStudentEnrollment(subjectId)`. They return typed results; routes translate failures into `notFound()` or `redirect()`.
 
 ## 14. Current-term rule
 

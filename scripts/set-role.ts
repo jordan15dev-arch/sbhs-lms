@@ -5,7 +5,7 @@
 // Roles: teacher | student | admin
 import "dotenv/config";
 
-import { prisma } from "../lib/prisma";
+import { prisma } from "@/server/db/prisma";
 
 async function main() {
   const [, , email, role] = process.argv;

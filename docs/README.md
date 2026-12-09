@@ -8,33 +8,33 @@ This directory is the entry point for current SBHS-LMS documentation. Start with
 
 1. [AGENTS.md](../AGENTS.md) — repository rules and academic invariants.
 2. [README.md](../README.md) — purpose, stack and commands.
-3. [architecture.md](architecture.md) — directory layout, data model, authorization and transaction boundaries.
-4. [specs/academic-workflows.md](specs/academic-workflows.md) — current requirements by domain, with source and test references.
+3. [architecture.md](architecture/overview.md) — directory layout, data model, authorization and transaction boundaries.
+4. [specs/academic-workflows.md](specifications/academic-workflows.md) — current requirements by domain, with source and test references.
 5. [PROGRESS.md](../PROGRESS.md) — what was implemented, verified, deployed and still pending.
 6. [ROADMAP.md](../ROADMAP.md) — priorities and deferred scope.
-7. [operations.md](operations.md) — environment, migration, deployment, backup, test and UAT procedures.
+7. [operations.md](deployment/operations.md) — environment, migration, deployment, backup, test and UAT procedures.
 
 ### By task
 
 | Task | Read |
 | --- | --- |
-| Set up the app locally | [README.md](../README.md), then [operations.md](operations.md#local-setup) |
-| Change access, approval or authorization behavior | [specs/academic-workflows.md](specs/academic-workflows.md#acc--academic-access-and-authorization), [architecture.md](architecture.md#6-authorization-layers) |
-| Change submissions or deadlines | [specs/academic-workflows.md](specs/academic-workflows.md#sub--assessment-submission-lifecycle), [architecture.md](architecture.md#7-transaction-and-locking-guarantees) |
-| Change grades or finalization | [specs/academic-workflows.md](specs/academic-workflows.md#grd--grade-calculation-and-finalization), [PROGRESS.md](../PROGRESS.md#historical-grade-accuracy-warning) |
-| Change curriculum, completion or exams | [specs/academic-workflows.md](specs/academic-workflows.md#cur--curriculum-management), [specs/academic-workflows.md](specs/academic-workflows.md#exm--examination-eligibility-and-lifecycle) |
-| Deploy, migrate or restore | [operations.md](operations.md#deployment-and-migrations), [operations.md](operations.md#backup-and-recovery) |
-| Run or extend tests | [operations.md](operations.md#automated-testing) |
-| Prepare or record UAT | [operations.md](operations.md#user-acceptance-testing) |
+| Set up the app locally | [README.md](../README.md), then [operations.md](deployment/operations.md#local-setup) |
+| Change access, approval or authorization behavior | [specs/academic-workflows.md](specifications/academic-workflows.md#acc--academic-access-and-authorization), [architecture.md](architecture/overview.md#6-authorization-layers) |
+| Change submissions or deadlines | [specs/academic-workflows.md](specifications/academic-workflows.md#sub--assessment-submission-lifecycle), [architecture.md](architecture/overview.md#7-transaction-and-locking-guarantees) |
+| Change grades or finalization | [specs/academic-workflows.md](specifications/academic-workflows.md#grd--grade-calculation-and-finalization), [PROGRESS.md](../PROGRESS.md#historical-grade-accuracy-warning) |
+| Change curriculum, completion or exams | [specs/academic-workflows.md](specifications/academic-workflows.md#cur--curriculum-management), [specs/academic-workflows.md](specifications/academic-workflows.md#exm--examination-eligibility-and-lifecycle) |
+| Deploy, migrate or restore | [operations.md](deployment/operations.md#deployment-and-migrations), [operations.md](deployment/operations.md#backup-and-recovery) |
+| Run or extend tests | [operations.md](deployment/operations.md#automated-testing) |
+| Prepare or record UAT | [operations.md](deployment/operations.md#user-acceptance-testing) |
 | Report project status | [PROGRESS.md](../PROGRESS.md), [ROADMAP.md](../ROADMAP.md) |
 
 ## Current documents
 
 | Document | Owns | Status |
 | --- | --- | --- |
-| [architecture.md](architecture.md) | System overview, stack, directory structure, database relationships, authorization layers, locking and transaction guarantees. | Current |
-| [specs/academic-workflows.md](specs/academic-workflows.md) | Functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`), acceptance criteria, sources, tests and known limitations. | Current |
-| [operations.md](operations.md) | Environment variables, local setup, migrations, deployment paths, backup and recovery, automated testing, UAT and operational tasks. | Current |
+| [architecture.md](architecture/overview.md) | System overview, stack, directory structure, database relationships, authorization layers, locking and transaction guarantees. | Current |
+| [specs/academic-workflows.md](specifications/academic-workflows.md) | Functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`), acceptance criteria, sources, tests and known limitations. | Current |
+| [operations.md](deployment/operations.md) | Environment variables, local setup, migrations, deployment paths, backup and recovery, automated testing, UAT and operational tasks. | Current |
 | [PROGRESS.md](../PROGRESS.md) | Dated implementation, verification, migration, deployment and outstanding evidence. | Current record |
 | [ROADMAP.md](../ROADMAP.md) | Priority status, preserved original acceptance criteria and deferred requirements. | Current plan |
 | [AGENTS.md](../AGENTS.md) | Rules for coding agents, including restrictions on historical records and database use. | Current |
@@ -57,9 +57,9 @@ These files are preserved in place for history and rationale. They are **not** c
 
 | Document | Why archived | Replaced by |
 | --- | --- | --- |
-| [superpowers/specs/2026-12-04-student-dashboard-lms-design.md](superpowers/specs/2026-12-04-student-dashboard-lms-design.md) | Approved milestone design; several rules were later hardened. | [specs/academic-workflows.md](specs/academic-workflows.md) |
-| [superpowers/plans/2026-12-04-student-dashboard-lms-plan.md](superpowers/plans/2026-12-04-student-dashboard-lms-plan.md) | Original build order and QA script; implementation is complete and some details changed. | [PROGRESS.md](../PROGRESS.md), [specs/academic-workflows.md](specs/academic-workflows.md) |
-| [../login-flowchart.html](../login-flowchart.html) | Early login and routing diagram; it predates verified email, teacher approval and enrollment approval. | [specs/academic-workflows.md](specs/academic-workflows.md#acc--academic-access-and-authorization), [architecture.md](architecture.md#6-authorization-layers) |
+| [superpowers/specs/2026-12-04-student-dashboard-lms-design.md](superpowers/specs/2026-12-04-student-dashboard-lms-design.md) | Approved milestone design; several rules were later hardened. | [specs/academic-workflows.md](specifications/academic-workflows.md) |
+| [superpowers/plans/2026-12-04-student-dashboard-lms-plan.md](superpowers/plans/2026-12-04-student-dashboard-lms-plan.md) | Original build order and QA script; implementation is complete and some details changed. | [PROGRESS.md](../PROGRESS.md), [specs/academic-workflows.md](specifications/academic-workflows.md) |
+| [../login-flowchart.html](user-manual/login-flowchart.html) | Early login and routing diagram; it predates verified email, teacher approval and enrollment approval. | [specs/academic-workflows.md](specifications/academic-workflows.md#acc--academic-access-and-authorization), [architecture.md](architecture/overview.md#6-authorization-layers) |
 
 ## Ownership rules
 

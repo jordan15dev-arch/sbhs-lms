@@ -42,8 +42,8 @@ Open `http://localhost:3000` and sign up. Email verification is required, so con
 Optional local sample data (never run against production):
 
 ```bash
-npx tsx scripts/seed.ts
-npx tsx scripts/seed.ts student@example.com
+npx tsx prisma/seed.ts
+npx tsx prisma/seed.ts student@example.com
 ```
 
 `scripts/set-role.ts` is the manual administrative path for granting the `admin` role. Do not grant it through onboarding.
@@ -61,7 +61,7 @@ npx tsx scripts/seed.ts student@example.com
 | `npx prisma validate` | Validate the Prisma schema. |
 | `npx prisma migrate status` | Show applied and pending migrations. |
 | `npx prisma migrate deploy` | Apply pending migrations to `DATABASE_URL`. |
-| `npx tsx scripts/seed.ts` | Seed Grade 10 subjects and the Science 10 demo course (idempotent). |
+| `npx tsx prisma/seed.ts` | Seed Grade 10 subjects and the Science 10 demo course (idempotent). |
 
 **Build safety:** `npm run build` applies migrations to `DATABASE_URL`. Only run it against a disposable or intended database, and never without a fresh backup when the target holds real records.
 
@@ -71,9 +71,9 @@ Start with [docs/README.md](docs/README.md) for the full reading order.
 
 | Document | Owns |
 | --- | --- |
-| [docs/architecture.md](docs/architecture.md) | Stack, directory layout, data model, authorization layers, transaction guarantees. |
-| [docs/specs/academic-workflows.md](docs/specs/academic-workflows.md) | Current functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`) with sources and tests. |
-| [docs/operations.md](docs/operations.md) | Setup, environment variables, migrations, deployment, backup, testing and UAT procedures. |
+| [docs/architecture/overview.md](docs/architecture/overview.md) | Stack, directory layout, data model, authorization layers, transaction guarantees. |
+| [docs/specifications/academic-workflows.md](docs/specifications/academic-workflows.md) | Current functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`) with sources and tests. |
+| [docs/deployment/operations.md](docs/deployment/operations.md) | Setup, environment variables, migrations, deployment, backup, testing and UAT procedures. |
 | [ROADMAP.md](ROADMAP.md) | Priority status, preserved acceptance criteria, deferred work. |
 | [PROGRESS.md](PROGRESS.md) | Dated implementation, verification and deployment evidence. |
 | [AGENTS.md](AGENTS.md) | Repository rules for coding agents. |
@@ -85,9 +85,9 @@ Historical documents in `docs/superpowers/` and `login-flowchart.html` are archi
 
 1. `AGENTS.md` for non-negotiable rules.
 2. `docs/README.md` and this file.
-3. `docs/architecture.md` for structure and guarantees.
-4. `docs/specs/academic-workflows.md` for requirement IDs and implementation status.
+3. `docs/architecture/overview.md` for structure and guarantees.
+4. `docs/specifications/academic-workflows.md` for requirement IDs and implementation status.
 5. `PROGRESS.md` for what is verified and what remains.
-6. `docs/operations.md` before running commands that touch a database.
+6. `docs/deployment/operations.md` before running commands that touch a database.
 
 Do not infer school grading policy from software defaults. Do not modify finalized terms, grade snapshots, migration files or production data without explicit authorization.
