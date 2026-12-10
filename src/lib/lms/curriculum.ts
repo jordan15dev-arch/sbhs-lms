@@ -46,8 +46,10 @@ export async function curriculumProgress(tx: Tx, termId: string, enrollment?: { 
   const term = await tx.subjectTerm.findUniqueOrThrow({ where: { id: termId } });
   const modules = await tx.module.findMany({
     where: { subjectId: term.subjectId, term: term.term }, orderBy: { position: "asc" },
-    select: { position: true, components: { select: {
-      kind: true, published: true, required: true, lessonId: true, assessmentId: true
+    select: { id: true, title: true, position: true, components: { select: {
+      kind: true, published: true, required: true, lessonId: true, assessmentId: true,
+      lesson: { select: { id: true, title: true } },
+      assessment: { select: { id: true, title: true } }
     } } }
   });
   const required = modules.flatMap(m => m.components.filter(c => c.published && c.required));
@@ -64,11 +66,16 @@ export async function curriculumProgress(tx: Tx, termId: string, enrollment?: { 
     for (const row of reads) done.add(`lesson:${row.lessonId}`);
     for (const row of submissions) done.add(`assessment:${row.assessmentId}`);
   }
-  return { configured, completed: done.size, required: required.length, modules: modules.map(m => ({
-    position: m.position, components: m.components.filter(c => c.published && c.required).map(c => ({
-      kind: c.kind, complete: done.has(c.lessonId ? `lesson:${c.lessonId}` : `assessment:${c.assessmentId}`)
-    }))
-  })) };
+  return { configured, completed: done.size, required: required.length,
+    opensAt: term.examOpensAt, curriculumReadyAt: term.curriculumReadyAt,
+    modules: modules.map(m => ({
+      id: m.id, title: m.title, position: m.position,
+      components: m.components.filter(c => c.published && c.required).map(c => ({
+        kind: c.kind, complete: done.has(c.lessonId ? `lesson:${c.lessonId}` : `assessment:${c.assessmentId}`),
+        lessonId: c.lessonId, assessmentId: c.assessmentId,
+        lessonTitle: c.lesson?.title ?? null, assessmentTitle: c.assessment?.title ?? null
+      }))
+    })) };
 }
 
 type Exam = { subjectTermId: string; scope: string; dueAt: Date | null; acceptUntil: Date | null };
@@ -82,18 +89,24 @@ export async function examEligibility(tx: Tx, exam: Exam, enrollment: { id: stri
   });
   if (!term.subject.juniorHighWorkflow) return null;
   const opensAt = term.examOpensAt;
+  const progress = await curriculumProgress(tx, term.id, enrollment);
+  const { configured, completed, required } = progress;
   let reason: string | null = null;
-  if (confirmed) reason = "Your confirmed attempt has been used.";
-  else if (term.finalizedAt) reason = "This term has been finalized.";
-  else if (isSubmissionWindowClosed(exam, now)) reason = "The exam submission window has closed.";
-  else if (opensAt && now < opensAt) reason = `The exam opens ${formatDateTime(opensAt)}.`;
-  else if (!term.curriculumReadyAt) reason = "The teacher has not confirmed the exam curriculum.";
-  else {
-    const { configured, completed, required } = await curriculumProgress(tx, term.id, enrollment);
-    if (!configured) reason = "The exam curriculum is incomplete.";
-    else if (completed !== required) reason = `Complete the required components (${completed}/${required} completed).`;
-  }
-  return { reason, opensAt };
+  let statusLabel = "Ready to start";
+  if (confirmed) { reason = "Your confirmed attempt has been used."; statusLabel = "Exam turned in"; }
+  else if (term.finalizedAt) { reason = "This term has been finalized."; statusLabel = "Term finalized"; }
+  else if (isSubmissionWindowClosed(exam, now)) { reason = "The exam submission window has closed."; statusLabel = "Exam window closed"; }
+  else if (opensAt && now < opensAt) { reason = `The exam opens ${formatDateTime(opensAt)}.`; statusLabel = "Exam not open yet"; }
+  else if (!term.curriculumReadyAt) { reason = "The teacher has not confirmed the exam curriculum."; statusLabel = "Exam not confirmed"; }
+  else if (!configured) { reason = "The exam curriculum is incomplete."; statusLabel = "Exam not set up"; }
+  else if (completed !== required) { reason = `Complete the required components (${completed}/${required} completed).`; statusLabel = "Not ready yet"; }
+  const incompleteModules = progress.modules.map(m => ({
+    id: m.id, title: m.title, position: m.position,
+    completed: m.components.filter(c => c.complete).length,
+    total: m.components.length,
+    components: m.components.filter(c => !c.complete)
+  })).filter(m => m.components.length > 0);
+  return { reason, opensAt, statusLabel, configured, completed, required, incompleteModules };
 }
 
 export type CurriculumChange =

@@ -18,7 +18,7 @@ export async function enrollInSubject(formData: FormData): Promise<void> {
   const subjectId = formData.get("subjectId");
 
   if (typeof subjectId !== "string" || subjectId.length === 0) {
-    redirect("/student/subjects");
+    redirect("/student/subjects?notice=unavailable");
   }
 
   // Restrict to published subjects: an unpublished id simply won't match.
@@ -28,7 +28,7 @@ export async function enrollInSubject(formData: FormData): Promise<void> {
   });
 
   if (!subject) {
-    redirect("/student/subjects");
+    redirect("/student/subjects?notice=unavailable");
   }
 
   await prisma.enrollment.upsert({

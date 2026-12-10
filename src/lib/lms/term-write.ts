@@ -65,6 +65,27 @@ export async function recordLessonRead(studentId: string, lessonId: string, subj
   });
 }
 
+/** Undo a mistaken "Mark as read" under the same locks and finalization guard. */
+export async function removeLessonRead(studentId: string, lessonId: string, subjectId: string) {
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${subjectId} FOR NO KEY UPDATE`;
+    await lockSubjectAccess(tx, subjectId, { id: studentId, kind: "student" });
+    const enrollment = await lockApprovedEnrollment(tx, studentId, subjectId);
+    if (!enrollment) return;
+    const lesson = await tx.lesson.findFirst({
+      where: { id: lessonId, module: { subjectId } }, select: { module: { select: { term: true } } }
+    });
+    if (!lesson) return;
+    const term = await tx.subjectTerm.findUnique({
+      where: { subjectId_term: { subjectId, term: lesson.module.term } }, select: { finalizedAt: true }
+    });
+    if (term?.finalizedAt) return;
+    await tx.lessonProgress.deleteMany({
+      where: { enrollmentId: enrollment.id, lessonId }
+    });
+  });
+}
+
 export async function withWritableTerm<T>(
   subjectTermId: string,
   managerId: string,

@@ -7,6 +7,7 @@ import type {
   Prisma,
   AssessmentScope,
   AssessmentType,
+  ComponentKind,
   StoredSubmissionStatus
 } from "@/generated/prisma/client";
 
@@ -63,6 +64,8 @@ export type StudentAssessment = {
   maxScore: number;
   displayStatus: DisplayStatus;
   submission: StudentSubmission | null;
+  slotKind?: ComponentKind;
+  requiredForExam?: boolean;
 };
 
 export type LessonSummary = {
@@ -71,6 +74,8 @@ export type LessonSummary = {
   position: number;
   isRead: boolean;
   assessments: StudentAssessment[];
+  slotKind?: ComponentKind;
+  requiredForExam?: boolean;
 };
 
 export type ModuleView = {
@@ -79,7 +84,18 @@ export type ModuleView = {
   position: number;
   lessons: LessonSummary[];
   assessments: StudentAssessment[];
+  requiredCompleted?: number;
+  requiredTotal?: number;
 };
+
+type SlotView = { slotKind: ComponentKind; requiredForExam: boolean };
+
+/** A published curriculum slot, surfaced to students as its kind label. */
+function slotView(
+  slot: { kind: ComponentKind; required: boolean } | undefined
+): SlotView | Record<string, never> {
+  return slot ? { slotKind: slot.kind, requiredForExam: slot.required } : {};
+}
 
 export type TermGradeView = {
   activitiesPct: number | null;
@@ -194,6 +210,7 @@ type AssessmentRow = {
   maxScore: unknown;
   moduleId: string | null;
   lessonId: string | null;
+  slots?: { kind: ComponentKind; published: boolean; required: boolean }[];
   submissions: {
     id: string;
     status: StoredSubmissionStatus;
@@ -242,7 +259,8 @@ export function toAssessmentView(
       submittedAt: submission?.submittedAt ?? null,
       now
     }),
-    submission
+    submission,
+    ...slotView(row.slots?.find((slot) => slot.published))
   };
 }
 
@@ -267,6 +285,7 @@ function toGradeInputs(
 
 export type StudentSubjectPage = {
   curriculum: Awaited<ReturnType<typeof curriculumProgress>> | null;
+  examEligibility: Awaited<ReturnType<typeof examEligibility>>;
   subject: {
     id: string;
     title: string;
@@ -345,6 +364,15 @@ export async function getStudentSubjectPage(
         lessons: {
           orderBy: { position: "asc" },
           select: { id: true, title: true, position: true }
+        },
+        components: {
+          select: {
+            kind: true,
+            published: true,
+            required: true,
+            lessonId: true,
+            assessmentId: true
+          }
         }
       }
     }),
@@ -361,6 +389,9 @@ export async function getStudentSubjectPage(
         maxScore: true,
         moduleId: true,
         lessonId: true,
+        slots: {
+          select: { kind: true, published: true, required: true }
+        },
         submissions: {
           where: { studentId },
           select: {
@@ -404,19 +435,84 @@ export async function getStudentSubjectPage(
     }
   }
 
-  const moduleViews: ModuleView[] = modules.map((module) => ({
-    id: module.id,
-    title: module.title,
-    position: module.position,
-    assessments: assessmentsByModule.get(module.id) ?? [],
-    lessons: module.lessons.map((lesson) => ({
-      id: lesson.id,
-      title: lesson.title,
-      position: lesson.position,
-      isRead: readIds.has(lesson.id),
-      assessments: assessmentsByLesson.get(lesson.id) ?? []
-    }))
-  }));
+  const curriculum =
+    enrollment.subject.juniorHighWorkflow && selectedRow.id
+      ? await curriculumProgress(prisma, selectedRow.id, {
+          id: enrollment.id,
+          studentId
+        })
+      : null;
+
+  const termExamRow =
+    assessments.find((row) => row.scope === "TERM") ?? null;
+  const examConfirmed =
+    !!termExamRow?.submissions[0] &&
+    termExamRow.submissions[0].status !== "IN_PROGRESS";
+  const subjectExamEligibility =
+    curriculum && selectedRow.id
+      ? await examEligibility(
+          prisma,
+          termExamRow
+            ? {
+                subjectTermId: selectedRow.id,
+                scope: termExamRow.scope,
+                dueAt: termExamRow.dueAt,
+                acceptUntil: termExamRow.acceptUntil
+              }
+            : {
+                subjectTermId: selectedRow.id,
+                scope: "TERM",
+                dueAt: null,
+                acceptUntil: null
+              },
+          { id: enrollment.id, studentId },
+          examConfirmed,
+          now
+        )
+      : null;
+
+  const publishedSlotsByLesson = new Map<
+    string,
+    { kind: ComponentKind; required: boolean }
+  >();
+  for (const subjectModule of modules) {
+    for (const component of subjectModule.components) {
+      if (!component.published || !component.lessonId) continue;
+      publishedSlotsByLesson.set(component.lessonId, {
+        kind: component.kind,
+        required: component.required
+      });
+    }
+  }
+  const requiredByPosition = new Map(
+    (curriculum?.modules ?? []).map((m) => [m.position, m] as const)
+  );
+
+  const moduleViews: ModuleView[] = modules.map((module) => {
+    const requiredModule = requiredByPosition.get(module.position);
+    return {
+      id: module.id,
+      title: module.title,
+      position: module.position,
+      ...(requiredModule
+        ? {
+            requiredCompleted: requiredModule.components.filter(
+              (c) => c.complete
+            ).length,
+            requiredTotal: requiredModule.components.length
+          }
+        : {}),
+      assessments: assessmentsByModule.get(module.id) ?? [],
+      lessons: module.lessons.map((lesson) => ({
+        id: lesson.id,
+        title: lesson.title,
+        position: lesson.position,
+        isRead: readIds.has(lesson.id),
+        assessments: assessmentsByLesson.get(lesson.id) ?? [],
+        ...slotView(publishedSlotsByLesson.get(lesson.id))
+      }))
+    };
+  });
 
   const gradeInputs = toGradeInputs(assessments);
   const provisional = computeProvisional(gradeInputs, selectedRow.weights);
@@ -470,8 +566,8 @@ export async function getStudentSubjectPage(
   );
 
   return {
-    curriculum: enrollment.subject.juniorHighWorkflow && selectedRow.id
-      ? await curriculumProgress(prisma, selectedRow.id, { id: enrollment.id, studentId }) : null,
+    curriculum,
+    examEligibility: subjectExamEligibility,
     subject: {
       id: enrollment.subject.id,
       title: enrollment.subject.title,
@@ -499,6 +595,12 @@ export type StudentModulePage = {
   term: TermValue;
   finalized: boolean;
   module: ModuleView;
+  moduleNav: {
+    prev: { id: string; title: string; position: number } | null;
+    next: { id: string; title: string; position: number } | null;
+    index: number;
+    total: number;
+  };
 };
 
 export async function getStudentModulePage(
@@ -527,6 +629,14 @@ export async function getStudentModulePage(
       lessons: {
         orderBy: { position: "asc" },
         select: { id: true, title: true, position: true }
+      },
+      components: {
+        select: {
+          kind: true,
+          published: true,
+          required: true,
+          lessonId: true
+        }
       }
     }
   });
@@ -561,6 +671,9 @@ export async function getStudentModulePage(
         maxScore: true,
         moduleId: true,
         lessonId: true,
+        slots: {
+          select: { kind: true, published: true, required: true }
+        },
         submissions: {
           where: { studentId },
           select: {
@@ -598,6 +711,13 @@ export async function getStudentModulePage(
     }
   }
 
+  const siblingModules = await prisma.module.findMany({
+    where: { subjectId, term: moduleRow.term },
+    orderBy: { position: "asc" },
+    select: { id: true, title: true, position: true }
+  });
+  const moduleIndex = siblingModules.findIndex((m) => m.id === moduleRow.id);
+
   return {
     subject: moduleRow.subject,
     term: moduleRow.term,
@@ -613,20 +733,42 @@ export async function getStudentModulePage(
         title: lesson.title,
         position: lesson.position,
         isRead: readIds.has(lesson.id),
-        assessments: byLesson.get(lesson.id) ?? []
+        assessments: byLesson.get(lesson.id) ?? [],
+        ...slotView(
+          moduleRow.components.find(
+            (c) => c.published && c.lessonId === lesson.id
+          )
+        )
       }))
+    },
+    moduleNav: {
+      prev: moduleIndex > 0 ? siblingModules[moduleIndex - 1] : null,
+      next:
+        moduleIndex >= 0 && moduleIndex < siblingModules.length - 1
+          ? siblingModules[moduleIndex + 1]
+          : null,
+      index: moduleIndex,
+      total: siblingModules.length
     }
   };
 }
 
 export type StudentLessonPage = {
   subject: { id: string; title: string };
-  module: { id: string; title: string; term: TermValue };
+  module: { id: string; title: string; term: TermValue; position: number };
+  lessonNav: {
+    prev: { id: string; title: string; position: number } | null;
+    next: { id: string; title: string; position: number } | null;
+    index: number;
+    total: number;
+  };
   lesson: {
     id: string;
     title: string;
     position: number;
     content: string | null;
+    slotKind?: ComponentKind;
+    requiredForExam?: boolean;
   };
   finalized: boolean;
   isRead: boolean;
@@ -656,10 +798,14 @@ export async function getStudentLessonPage(
       position: true,
       content: true,
       moduleId: true,
+      slots: {
+        select: { kind: true, published: true, required: true }
+      },
       module: {
         select: {
           id: true,
           title: true,
+          position: true,
           term: true,
           subjectId: true,
           subject: { select: { id: true, title: true } }
@@ -676,7 +822,7 @@ export async function getStudentLessonPage(
     return null;
   }
 
-  const [subjectTerm, assessments, progress] = await Promise.all([
+  const [subjectTerm, assessments, progress, moduleLessons] = await Promise.all([
     prisma.subjectTerm.findUnique({
       where: {
         subjectId_term: {
@@ -699,6 +845,9 @@ export async function getStudentLessonPage(
         maxScore: true,
         moduleId: true,
         lessonId: true,
+        slots: {
+          select: { kind: true, published: true, required: true }
+        },
         submissions: {
           where: { studentId },
           select: {
@@ -722,23 +871,40 @@ export async function getStudentLessonPage(
         }
       },
       select: { id: true }
+    }),
+    prisma.lesson.findMany({
+      where: { moduleId: lesson.moduleId },
+      orderBy: { position: "asc" },
+      select: { id: true, title: true, position: true }
     })
   ]);
 
   const now = new Date();
+  const lessonIndex = moduleLessons.findIndex((l) => l.id === lessonId);
 
   return {
     subject: lesson.module.subject,
     module: {
       id: lesson.module.id,
       title: lesson.module.title,
-      term: lesson.module.term
+      term: lesson.module.term,
+      position: lesson.module.position
+    },
+    lessonNav: {
+      prev: lessonIndex > 0 ? moduleLessons[lessonIndex - 1] : null,
+      next:
+        lessonIndex >= 0 && lessonIndex < moduleLessons.length - 1
+          ? moduleLessons[lessonIndex + 1]
+          : null,
+      index: lessonIndex,
+      total: moduleLessons.length
     },
     lesson: {
       id: lesson.id,
       title: lesson.title,
       position: lesson.position,
-      content: lesson.content
+      content: lesson.content,
+      ...slotView(lesson.slots.find((slot) => slot.published))
     },
     finalized: Boolean(subjectTerm?.finalizedAt),
     isRead: Boolean(progress),
@@ -792,6 +958,9 @@ async function readAssessmentPage(tx: Prisma.TransactionClient, subjectTermId: s
       position: true,
       moduleId: true,
       lessonId: true,
+      slots: {
+        select: { kind: true, published: true, required: true }
+      },
       subjectTerm: {
         select: {
           term: true,

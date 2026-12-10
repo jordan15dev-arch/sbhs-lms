@@ -7,6 +7,7 @@ import {
   formatDateTime,
   formatScore
 } from "@/lib/lms/format";
+import { componentLabels } from "@/lib/lms/curriculum";
 import type { StudentAssessment } from "@/lib/lms/student-queries";
 
 /** One assessment line: title, meta, score and derived status. */
@@ -25,7 +26,7 @@ export function AssessmentRow({
     <li className="flex flex-wrap items-center justify-between gap-2 border-b py-2">
       <div className="flex min-w-0 flex-col">
         <Link
-          className="truncate font-medium underline-offset-4 hover:underline"
+          className="truncate font-medium underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           href={href}
         >
           {assessment.title}
@@ -34,7 +35,10 @@ export function AssessmentRow({
           {assessmentTypeLabel(assessment.type)} · {assessment.maxScore} points
           · {dueHint(assessment.dueAt, now)}
           {assessment.acceptUntil
-            ? ` · cutoff ${formatDateTime(assessment.acceptUntil)}`
+            ? ` · last accepted ${formatDateTime(assessment.acceptUntil)}`
+            : ""}
+          {assessment.slotKind
+            ? ` · ${componentLabels[assessment.slotKind]}${assessment.requiredForExam ? " · Required for exam" : ""}`
             : ""}
         </span>
       </div>

@@ -26,15 +26,21 @@ export function TermTabs({
           <Link
             key={term}
             href={`/student/subjects/${subjectId}?term=${term}`}
+            aria-current={term === current ? "page" : undefined}
             className={cn(
-              "rounded-none border border-border px-3 py-1.5 text-xs",
+              "inline-flex min-h-7 items-center rounded-none border border-border px-3 py-1.5 text-xs pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               term === current
                 ? "bg-primary text-primary-foreground"
                 : "bg-card text-card-foreground hover:bg-accent"
             )}
           >
             {termLabel(term)}
-            {finalized ? " ✓" : ""}
+            {finalized ? (
+              <>
+                <span aria-hidden="true"> ✓</span>
+                <span className="sr-only"> (finalized)</span>
+              </>
+            ) : null}
           </Link>
         );
       })}

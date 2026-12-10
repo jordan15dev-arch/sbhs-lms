@@ -2,17 +2,20 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { academicPageSession } from "@/lib/lms/access";
+import {
+  NoticeBanner,
+  unavailableNotice
+} from "@/components/lms/student/notice-banner";
 import { GRADE_LEVELS, gradeLevelLabel, isGradeLevelValue } from "@/lib/lms/grade-level";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { EnrollButton } from "@/components/lms/student/enroll-button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardFooter,
-  CardHeader,
-  CardTitle
+  CardHeader
 } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { prisma } from "@/server/db/prisma";
@@ -33,6 +36,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   const session = await academicPageSession();
   const params = await searchParams;
   const gradeParam = typeof params.grade === "string" ? params.grade : "";
+  const notice = typeof params.notice === "string" ? params.notice : "";
   const grade = isGradeLevelValue(gradeParam) ? gradeParam : null;
 
   const isStudent = parseRoles(session.user.role).includes("student");
@@ -53,13 +57,17 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   });
 
   return (
-    <main className="flex flex-col gap-4">
+    <main id="main-content" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg">Browse subjects</h2>
+        <h1 className="text-lg">Browse subjects</h1>
         <p className="text-sm text-muted-foreground">
           Request enrollment. An administrator verifies access to each subject.
         </p>
       </div>
+
+      {notice === "unavailable" ? (
+        <NoticeBanner message={unavailableNotice} />
+      ) : null}
 
       <nav aria-label="Filter by grade level" className="flex flex-wrap gap-2">
         {[{ value: null, label: "All grades" }, ...GRADE_LEVELS.map(value => ({ value, label: gradeLevelLabel(value) }))].map(({ value, label }) => {
@@ -69,7 +77,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
               key={label}
               href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
               aria-current={active || undefined}
-              className={`inline-flex h-8 items-center border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted"}`}
+              className={`inline-flex h-8 items-center pointer-coarse:h-11 border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted"}`}
             >
               {label}
             </Link>
@@ -98,7 +106,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
             return (
               <Card key={subject.id}>
                 <CardHeader>
-                  <CardTitle>{subject.title}</CardTitle>
+                  <h2 className="font-heading text-sm font-medium">{subject.title}</h2>
                   <CardDescription>
                     {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher.name} · {lessonCount} lessons
                   </CardDescription>
@@ -114,7 +122,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                   ) : isStudent ? (
                     <form action={enrollInSubject}>
                       <input type="hidden" name="subjectId" value={subject.id} />
-                      <Button type="submit">Request enrollment</Button>
+                      <EnrollButton />
                     </form>
                   ) : (
                     <Badge variant="outline">Sign in as a student</Badge>

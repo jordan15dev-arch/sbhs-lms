@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { ExamEligibilityPanel } from "@/components/lms/student/exam-eligibility-panel";
+import { StartExamForm } from "@/components/lms/student/start-exam-form";
 import { SubmissionForm } from "@/components/lms/student/submission-form";
-import { WorkflowForm } from "@/components/lms/workflow-form";
 import { beginExam } from "@/lib/lms/student-actions";
 import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge";
 import { Markdown } from "@/components/lms/markdown";
@@ -11,10 +13,10 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardHeader,
-  CardTitle
+  CardHeader
 } from "@/components/ui/card";
 import { requireSession } from "@/lib/lms/access";
+import { componentLabels } from "@/lib/lms/curriculum";
 import { isSubmissionWindowClosed } from "@/lib/lms/deadline";
 import {
   assessmentScopeLabel,
@@ -51,7 +53,7 @@ export default async function StudentAssessmentPage({
   );
 
   if (!data) {
-    redirect("/student/subjects");
+    redirect("/student/subjects?notice=unavailable");
   }
 
   const { assessment, subject, term, finalized } = data;
@@ -70,45 +72,63 @@ export default async function StudentAssessmentPage({
   // successful turn-in, so retries cannot rewrite stored answers or grades.
   const canStart = data.eligibility && !data.eligibility.reason && !submission;
   const canEdit = !finalized && !graded && !submitted && !closed && !data.eligibility?.reason && !canStart;
+  const dueLine = assessment.dueAt
+    ? `Due ${formatDateTime(assessment.dueAt)} · max ${assessment.maxScore} points`
+    : `No due date · Always open · max ${assessment.maxScore} points`;
+  const lastAcceptedLine = assessment.acceptUntil
+    ? assessment.dueAt
+      ? `After the due date, work is marked late. Last accepted ${formatDateTime(assessment.acceptUntil)}.`
+      : `Last accepted ${formatDateTime(assessment.acceptUntil)}.`
+    : assessment.dueAt
+      ? "After the due date, work is marked late. Accepted until the term is finalized."
+      : "Accepted until the term is finalized.";
 
   return (
-    <section className="flex flex-col gap-5">
+    <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-medium">{assessment.title}</h2>
+          <h1 className="text-lg font-medium">{assessment.title}</h1>
           <Badge variant="outline">{assessmentTypeLabel(assessment.type)}</Badge>
           <Badge variant="outline">
             {assessmentScopeLabel(assessment.scope)}
           </Badge>
+          {assessment.slotKind ? (
+            <Badge variant="outline">
+              {componentLabels[assessment.slotKind]}
+              {assessment.requiredForExam ? " · Required for exam" : ""}
+            </Badge>
+          ) : null}
           <AssessmentStatusBadge status={status} />
         </div>
         <p className="text-sm text-muted-foreground">
-          <a
-            className="underline underline-offset-4"
+          <Link
+            className="underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             href={`/student/subjects/${subject.id}?term=${term}`}
           >
             {subject.title} · {termLabel(term)}
-          </a>
+          </Link>
         </p>
-        <p className="text-sm text-muted-foreground">
-          Due {formatDateTime(assessment.dueAt)} · max{" "}
-          {assessment.maxScore} points
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {assessment.acceptUntil
-            ? `Late work is accepted until ${formatDateTime(
-                assessment.acceptUntil
-              )}.`
-            : "Late work is accepted until the term is finalized."}
-        </p>
+        <p className="text-sm text-muted-foreground">{dueLine}</p>
+        <p className="text-sm text-muted-foreground">{lastAcceptedLine}</p>
       </header>
 
-      {data.eligibility?.opensAt && <p>Exam opens {formatDateTime(data.eligibility.opensAt)}</p>}
-      {data.eligibility?.reason && <p>{data.eligibility.reason}</p>}
+      {data.eligibility && !submission ? (
+        <Card>
+          <CardHeader>
+            <h2 className="font-heading text-sm font-medium">Exam readiness</h2>
+          </CardHeader>
+          <CardContent>
+            <ExamEligibilityPanel
+              eligibility={data.eligibility}
+              subjectId={subject.id}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
       {assessment.instructions ? (
         <Card>
           <CardHeader>
-            <CardTitle>Instructions</CardTitle>
+            <h2 className="font-heading text-sm font-medium">Instructions</h2>
           </CardHeader>
           <CardContent>
             <Markdown>{assessment.instructions}</Markdown>
@@ -118,7 +138,7 @@ export default async function StudentAssessmentPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Your work</CardTitle>
+          <h2 className="font-heading text-sm font-medium">Your work</h2>
           <CardDescription>
             {submission?.submittedAt
               ? `Submitted ${formatDateTime(submission.submittedAt)}`
@@ -143,11 +163,23 @@ export default async function StudentAssessmentPage({
                   No feedback yet.
                 </p>
               )}
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <Link
+                  href={`/student/subjects/${subject.id}?term=${term}`}
+                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Back to {subject.title}
+                </Link>
+                <Link
+                  href="/student/calendar"
+                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  View deadlines
+                </Link>
+              </p>
             </div>
           ) : canStart ? (
-            <WorkflowForm action={beginExam} fields={{ assessmentId }} label="Start exam">
-              Opening creates a draft. Only turning in your work uses the attempt.
-            </WorkflowForm>
+            <StartExamForm action={beginExam} assessmentId={assessment.id} />
           ) : canEdit ? (
             <SubmissionForm
               assessmentId={assessment.id}
@@ -166,7 +198,7 @@ export default async function StudentAssessmentPage({
               ) : null}
               {submission?.linkUrl ? (
                 <a
-                  className="underline underline-offset-4"
+                  className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   href={submission.linkUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -183,10 +215,32 @@ export default async function StudentAssessmentPage({
                       ? "The submission window has closed."
                       : "Waiting to be graded."}
               </p>
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <Link
+                  href={`/student/subjects/${subject.id}?term=${term}`}
+                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Back to {subject.title}
+                </Link>
+                {submitted ? (
+                  <Link
+                    href="/student/calendar"
+                    className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    View deadlines
+                  </Link>
+                ) : null}
+                <Link
+                  href="/student/help"
+                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Help
+                </Link>
+              </p>
             </div>
           )}
         </CardContent>
       </Card>
-    </section>
+    </main>
   );
 }

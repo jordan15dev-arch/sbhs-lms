@@ -31,6 +31,13 @@ export function NoEnrollments() {
         >
           Browse subjects
         </Button>
+        <Button
+          nativeButton={false}
+          variant="outline"
+          render={<Link href="/student/help" />}
+        >
+          Read the Help page
+        </Button>
       </EmptyContent>
     </Empty>
   );

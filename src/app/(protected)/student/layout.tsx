@@ -11,7 +11,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const { user } = await academicPageSession();
   const roles = parseRoles(user.role);
   if (!roles.includes("student")) return <AcademicShell>{children}</AcademicShell>;
-  return <StudentWorkspace name={user.name || user.email} teaching={roles.includes("teacher")} admin={roles.includes("admin")}>
+  return <StudentWorkspace name={user.name || user.email} image={user.image ?? null} teaching={roles.includes("teacher")} admin={roles.includes("admin")}>
     {children}
   </StudentWorkspace>;
 }
