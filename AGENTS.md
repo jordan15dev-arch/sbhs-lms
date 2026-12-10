@@ -32,7 +32,7 @@ Before the final response, run one reporting pass. If candidates remain, from th
 ## SBSH-LMS rules
 
 - Reuse the role dashboards in `src/app/(protected)`, shared UI in `src/components`, academic logic in `src/lib/lms`, and existing Prisma models. Preserve historical records; do not invent production data or grading weights.
-- For Grade 10, each subject has Preliminary, Midterm, and Finals terms. Each term has 18 numbered modules followed by its examination. Each module contains Term Activity, Learning Material, Analysis & Application, Generalization, Evaluation, and Assignment.
+- For Junior High (Grades 7–10), each subject has Preliminary, Midterm, and Finals terms. Each term has 18 numbered modules followed by its examination. Each module contains Term Activity, Learning Material, Analysis & Application, Generalization, Evaluation, and Assignment.
 - Track learning completion separately from grades. Count published, required components; use school-approved grading policy. Check exam eligibility on the server.
 - Authorize academic reads and writes using trusted Student, Teacher, or Admin records, verified enrollment, and teacher assignment. Apply the same rules to password and Google sessions.
 - Keep finalization checks and academic writes in a shared transaction using `src/lib/lms/term-write.ts`. Finalized terms and grade snapshots must remain immutable.

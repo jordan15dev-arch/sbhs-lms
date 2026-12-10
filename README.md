@@ -1,6 +1,6 @@
 # SBHS LMS
 
-A Grade 10 learning management system for San Bartolome High School. Teachers author three terms of modules, lessons, assessments and a term examination; students request enrollment, read material, submit work and see grades; administrators approve teacher accounts and subject enrollments.
+A Junior High (Grades 7–10) learning management system for San Bartolome High School. Teachers author three terms of modules, lessons, assessments and a term examination; students request enrollment, read material, submit work and see grades; administrators approve teacher accounts and subject enrollments.
 
 ## Project status
 
@@ -9,10 +9,10 @@ A Grade 10 learning management system for San Bartolome High School. Teachers au
 | Priority 1 — academic access and administrative approval | Implemented, automatically verified, deployed |
 | Priority 2 — submission reliability, deadlines, idempotency, enrollment concurrency, Philippine time | Implemented, automatically verified, deployed |
 | Priority 3 — concurrent term finalization and grade snapshots | Implemented, automatically verified, deployed |
-| Priority 4 — Grade 10 curriculum, completion and examination eligibility | Implemented, automatically verified, deployed |
+| Priority 4 — Junior High curriculum, completion and examination eligibility | Implemented, automatically verified, deployed |
 | Priority 5 — grade reporting and performance reconciliation | **Not started** |
 | User acceptance testing | **Pending** — no signed-off browser walkthrough is recorded |
-| Production configuration | **Pending** — roster approvals and Grade 10 curriculum designation are operational tasks |
+| Production configuration | **Pending** — roster approvals and Junior High curriculum designation are operational tasks |
 
 The application revision promoted to production is `2274bb9`; `2258764` is the documentation commit that recorded that deployment. The latest recorded verification baseline (2026-12-09) is 34/34 regression tests, 51/51 PostgreSQL concurrency tests and a passing production build against a disposable database. These suites were not rerun for the documentation update on 2026-12-09. See [PROGRESS.md](PROGRESS.md) for evidence and [ROADMAP.md](ROADMAP.md) for remaining work.
 

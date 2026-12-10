@@ -335,9 +335,9 @@ export async function updateAssessmentAction(
 
       if (current.scope === "TERM") {
         const term = await tx.subjectTerm.findUniqueOrThrow({
-          where: { id: assessment.subjectTermId }, include: { subject: { select: { grade10Workflow: true } } }
+          where: { id: assessment.subjectTermId }, include: { subject: { select: { juniorHighWorkflow: true } } }
         });
-        if (term.subject.grade10Workflow) {
+        if (term.subject.juniorHighWorkflow) {
           await assertNotStarted(tx, term.id);
           if (term.examOpensAt && fields.dueAt && term.examOpensAt > fields.dueAt) {
             throw new Error("The due date cannot precede exam opening.");

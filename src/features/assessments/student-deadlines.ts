@@ -11,7 +11,7 @@ export function upcomingWork(studentId: string, now: Date, until?: Date): Prisma
     AND: [
       { OR: [{ acceptUntil: null }, { acceptUntil: { gte: now } }] },
       { OR: [
-        { subjectTerm: { subject: { grade10Workflow: false } } },
+        { subjectTerm: { subject: { juniorHighWorkflow: false } } },
         { slots: { some: { published: true } } },
         { scope: "TERM" }
       ] }

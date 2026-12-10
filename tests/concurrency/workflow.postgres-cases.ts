@@ -53,7 +53,7 @@ async function fixture(term: Term = "PRELIM") {
 type Op = () => Promise<ActionResult>;
 export async function testWorkflow(t: TestContext, race: (table: "SubjectTerm", id: string, first: Op, second: Op) => Promise<ActionResult[]>) {
   await t.test("migration preserves legacy outliers and snapshots without inference", async () => {
-    assert.equal((await prisma.subject.findUniqueOrThrow({ where: { id: "historic" } })).grade10Workflow, false);
+    assert.equal((await prisma.subject.findUniqueOrThrow({ where: { id: "historic" } })).juniorHighWorkflow, false);
     assert.equal((await prisma.module.findUniqueOrThrow({ where: { id: "outlier" } })).position, 19);
     assert.equal(Number((await prisma.termGrade.findUniqueOrThrow({ where: { id: "snapshot" } })).finalGrade), 83);
     assert.equal(await prisma.curriculumSlot.count({ where: { moduleId: "outlier" } }), 0);
@@ -132,7 +132,7 @@ export async function testWorkflow(t: TestContext, race: (table: "SubjectTerm", 
     const f = await fixture();
     await f.fill();
     const quiz = f.slots.find(s => s.kind === "EVALUATION")!;
-    await assert.rejects(startExam({ ...f.input, assessmentId: quiz.assessmentId! }), /not a Grade 10 examination/);
+    await assert.rejects(startExam({ ...f.input, assessmentId: quiz.assessmentId! }), /not a Junior High examination/);
     await assert.rejects(changeCurriculum(f.termId, "alice", 0, { action: "confirm" }), /access/);
     const dueAt = new Date("2027-02-01T00:00:00Z");
     await prisma.assessment.update({ where: { id: f.exam.id }, data: { dueAt, acceptUntil: dueAt } });

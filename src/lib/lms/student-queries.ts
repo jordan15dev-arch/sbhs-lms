@@ -470,7 +470,7 @@ export async function getStudentSubjectPage(
   );
 
   return {
-    curriculum: enrollment.subject.grade10Workflow && selectedRow.id
+    curriculum: enrollment.subject.juniorHighWorkflow && selectedRow.id
       ? await curriculumProgress(prisma, selectedRow.id, { id: enrollment.id, studentId }) : null,
     subject: {
       id: enrollment.subject.id,

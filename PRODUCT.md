@@ -40,11 +40,7 @@ Implemented and deployed (Priorities 1–4, per `README.md` and `ROADMAP.md`):
 - Submission lifecycle: private drafts, first-confirmed-submission-wins, advisory `dueAt` versus hard `acceptUntil` cutoff, derived (never stored) display status, teacher-only grading up to the assessment maximum.
 - Grade math: provisional grades from graded work only (renormalized); final grades counting missing work as zero once the term is finalized; weights must sum to 100.
 - Atomic term finalization in the shared transaction in `src/lib/lms/term-write.ts`; finalized terms and `TermGrade` snapshots are immutable, and students enrolled after finalization receive no snapshot.
-- Grade 10 curriculum workflow: 3 terms × 18 modules, six component slots per module (Term Activity, Learning Material, Analysis & Application, Generalization, Evaluation, Assignment), published/required flags, separate completion tracking, readiness confirmation, and server-checked exam eligibility with a durable start marker.
-
-Confirmed scope with an implementation gap to close:
-
-- Product scope is **Grades 7–10, all of Junior High, on the same workflow**. As currently implemented, the gated workflow applies only to subjects explicitly designated as Grade 10 (`Subject.grade10Workflow`). Extending the same workflow to Grades 7–9 is the confirmed product direction and is **not yet implemented**; future work must not present it as done.
+- Junior High curriculum workflow (Grades 7–10, all on the same workflow): 3 terms × 18 modules, six component slots per module (Term Activity, Learning Material, Analysis & Application, Generalization, Evaluation, Assignment), published/required flags, separate completion tracking, readiness confirmation, and server-checked exam eligibility with a durable start marker. The gated workflow applies to subjects explicitly designated for it (`Subject.juniorHighWorkflow`, renamed from the original Grade-10-only flag); designating a Grade 7, 8, or 9 subject now applies exactly the same rules as Grade 10.
 
 Hard constraints future work must preserve:
 

@@ -188,7 +188,7 @@ model Invitation {
 }
 
 model Subject {
-  grade10Workflow Boolean @default(false)
+  juniorHighWorkflow Boolean @default(false)
   id          String   @id @default(cuid())
   title       String
   description String?

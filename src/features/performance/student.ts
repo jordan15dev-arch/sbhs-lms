@@ -28,7 +28,7 @@ export async function getStudentDashboard(studentId: string, now = new Date()) {
       select: {
         lessonProgress: { select: { lessonId: true, completedAt: true } },
         subject: { select: {
-          id: true, title: true, grade10Workflow: true, teacher: { select: { name: true } },
+          id: true, title: true, juniorHighWorkflow: true, teacher: { select: { name: true } },
           subjectTerms: { select: { term: true, finalizedAt: true } },
           modules: {
             orderBy: [{ term: "asc" }, { position: "asc" }],
@@ -62,14 +62,14 @@ export async function getStudentDashboard(studentId: string, now = new Date()) {
     let next: ContinueItem | null = null;
     for (const moduleItem of subject.modules) {
       const requiredLessons = new Set(moduleItem.components.map(slot => slot.lessonId));
-      const lessons = moduleItem.lessons.filter(lesson => !subject.grade10Workflow || requiredLessons.has(lesson.id));
+      const lessons = moduleItem.lessons.filter(lesson => !subject.juniorHighWorkflow || requiredLessons.has(lesson.id));
       const moduleCompleted = lessons.filter(lesson => reads.has(lesson.id)).length;
       lessonsCompleted += moduleCompleted;
       for (const lesson of lessons) {
         lastRead = Math.max(lastRead, reads.get(lesson.id)?.getTime() ?? 0);
       }
       if (moduleItem.term !== term) continue;
-      if (subject.grade10Workflow) {
+      if (subject.juniorHighWorkflow) {
         total += moduleItem.components.length;
         completed += moduleItem.components.filter(slot => slot.lessonId
           ? reads.has(slot.lessonId) : slot.assessment?.submissions.length).length;
