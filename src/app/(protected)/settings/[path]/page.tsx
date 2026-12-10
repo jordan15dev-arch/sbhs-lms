@@ -6,8 +6,6 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Settings } from "@/components/auth/settings/settings";
-import { requireSession } from "@/lib/lms/access";
-import { parseRoles } from "@/lib/roles";
 import { auth } from "@/server/auth/auth";
 import { organizationPlugin } from "@/features/auth/organization-plugin";
 import { getQueryClient } from "@/lib/query-client";
@@ -51,19 +49,11 @@ export default async function SettingsPage({
     );
   }
 
-  const academic = await requireSession();
-  const roles = academic.ok ? parseRoles(academic.data.user.role) : [];
-  const back = roles.includes("student")
-    ? { href: "/student", label: "Back to your student overview" }
-    : roles.includes("teacher")
-      ? { href: "/teacher", label: "Back to your teaching dashboard" }
-      : roles.includes("admin")
-        ? { href: "/admin", label: "Back to admin" }
-        : { href: "/", label: "Back" };
-
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Settings path={path} backHref={back.href} backLabel={back.label} />
+      <div className="w-full max-w-3xl mx-auto p-4 md:p-6">
+        <Settings path={path} />
+      </div>
     </HydrationBoundary>
   );
 }
