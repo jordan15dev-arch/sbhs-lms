@@ -188,7 +188,8 @@ model Invitation {
 }
 
 model Subject {
-  juniorHighWorkflow Boolean @default(false)
+  gradeLevel         GradeLevel @default(GRADE_10)
+  juniorHighWorkflow Boolean    @default(false)
   id          String   @id @default(cuid())
   title       String
   description String?
@@ -202,7 +203,7 @@ model Subject {
   enrollments  Enrollment[]
   subjectTerms SubjectTerm[]
 
-  @@index([published])
+  @@index([published, gradeLevel])
   @@index([teacherId])
 }
 
@@ -294,6 +295,13 @@ enum Term {
   PRELIM
   MIDTERM
   FINALS
+}
+
+enum GradeLevel {
+  GRADE_7
+  GRADE_8
+  GRADE_9
+  GRADE_10
 }
 
 enum AssessmentScope {

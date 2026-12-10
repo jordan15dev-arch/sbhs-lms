@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Book, ChevronRight } from "lucide-react";
 import type { SubjectCardData } from "@/features/performance/student";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { termLabel } from "@/lib/lms/terms";
 
 const colors = ["bg-[#6044e8]", "bg-[#068573]", "bg-[#bc6206]", "bg-[#c31757]"];
@@ -14,7 +15,7 @@ export function SubjectCard({ subject, index }: { subject: SubjectCardData; inde
     </div>
     <div className="space-y-3 p-4">
       <div><h3 className="flex items-center justify-between gap-2 font-bold">{subject.title}<ChevronRight aria-hidden size={16} /></h3>
-        <p className="mt-1 text-xs text-muted-foreground">{subject.teacher}</p></div>
+        <p className="mt-1 text-xs text-muted-foreground">{gradeLevelLabel(subject.gradeLevel)} · {subject.teacher}</p></div>
       <div className="border-y py-3"><p className="text-xs text-muted-foreground">Up next</p>
         <p className="mt-1 text-sm">{subject.next ?? "No remaining lessons this term"}</p></div>
       <div className="flex justify-between text-xs"><span>Term progress</span><b>{subject.percent}%</b></div>

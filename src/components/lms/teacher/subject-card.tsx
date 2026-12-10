@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { termLabel } from "@/lib/lms/terms";
 import type { TeacherSubjectCard as TeacherSubjectCardData } from "@/lib/lms/teacher-queries";
 
@@ -28,7 +29,7 @@ export function TeacherSubjectCard({
           </Link>
         </CardTitle>
         <CardDescription>
-          {termLabel(subject.currentTerm)} · {subject.moduleCount} module
+          {gradeLevelLabel(subject.gradeLevel)} · {termLabel(subject.currentTerm)} · {subject.moduleCount} module
           {subject.moduleCount === 1 ? "" : "s"}
           {subject.published ? "" : " · draft"}
         </CardDescription>
