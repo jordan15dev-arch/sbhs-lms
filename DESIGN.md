@@ -1,0 +1,317 @@
+---
+name: SBHS LMS
+description: "The Class Register — a precise, Operate-mode LMS for San Bartolome High School Junior High (Grades 7–10)."
+colors:
+  primary: "oklch(0.488 0.243 264.376)"
+  primary-foreground: "oklch(0.97 0.014 254.604)"
+  background: "oklch(1 0 0)"
+  foreground: "oklch(0.148 0.004 228.8)"
+  card: "oklch(1 0 0)"
+  card-foreground: "oklch(0.148 0.004 228.8)"
+  popover: "oklch(1 0 0)"
+  popover-foreground: "oklch(0.148 0.004 228.8)"
+  secondary: "oklch(0.967 0.001 286.375)"
+  secondary-foreground: "oklch(0.21 0.006 285.885)"
+  muted: "oklch(0.963 0.002 197.1)"
+  muted-foreground: "oklch(0.56 0.021 213.5)"
+  accent: "oklch(0.963 0.002 197.1)"
+  accent-foreground: "oklch(0.218 0.008 223.9)"
+  destructive: "oklch(0.577 0.245 27.325)"
+  border: "oklch(0.925 0.005 214.3)"
+  input: "oklch(0.925 0.005 214.3)"
+  ring: "oklch(0.723 0.014 214.4)"
+typography:
+  display:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 700
+    lineHeight: 1.11
+    letterSpacing: "-0.025em"
+  headline:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+    lineHeight: 1.33
+    letterSpacing: "0em"
+  title:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 500
+    lineHeight: 1.56
+    letterSpacing: "0em"
+  body:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.43
+    letterSpacing: "0em"
+  label:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.33
+    letterSpacing: "0em"
+rounded:
+  none: "0px"
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "14px"
+  2xl: "18px"
+  3xl: "22px"
+  4xl: "26px"
+  full: "9999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "16px"
+  lg: "24px"
+  xl: "32px"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "0px 10px"
+    height: "32px"
+  button-primary-hover:
+    backgroundColor: "oklch(0.488 0.243 264.376 / 80%)"
+  button-outline:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "0px 10px"
+    height: "32px"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "0px 10px"
+    height: "32px"
+  button-destructive:
+    backgroundColor: "oklch(0.577 0.245 27.325 / 10%)"
+    textColor: "{colors.destructive}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "0px 10px"
+    height: "32px"
+  badge-default:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "2px 8px"
+    height: "20px"
+  badge-outline:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "2px 8px"
+    height: "20px"
+  input-default:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.none}"
+    padding: "4px 10px"
+    height: "32px"
+  card-default:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.card-foreground}"
+    rounded: "{rounded.none}"
+    padding: "16px"
+---
+
+# Design System: SBHS LMS
+
+## Overview
+
+**Creative North Star: "The Class Register"**
+
+SBHS LMS is the learning system for San Bartolome High School's Junior High (Grades 7–10), and it behaves like a class register: ordered terms, eighteen numbered modules, named components, approvals, and grades kept in their proper columns. It is an Operate surface, not a marketing one — a student on a phone checking what is due, a teacher on a desktop authoring modules and grading submissions — so every screen earns its place through scanability, consistency, and quiet precision rather than expression. The personality is calm, exact, and restrained: nothing decorates, nothing shouts, and the single vivid indigo is spent only where action or state genuinely lives.
+
+The canonical visual system is the semantic token set in `src/app/globals.css` (`:root` and `.dark`, shadcn `base-lyra` on Base UI, Tailwind CSS v4) driving the shared primitives in `src/components/ui`. Those primitives are square-cornered, small-typed (12px controls), flat at rest, and defined by a hairline "ghost ring" rather than shadow. One incumbent dialect sits outside that system: the student workspace shell and its dashboard cards (`StudentWorkspace`, `SubjectCard`, `StatCard`, `ContinueCard`) use rounded corners and a blue/pink palette. This document canonizes the token system for all new shared work and records the student shell as a signature exception where it already exists — it is not a license to restyle shared primitives in its image.
+
+Accessibility is a visual constraint, not a garnish: the target is WCAG 2.2 AA on both phone and desktop surfaces, and the incumbent patterns — semantic landmarks and labels, `aria-current` on active navigation, and a visible focus ring on every shared control — must be preserved and extended by any new surface.
+
+**Key Characteristics:**
+
+- One indigo voice: a single vivid primary on mist neutrals, with destructive red kept semantic.
+- Square ledger primitives: shared buttons, inputs, cards, badges, and dialogs use 0px corners.
+- Flat by default: depth comes from tonal layering and a 1px ghost ring; shadows are reserved for floating surfaces.
+- Compact density: 12px medium controls at 24–36px heights, 14px page body text, tabular numerals for grades and counts.
+- Two first-class contexts: a phone-first stacked student workspace and a desktop teacher/admin shell.
+- Visible focus everywhere: `focus-visible` border plus ring on every interactive primitive.
+
+## Colors
+
+A mist-neutral palette — near-white slate surfaces, slate ink, hairline borders — carrying exactly one accent: a deep, saturated register indigo that is numerically the same hue the student shell reaches for as Tailwind `blue-700`.
+
+### Primary
+
+- **Register Indigo** (oklch(0.488 0.243 264.376)): The system's only voice. Primary buttons, default badges, link-variant text/links, progress indicators, and checked/selected states (checkbox, switch, calendar day). The student shell's `blue-700` resolves to this same value in Tailwind v4 (oklch(48.8% 0.243 264.376)), so the two dialects agree on the accent even where they disagree on corners.
+
+### Secondary
+
+- **Mist Fill** (oklch(0.963 0.002 197.1), also tokenized as `muted` and `accent`): The quiet wash behind secondary/ghost hovers, tab lists, skeletons, switch-off tracks, and selected menu rows. It is a fill, never a text color.
+- **Pale Secondary** (oklch(0.967 0.001 286.375)): The `secondary` button fill, a step paler and cooler than Mist Fill; its hover mixes 5% foreground into the fill.
+
+There is no tertiary accent. If a screen needs a second hue, it is either the student shell's incumbent pink (below) or a subject card's header color (Components) — never a new shared token. Destructive red is semantic, not a brand accent.
+
+### Neutral
+
+- **Paper White** (oklch(1 0 0), tokens `background`, `card`, `popover`): Page ground and the fill of cards and floating popovers. Card and popover are white on white by design; their separation comes from the ghost ring, not from a tint.
+- **Register Ink** (oklch(0.148 0.004 228.8), tokens `foreground`, `card-foreground`, `popover-foreground`): Primary text everywhere.
+- **Muted Slate** (oklch(0.56 0.021 213.5), token `muted-foreground`): Secondary text — descriptions, hints, placeholders, meta labels. On Paper White this is the lightest text allowed at small sizes.
+- **Hairline** (oklch(0.925 0.005 214.3), tokens `border` and `input`): 1px dividers, card and input borders. Inputs use it at rest; focus swaps it for the ring color.
+- **Focus Ring** (oklch(0.723 0.014 214.4), token `ring`): The visible keyboard focus halo, always paired with a `ring`-colored border (see Components).
+- **Mist Text** (oklch(0.21 0.006 285.885) on Pale Secondary, oklch(0.218 0.008 223.9) on Mist Fill): Text that sits on the two pale fills — `secondary-foreground` and `accent-foreground`.
+
+### Semantic
+
+- **Grade Red** (oklch(0.577 0.245 27.325), token `destructive`): Errors, invalid fields, destructive actions, and destructive badges/menus only. At rest it is usually softened to a 10% tint fill with red text; it never decorates.
+
+### Named Rules
+
+**The One Voice Rule.** Register Indigo is reserved for the one most important action or active state on a screen — the primary button, the current nav item, the filled progress bar. Its rarity is the point; a screen with three indigo voices has none.
+
+Dark mode is a remap of the same semantic tokens under the `.dark` class, not a second palette: background becomes oklch(0.148 0.004 228.8), card oklch(0.218 0.008 223.9), primary softens to oklch(0.424 0.199 265.638), muted-foreground rises to oklch(0.723 0.014 214.4), destructive to oklch(0.704 0.191 22.216), and Hairline becomes white at 10% (12% for inputs). New work themes through the semantic tokens in both modes; it does not branch on mode to pick raw colors.
+
+The student workspace is the one incumbent exception to the neutral ground: its canvas is a literal `#f7f9fa` (slate-950 in dark), its active-nav and icon-tile wash is Tailwind `pink-100` (oklch(94.8% 0.028 342.258)), and its text on that canvas is slate-950. Keep that dialect inside the student shell and its cards; do not import pink into shared primitives or teacher/admin surfaces.
+
+The `sidebar-*` and `chart-*` tokens defined in `globals.css` have no references anywhere in `src/` and are deliberately excluded from the frontmatter. Do not build new surfaces on them.
+
+## Typography
+
+**Display Font:** Inter (with system-ui, sans-serif fallback)
+**Body Font:** Inter (with system-ui, sans-serif fallback)
+**Label/Mono Font:** Geist Mono (token `--font-mono`; defined for data/code contexts)
+
+Inter is loaded via `next/font/google` as the `--font-sans` variable in `src/app/layout.tsx`; `--font-heading` aliases the same sans, so headings and body share one family. Geist Sans is also loaded into a `--font-geist-sans` variable, but no theme token maps the sans utilities to it — Inter is the operative sans. There is no serif and no display face anywhere in the system.
+
+**Character:** A single utilitarian grotesque tuned down to register density. Hierarchy is built from size, weight, and tracking alone — 36px bold greetings against 12px medium controls — so the type never performs, it indexes.
+
+### Hierarchy
+
+- **Display** (700, 2.25rem/1.11, -0.025em tracking): Page-level greetings and titles at their largest step — the student dashboard greeting (`text-3xl`, stepping to `text-4xl` at `sm`) and the student calendar title (`text-3xl` bold).
+- **Headline** (600, 1.5rem/1.33): Page titles on auth/onboarding/error surfaces (`text-2xl font-semibold`) and large numerals' neighbors. The academic shell greeting uses 1.5rem at regular weight.
+- **Title** (500, 1.125rem/1.56): Section and module titles (`text-lg font-medium`) — the workhorse heading of teacher and student detail pages.
+- **Body** (400, 0.875rem/1.43): Default reading size on application pages (`text-sm` is the most-used body step in `src/app` and non-auth components), paired with Muted Slate for secondary lines. Application prose is set here, not at the 12px primitive size.
+- **Label** (500, 0.75rem/1.33): Button, badge, tab, and menu text; meta labels render it in Muted Slate. The student dashboard's date line sets the label step bold, uppercase, and wide-tracked in Register Indigo.
+
+Two observed refinements sit outside the five frontmatter roles. Shared primitives set descriptions and relaxed copy at 12px with 1.625 line-height (`text-xs/relaxed` in Card, Dialog, Alert, TabsContent), and numerals that compare — stat values, progress values, grade counts — use `tabular-nums` so columns stay aligned in the register.
+
+### Named Rules
+
+**The One Family Rule.** Every role is Inter. Hierarchy comes from size, weight, and tracking, never from introducing a second face or a display setting.
+
+## Layout
+
+The spatial model is a centered column with two shell variants. The academic shell (teacher, admin, and general protected pages) is a single column: `mx-auto max-w-5xl` (64rem), `p-4` rising to `md:p-6`, sections separated by `gap-6`, headed by the shell's greeting row with outline role badges and the underline nav. The student workspace is a two-zone shell at `lg` and up — a sticky sidebar `clamp(220px, 15vw, 278px)` beside the main column — collapsing below `lg` to a stacked brand bar with the nav wrapping horizontally underneath. Its content column is wider: `mx-auto max-w-[1328px] px-4 sm:px-8 py-6`, under a `min-h-[70px]` header whose search field is capped at `max-w-sm`.
+
+Inside pages the rhythm is consistent: stacks `space-y-6`, card grids `gap-4`, and summary/subject grids that step `grid-cols-1 → min-[420px]:grid-cols-2 → xl:grid-cols-4` (student summary) and `sm:grid-cols-2 → xl:grid-cols-4` (subjects). Auth surfaces center a `w-full max-w-sm` card (24rem). Dialogs float at `max-w-[calc(100%-2rem)]`, capped at `sm:max-w-sm` (24rem). Spacing follows Tailwind's 4px-based scale (`--spacing`): controls breathe at 6–10px, cards pad at 16px (12px in their `sm` size), shells pad at 16px mobile and 24–32px desktop.
+
+Breakpoints are the Tailwind defaults — `sm` 640px, `md` 768px, `lg` 1024px, `xl` 1280px — with one arbitrary `min-[420px]` step in the student summary grid. No custom breakpoints are defined. Density is deliberately compact in primitives (24–36px control heights, 12px type) and comfortable on pages (14px body): students read on phones, teachers and admins work on desktop/laptop, and both contexts are first-class.
+
+### Named Rules
+
+**The Two-Context Rule.** Design every surface twice-checkable: phone-stacked for students, desktop-columned for staff. A layout that only works widened from mobile, or only narrowed from desktop, is not finished.
+
+## Elevation & Depth
+
+Flat by default, tonal in layering, and ringed rather than shadowed. Resting surfaces — cards, dialogs, alerts, inputs — cast no shadow at all; Paper White floats on the page ground were it not for a 1px ghost ring in foreground ink at 10% (`ring-1 ring-foreground/10`, also on popovers and menus). Depth between stacked regions comes from fill steps (Mist Fill against Paper White, hairline dividers), not from lift. Shadows appear only where a surface genuinely floats above the page, and the dialog scrim (black at 10% with an extra-small backdrop blur) is a dimmer, not a shadow.
+
+### Shadow Vocabulary
+
+- **Ghost Ring** (`box-shadow: 0 0 0 1px oklch(0.148 0.004 228.8 / 10%)`): The resting edge of every card, dialog, popover, and menu. This — not shadow — is the system's default depth cue.
+- **Floating Medium** (`box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`): Popovers, dropdown/select/combobox menus — surfaces anchored to a trigger.
+- **Floating Large** (`box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): Submenus, one step above Floating Medium.
+- **Card Soft** (`box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`): The student subject card only — the incumbent exception that proves the flat default.
+- **Card Whisper** (`box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): The student stat card only, the lightest shadow in the system.
+
+### Named Rules
+
+**The Ghost Border Rule.** A resting card or dialog is defined by its 1px ghost ring, never by a drop shadow. Shadow is reserved for surfaces that float above the page — popovers, menus, submenus — and for nothing at rest.
+
+Motion matches the restraint: controls `transition-all`/`transition-colors`, overlays enter and exit over 100ms with a fade and a 95% zoom (sliding 2 units from their side), and a primary button presses 1px down (`translate-y-px`). There is no custom easing curve in the codebase; do not invent one.
+
+## Shapes
+
+The shared system is square. Nearly every primitive in `src/components/ui` — buttons, inputs, textareas, cards, badges, dialogs, tabs, alerts, selects, menus, checkboxes, sliders, skeletons, tooltips — is pinned to `rounded-none` (0px), the `base-lyra` signature: a ledger entry with sharp corners and a hairline edge. The only curved primitives are the ones whose object is inherently round: avatars and the switch track/thumb are fully round (9999px).
+
+Beneath the square primitives sits a derived radius scale from the single `--radius: 0.625rem` (10px) token in `globals.css`: `sm` 6px (0.6×), `md` 8px (0.8×), `lg` 10px (1×), `xl` 14px (1.4×), `2xl` 18px (1.8×), `3xl` 22px (2.2×), and `4xl` 26px (2.6×). That scale is what the custom shells actually spend: `lg` (10px) on student nav pills and the Continue-card call-to-action, `xl` (14px) on the brand mark and icon tiles, `2xl` (18px) on subject, stat, and continue cards, `md` (8px) on the subject-card term chip, and `full` on progress tracks, avatars, and the theme toggle. Borders are uniformly 1px in Hairline (or `border-input` on fields); list separation is a hairline bottom border, not spacing alone.
+
+### Named Rules
+
+**The Square-on-the-Primitive Rule.** New shared primitives are square (0px). The derived radius scale belongs to custom shells and signature cards; rounds are spent on avatars, switches, progress pills, and the student shell — never mixed into a shared component's silhouette.
+
+## Components
+
+The feel is quiet, exact, and confident: small square controls that answer instantly (100ms state transitions, a 1px press), hairline edges, and a focus ring you can always find. Color is spent through the semantic tokens, icons are Lucide at a single stroke weight (16px inside controls, 18px in navigation), and disabled states fade to 50% opacity rather than going grey.
+
+### Buttons
+
+- **Shape:** Sharp corners (0px), 1px transparent border, inline-flex with 6px gaps tightening to 4px at `xs`/`sm` sizes; Lucide icons default to 16px (12px at `xs`, 14px at `sm`) and never shrink.
+- **Primary:** Register Indigo fill with Mist Text-inverse (`primary-foreground`), 12px medium type, height 32px, padding 0 10px (icon slots trim the inline padding to 8px). Sizes step `xs` 24px, `sm` 28px, `lg` 36px, and icon-only mirrors them square.
+- **Hover / Focus:** Hover lightens the fill to 80% indigo; secondary hover mixes 5% foreground. Focus-visible always swaps to a `ring`-colored border with a 1px ring at 50%. Active presses down 1px. Invalid buttons take the destructive border and a 20% red ring.
+- **Secondary / Outline / Ghost:** Secondary is a Pale Secondary fill; Outline is Paper White with a Hairline border (ghosted `input` fill in dark) washing to Mist Fill on hover; Ghost is transparent until hovered. All three are the same square skeleton with the fill removed.
+- **Destructive / Link:** Destructive is a 10% Grade Red tint with red text, deepening to 20% on hover — a warning, not a solid block. Link is bare indigo text with a 4px-offset underline on hover.
+
+### Badges (Chips)
+
+- **Style:** 20px tall, 12px medium, padding 2px 8px, sharp corners. Default is a solid indigo chip; Secondary is Pale Secondary; Outline is transparent with a Hairline border (the shell uses it for role labels); Destructive and Ghost mirror the button accents.
+- **State:** Badges are labels, not controls — focus ring (3px at 50%) appears only when a badge renders as a link. The student shell's one chip exception is a fully-round indigo pill ("Continue learning") on the continue card.
+
+### Cards / Containers
+
+- **Corner Style:** Sharp (0px) for the shared Card; the student signature cards are pillowy (18px) — see below.
+- **Background:** Paper White (`card`) on Paper White ground; the ghost ring, not a tint or shadow, separates them.
+- **Shadow Strategy:** None at rest (see Elevation & Depth); the student subject/stat cards keep their incumbent whisper shadows.
+- **Border:** No resting border — the 1px ghost ring stands in. Card footers take a real hairline top border.
+- **Internal Padding:** 16px on all sides via the `--card-spacing` token, 12px at `size="sm"`; header, content, and footer all spend the same token, with the title at 14px medium and descriptions at 12px relaxed in Muted Slate.
+
+Signature student cards (incumbent dialect, documented so it is extended rather than copied blindly): **SubjectCard** is a rounded-2xl (18px) bordered white card with a whisper shadow, an 84px header band cycling four literal fills by index — `#6044e8`, `#068573`, `#bc6206`, `#c31757` — a term chip (8px radius, black at 15%), white iconography, and a 6px fully-round progress pill in the band's color over a Mist Fill track; hover swaps the border to `blue-400`. **StatCard** is the same 18px shell with a 20px pad, a pink-100 icon tile (10px radius, indigo icon in a 38px box with 8px padding), and a 30px bold tabular numeral. **ContinueCard** is a pink-to-white horizontal gradient surface (the system's only gradient) with a 56px indigo icon tile (14px radius), a round indigo pill label, a 6px indigo progress pill, and a 10px-radius indigo call-to-action at 14px bold, padding 12px 16px, deepening to 80% blue on hover.
+
+### Inputs / Fields
+
+- **Style:** 32px tall, 12px text, padding 4px 10px, transparent fill (30% `input` fill in dark), 1px `input` border, sharp corners, Muted Slate placeholders. The native date-time and teacher assessment inputs hand-clone this exact class string — new native fields must match it, not improvise.
+- **Focus:** Border becomes the ring color with a 1px ring at 50% — the same focus grammar as buttons, so keyboard travel reads as one system.
+- **Error / Disabled:** Invalid fields take a destructive border and red ring (softened in dark). Disabled fields drop to 50% opacity over a 50% `input` fill and refuse the pointer. Textareas share the grammar at a 64px minimum height with 8px vertical padding.
+
+### Navigation
+
+Two incumbent navs, both text-led and underline-free at rest until active. The academic shell's `DashboardNav` is a wrapping row of 14px links at 16px gaps; the active route gains medium weight and a 4px-offset underline, inactive links underline on hover. The student workspace sidebar sets 14px icon-plus-label rows (18px Lucide glyphs, 12px vertical padding) whose active item fills with pink-100 and indigo semibold text at 10px radius, marked `aria-current="page"`; below `lg` the same items wrap into a horizontal strip under the brand bar, and whenever a user also holds teacher/admin roles, text links to those workspaces appear. Tabs follow the same restraint: a Mist Fill list padded 3px, square triggers at 12px medium, the active trigger lifting to Paper White (or the `line` variant's 2px ink underline bar).
+
+### Overlays (Dialog, Popover, Menu, Tooltip)
+
+Dialogs center a square Paper White surface (`bg-popover`) at `max-w-[calc(100%-2rem)]`/`sm:max-w-sm`, 16px padding, ghost-ringed, over a 10% black scrim with an extra-small backdrop blur; titles are 14px medium, descriptions 12px relaxed muted, and the close affordance is a ghost icon button at the top-right. Popovers and menus share the anchored grammar — square, ghost-ringed, Floating Medium shadow, 100ms fade/zoom-plus-2px-slide entrances — with popovers at 10px padding and 288px width, menus at 8px item padding with Mist Fill highlight. Tooltips invert the pair: Register Ink fill, Paper White text, 6px vertical padding, and a 10px rotated square arrow.
+
+### Progress
+
+The shared Progress is a square 4px Mist Fill track with a sharp indigo indicator — the ledger rule applied to a bar. The student cards soften it into a 6px fully-round pill (Mist Fill track, indigo or per-subject fill). Either way the bar is a statement of completion, kept visually separate from grades: progress shows learning done, never a score.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** theme through the semantic tokens (`primary`, `card`, `muted-foreground`, `border`, `ring`) so light and dark remap for free; reach for the literal value only inside the documented student-shell exceptions.
+- **Do** keep every new shared primitive square (0px) with a 1px hairline or ghost-ring edge, and save the derived radius scale (6–26px) for custom shells and signature cards.
+- **Do** reserve Register Indigo for the single most important action or active state per screen (The One Voice Rule), and Grade Red for errors and destructive acts only.
+- **Do** put a visible `focus-visible` treatment — ring-colored border plus 1px ring at 50% — on every interactive element; never remove it.
+- **Do** set controls at 12px medium and page body at 14px, headings in Inter at medium/semibold steps, and compare-able numerals in `tabular-nums`.
+- **Do** define resting cards and dialogs with the 1px ghost ring and reserve shadows for floating popovers and menus (Floating Medium/Large).
+- **Do** check every surface at phone width (stacked student context) and desktop width (teacher/admin column), with Lucide icons at 16px in controls and 18px in navigation.
+- **Do** use the official school seal (`src/images/san-bartolome-highschool-logo.webp`) as the identity asset where a logo is needed, per the brand commitment in PRODUCT.md.
+
+### Don't:
+
+- **Don't** invent school colors, a second accent, or a display face — none are confirmed brand commitments; the token palette above is the whole palette.
+- **Don't** copy the student shell's pink-100 wash, 18px card radius, whisper shadows, subject-band hex cycle (`#6044e8`/`#068573`/`#bc6206`/`#c31757`), or gradient surface into shared primitives or teacher/admin work.
+- **Don't** add drop shadows to resting cards, inputs, or buttons, and don't stack a border, a ring, and a shadow on the same edge.
+- **Don't** build on the unreferenced `sidebar-*` or `chart-*` tokens, and don't hardcode raw hex in components that have a semantic token.
+- **Don't** use indigo or red as decoration — no indigo fills behind body copy, no red badges for emphasis, no new hues to mean "important."
+- **Don't** hide, thin, or replace the focus ring with a background tint alone; keyboard focus must stay findable at a glance.
+- **Don't** introduce rounded corners, new breakpoints, or custom easing curves into the shared system — 0px corners, the four Tailwind breakpoints (plus the one incumbent `min-[420px]` step), and 100ms state transitions are the incumbent grammar.

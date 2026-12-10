@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T05:29:09.229995+00:00",
+  "title": "Design System: SBHS LMS",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Register Indigo",
+        "canonical": "oklch(0.488 0.243 264.376)",
+        "tonalRamp": [
+          "oklch(15% 0.097 264.376)",
+          "oklch(28% 0.182 264.376)",
+          "oklch(42% 0.243 264.376)",
+          "oklch(56% 0.243 264.376)",
+          "oklch(70% 0.207 264.376)",
+          "oklch(82% 0.134 264.376)",
+          "oklch(90% 0.073 264.376)",
+          "oklch(96% 0.029 264.376)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "Pale Ice on Indigo",
+        "canonical": "oklch(0.97 0.014 254.604)",
+        "tonalRamp": [
+          "oklch(15% 0.006 254.604)",
+          "oklch(28% 0.011 254.604)",
+          "oklch(42% 0.014 254.604)",
+          "oklch(56% 0.014 254.604)",
+          "oklch(70% 0.012 254.604)",
+          "oklch(82% 0.008 254.604)",
+          "oklch(90% 0.004 254.604)",
+          "oklch(96% 0.002 254.604)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0.002 228.8)",
+          "oklch(28% 0.003 228.8)",
+          "oklch(42% 0.004 228.8)",
+          "oklch(56% 0.004 228.8)",
+          "oklch(70% 0.003 228.8)",
+          "oklch(82% 0.002 228.8)",
+          "oklch(90% 0.001 228.8)",
+          "oklch(96% 0.0 228.8)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Register Ink",
+        "canonical": "oklch(0.148 0.004 228.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 228.8)",
+          "oklch(28% 0.003 228.8)",
+          "oklch(42% 0.004 228.8)",
+          "oklch(56% 0.004 228.8)",
+          "oklch(70% 0.003 228.8)",
+          "oklch(82% 0.002 228.8)",
+          "oklch(90% 0.001 228.8)",
+          "oklch(96% 0.0 228.8)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Paper White (Card)",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0.002 228.8)",
+          "oklch(28% 0.003 228.8)",
+          "oklch(42% 0.004 228.8)",
+          "oklch(56% 0.004 228.8)",
+          "oklch(70% 0.003 228.8)",
+          "oklch(82% 0.002 228.8)",
+          "oklch(90% 0.001 228.8)",
+          "oklch(96% 0.0 228.8)"
+        ]
+      },
+      "card-foreground": {
+        "role": "neutral",
+        "displayName": "Register Ink (Card)",
+        "canonical": "oklch(0.148 0.004 228.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 228.8)",
+          "oklch(28% 0.003 228.8)",
+          "oklch(42% 0.004 228.8)",
+          "oklch(56% 0.004 228.8)",
+          "oklch(70% 0.003 228.8)",
+          "oklch(82% 0.002 228.8)",
+          "oklch(90% 0.001 228.8)",
+          "oklch(96% 0.0 228.8)"
+        ]
+      },
+      "popover": {
+        "role": "neutral",
+        "displayName": "Paper White (Popover)",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0.002 228.8)",
+          "oklch(28% 0.003 228.8)",
+          "oklch(42% 0.004 228.8)",
+          "oklch(56% 0.004 228.8)",
+          "oklch(70% 0.003 228.8)",
+          "oklch(82% 0.002 228.8)",
+          "oklch(90% 0.001 228.8)",
+          "oklch(96% 0.0 228.8)"
+        ]
+      },
+      "popover-foreground": {
+        "role": "neutral",
+        "displayName": "Register Ink (Popover)",
+        "canonical": "oklch(0.148 0.004 228.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 228.8)",
+          "oklch(28% 0.003 228.8)",
+          "oklch(42% 0.004 228.8)",
+          "oklch(56% 0.004 228.8)",
+          "oklch(70% 0.003 228.8)",
+          "oklch(82% 0.002 228.8)",
+          "oklch(90% 0.001 228.8)",
+          "oklch(96% 0.0 228.8)"
+        ]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Pale Secondary",
+        "canonical": "oklch(0.967 0.001 286.375)",
+        "tonalRamp": [
+          "oklch(15% 0.0 286.375)",
+          "oklch(28% 0.001 286.375)",
+          "oklch(42% 0.001 286.375)",
+          "oklch(56% 0.001 286.375)",
+          "oklch(70% 0.001 286.375)",
+          "oklch(82% 0.001 286.375)",
+          "oklch(90% 0.0 286.375)",
+          "oklch(96% 0.0 286.375)"
+        ]
+      },
+      "secondary-foreground": {
+        "role": "secondary",
+        "displayName": "Secondary Ink",
+        "canonical": "oklch(0.21 0.006 285.885)",
+        "tonalRamp": [
+          "oklch(15% 0.002 285.885)",
+          "oklch(28% 0.005 285.885)",
+          "oklch(42% 0.006 285.885)",
+          "oklch(56% 0.006 285.885)",
+          "oklch(70% 0.005 285.885)",
+          "oklch(82% 0.003 285.885)",
+          "oklch(90% 0.002 285.885)",
+          "oklch(96% 0.001 285.885)"
+        ]
+      },
+      "muted": {
+        "role": "secondary",
+        "displayName": "Mist Fill",
+        "canonical": "oklch(0.963 0.002 197.1)",
+        "tonalRamp": [
+          "oklch(15% 0.001 197.1)",
+          "oklch(28% 0.002 197.1)",
+          "oklch(42% 0.002 197.1)",
+          "oklch(56% 0.002 197.1)",
+          "oklch(70% 0.002 197.1)",
+          "oklch(82% 0.001 197.1)",
+          "oklch(90% 0.001 197.1)",
+          "oklch(96% 0.0 197.1)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "secondary",
+        "displayName": "Muted Slate",
+        "canonical": "oklch(0.56 0.021 213.5)",
+        "tonalRamp": [
+          "oklch(15% 0.008 213.5)",
+          "oklch(28% 0.016 213.5)",
+          "oklch(42% 0.021 213.5)",
+          "oklch(56% 0.021 213.5)",
+          "oklch(70% 0.018 213.5)",
+          "oklch(82% 0.012 213.5)",
+          "oklch(90% 0.006 213.5)",
+          "oklch(96% 0.003 213.5)"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Mist Fill (Accent)",
+        "canonical": "oklch(0.963 0.002 197.1)",
+        "tonalRamp": [
+          "oklch(15% 0.001 197.1)",
+          "oklch(28% 0.002 197.1)",
+          "oklch(42% 0.002 197.1)",
+          "oklch(56% 0.002 197.1)",
+          "oklch(70% 0.002 197.1)",
+          "oklch(82% 0.001 197.1)",
+          "oklch(90% 0.001 197.1)",
+          "oklch(96% 0.0 197.1)"
+        ]
+      },
+      "accent-foreground": {
+        "role": "secondary",
+        "displayName": "Accent Ink",
+        "canonical": "oklch(0.218 0.008 223.9)",
+        "tonalRamp": [
+          "oklch(15% 0.003 223.9)",
+          "oklch(28% 0.006 223.9)",
+          "oklch(42% 0.008 223.9)",
+          "oklch(56% 0.008 223.9)",
+          "oklch(70% 0.007 223.9)",
+          "oklch(82% 0.004 223.9)",
+          "oklch(90% 0.002 223.9)",
+          "oklch(96% 0.001 223.9)"
+        ]
+      },
+      "destructive": {
+        "role": "error",
+        "displayName": "Grade Red",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(15% 0.098 27.325)",
+          "oklch(28% 0.184 27.325)",
+          "oklch(42% 0.245 27.325)",
+          "oklch(56% 0.245 27.325)",
+          "oklch(70% 0.208 27.325)",
+          "oklch(82% 0.135 27.325)",
+          "oklch(90% 0.073 27.325)",
+          "oklch(96% 0.029 27.325)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(0.925 0.005 214.3)",
+        "tonalRamp": [
+          "oklch(15% 0.002 214.3)",
+          "oklch(28% 0.004 214.3)",
+          "oklch(42% 0.005 214.3)",
+          "oklch(56% 0.005 214.3)",
+          "oklch(70% 0.004 214.3)",
+          "oklch(82% 0.003 214.3)",
+          "oklch(90% 0.002 214.3)",
+          "oklch(96% 0.001 214.3)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Hairline (Input)",
+        "canonical": "oklch(0.925 0.005 214.3)",
+        "tonalRamp": [
+          "oklch(15% 0.002 214.3)",
+          "oklch(28% 0.004 214.3)",
+          "oklch(42% 0.005 214.3)",
+          "oklch(56% 0.005 214.3)",
+          "oklch(70% 0.004 214.3)",
+          "oklch(82% 0.003 214.3)",
+          "oklch(90% 0.002 214.3)",
+          "oklch(96% 0.001 214.3)"
+        ]
+      },
+      "ring": {
+        "role": "neutral",
+        "displayName": "Focus Ring",
+        "canonical": "oklch(0.723 0.014 214.4)",
+        "tonalRamp": [
+          "oklch(15% 0.006 214.4)",
+          "oklch(28% 0.011 214.4)",
+          "oklch(42% 0.014 214.4)",
+          "oklch(56% 0.014 214.4)",
+          "oklch(70% 0.012 214.4)",
+          "oklch(82% 0.008 214.4)",
+          "oklch(90% 0.004 214.4)",
+          "oklch(96% 0.002 214.4)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page-level greetings and titles at their largest step (student dashboard greeting, calendar title)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles on auth, onboarding, and error surfaces."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section, module, and subject titles on application pages."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default reading text on application pages; secondary lines use muted-foreground at the same size."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, badges, tabs, menu items, and meta labels. Geist Mono is tokenized as --font-mono for data/code contexts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ghost-ring",
+        "value": "0 0 0 1px oklch(0.148 0.004 228.8 / 10%)",
+        "purpose": "Resting edge of cards, dialogs, popovers, and menus (ring-1 ring-foreground/10). The default depth cue; no shadow at rest."
+      },
+      {
+        "name": "floating-md",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "Popovers and dropdown, select, and combobox menus anchored to a trigger."
+      },
+      {
+        "name": "floating-lg",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Submenus, one step above floating-md."
+      },
+      {
+        "name": "card-soft",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Student subject card only (shadow-sm) — the incumbent exception to the flat default."
+      },
+      {
+        "name": "card-whisper",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Student stat card only (shadow-xs), the lightest shadow in the system."
+      }
+    ],
+    "motion": [
+      {
+        "name": "overlay-enter-exit",
+        "value": "100ms",
+        "purpose": "Dialog, popover, menu, select, and combobox surfaces fade and zoom from 95% over 100ms (tw-animate-css animate-in/out), sliding 2 units from their side; the dialog scrim fades over the same 100ms."
+      },
+      {
+        "name": "state-change",
+        "value": "100ms",
+        "purpose": "Buttons, inputs, tabs, and menu rows transition colors/all on state change; a primary button presses 1px down on active. No custom easing curve is defined in the codebase."
+      },
+      {
+        "name": "caret-blink",
+        "value": "1000ms",
+        "purpose": "OTP input caret blink (duration-1000)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one most important action on a screen: square indigo fill, 12px medium, 32px tall.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save draft</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 10px;gap:6px;border:1px solid transparent;border-radius:0;background:var(--primary, oklch(0.488 0.243 264.376));color:var(--primary-foreground, oklch(0.97 0.014 254.604));font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;cursor:pointer;transition:all 100ms} .ds-btn-primary:hover{background:color-mix(in oklch, var(--primary, oklch(0.488 0.243 264.376)) 80%, transparent)} .ds-btn-primary:focus-visible{border-color:var(--ring, oklch(0.723 0.014 214.4));box-shadow:0 0 0 1px color-mix(in oklch, var(--ring, oklch(0.723 0.014 214.4)) 50%, transparent);outline:none} .ds-btn-primary:active{transform:translateY(1px)} .ds-btn-primary:disabled{opacity:.5;pointer-events:none}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action: Paper White fill with a hairline border that washes to Mist Fill on hover.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">Cancel</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 10px;gap:6px;border:1px solid var(--border, oklch(0.925 0.005 214.3));border-radius:0;background:var(--background, oklch(1 0 0));color:var(--foreground, oklch(0.148 0.004 228.8));font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;cursor:pointer;transition:all 100ms} .ds-btn-outline:hover{background:var(--muted, oklch(0.963 0.002 197.1))} .ds-btn-outline:focus-visible{border-color:var(--ring, oklch(0.723 0.014 214.4));box-shadow:0 0 0 1px color-mix(in oklch, var(--ring, oklch(0.723 0.014 214.4)) 50%, transparent);outline:none} .ds-btn-outline:active{transform:translateY(1px)} .ds-btn-outline:disabled{opacity:.5;pointer-events:none}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Tertiary action with no resting fill; Mist Fill appears on hover and on expanded state.",
+      "html": "<button class=\"ds-btn-ghost\" type=\"button\">Dismiss</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 10px;gap:6px;border:1px solid transparent;border-radius:0;background:transparent;color:var(--foreground, oklch(0.148 0.004 228.8));font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;cursor:pointer;transition:all 100ms} .ds-btn-ghost:hover{background:var(--muted, oklch(0.963 0.002 197.1))} .ds-btn-ghost:focus-visible{border-color:var(--ring, oklch(0.723 0.014 214.4));box-shadow:0 0 0 1px color-mix(in oklch, var(--ring, oklch(0.723 0.014 214.4)) 50%, transparent);outline:none} .ds-btn-ghost:active{transform:translateY(1px)} .ds-btn-ghost:disabled{opacity:.5;pointer-events:none}"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge-default",
+      "description": "Status label (solid indigo by default; outline variant carries role labels in the academic shell). 20px tall, square.",
+      "html": "<span class=\"ds-badge\">Student</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:2px 8px;gap:4px;border:1px solid transparent;border-radius:0;background:var(--primary, oklch(0.488 0.243 264.376));color:var(--primary-foreground, oklch(0.97 0.014 254.604));font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;transition:all 100ms}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Square 32px field with a hairline input border; focus swaps to the ring border plus a 1px 50% ring.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Module title\" aria-label=\"Module title\" />",
+      "css": ".ds-input{height:32px;width:100%;min-width:0;padding:4px 10px;border:1px solid var(--input, oklch(0.925 0.005 214.3));border-radius:0;background:transparent;color:var(--foreground, oklch(0.148 0.004 228.8));font-family:Inter,system-ui,sans-serif;font-size:12px;line-height:16px;transition:all 100ms;outline:none} .ds-input::placeholder{color:var(--muted-foreground, oklch(0.56 0.021 213.5))} .ds-input:focus-visible{border-color:var(--ring, oklch(0.723 0.014 214.4));box-shadow:0 0 0 1px color-mix(in oklch, var(--ring, oklch(0.723 0.014 214.4)) 50%, transparent)} .ds-input:disabled{opacity:.5;background:color-mix(in oklch, var(--input, oklch(0.925 0.005 214.3)) 50%, transparent);pointer-events:none}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Shared container: Paper White, square, 16px padding, defined by the ghost ring with no shadow.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-head\"><h3 class=\"ds-card-title\">Preliminary</h3><p class=\"ds-card-desc\">Modules 1–18 · 6 components each</p></div><p class=\"ds-card-body\">Term progress and readiness live here.</p></article>",
+      "css": ".ds-card{background:var(--card, oklch(1 0 0));color:var(--card-foreground, oklch(0.148 0.004 228.8));border-radius:0;box-shadow:0 0 0 1px color-mix(in oklch, var(--foreground, oklch(0.148 0.004 228.8)) 10%, transparent);padding:16px;font-family:Inter,system-ui,sans-serif} .ds-card-head{display:grid;gap:4px;margin-bottom:16px} .ds-card-title{margin:0;font-size:14px;font-weight:500;line-height:20px} .ds-card-desc{margin:0;font-size:12px;line-height:19.5px;color:var(--muted-foreground, oklch(0.56 0.021 213.5))} .ds-card-body{margin:0;font-size:12px;line-height:19.5px}"
+    },
+    {
+      "name": "Student Navigation",
+      "kind": "nav",
+      "description": "Student workspace sidebar links (incumbent shell dialect): 14px icon rows, active item in pink-100 with indigo text and aria-current.",
+      "html": "<nav class=\"ds-student-nav\" aria-label=\"Student workspace\"><a class=\"ds-student-link is-active\" href=\"#\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><polyline points=\"9 22 9 12 15 12 15 22\"/></svg>Overview</a><a class=\"ds-student-link\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg>My subjects</a></nav>",
+      "css": ".ds-student-nav{display:flex;flex-direction:column;gap:4px;padding:16px;font-family:Inter,system-ui,sans-serif} .ds-student-link{display:flex;align-items:center;gap:8px;padding:12px;border-radius:10px;color:var(--foreground, oklch(0.148 0.004 228.8));font-size:14px;line-height:20px;text-decoration:none;transition:all 100ms} .ds-student-link:hover{background:var(--muted, oklch(0.963 0.002 197.1))} .ds-student-link:focus-visible{border-color:var(--ring, oklch(0.723 0.014 214.4));box-shadow:0 0 0 1px color-mix(in oklch, var(--ring, oklch(0.723 0.014 214.4)) 50%, transparent);outline:none} .ds-student-link.is-active{background:oklch(94.8% 0.028 342.258);color:var(--primary, oklch(0.488 0.243 264.376));font-weight:600}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "custom",
+      "description": "Square tab list on a Mist Fill track; the active trigger lifts to Paper White.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-label=\"Term\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\" type=\"button\">Preliminary</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" type=\"button\">Midterm</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" type=\"button\">Finals</button></div>",
+      "css": ".ds-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:0;background:var(--muted, oklch(0.963 0.002 197.1));font-family:Inter,system-ui,sans-serif} .ds-tab{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:2px 6px;border:1px solid transparent;border-radius:0;background:transparent;color:color-mix(in oklch, var(--foreground, oklch(0.148 0.004 228.8)) 60%, transparent);font-family:inherit;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;cursor:pointer;transition:all 100ms} .ds-tab:hover{color:var(--foreground, oklch(0.148 0.004 228.8))} .ds-tab:focus-visible{border-color:var(--ring, oklch(0.723 0.014 214.4));box-shadow:0 0 0 3px color-mix(in oklch, var(--ring, oklch(0.723 0.014 214.4)) 50%, transparent);outline:none} .ds-tab[aria-selected=true]{background:var(--background, oklch(1 0 0));color:var(--foreground, oklch(0.148 0.004 228.8))}"
+    },
+    {
+      "name": "Student Subject Card",
+      "kind": "card",
+      "description": "Signature student-shell card: 18px radius, whisper shadow, per-subject 84px color band, round progress pill. Incumbent exception, not a shared primitive pattern.",
+      "html": "<article class=\"ds-subject\"><div class=\"ds-subject-band\"><span class=\"ds-subject-term\">Preliminary</span><svg width=\"25\" height=\"25\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/></svg></div><div class=\"ds-subject-body\"><h3 class=\"ds-subject-title\">Science 10</h3><p class=\"ds-subject-meta\">Teacher name</p><div class=\"ds-subject-track\"><div class=\"ds-subject-fill\"></div></div><p class=\"ds-subject-pct\">62%</p></div></article>",
+      "css": ".ds-subject{display:block;max-width:320px;overflow:hidden;border:1px solid var(--border, oklch(0.925 0.005 214.3));border-radius:18px;background:var(--card, oklch(1 0 0));color:var(--foreground, oklch(0.148 0.004 228.8));box-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);font-family:Inter,system-ui,sans-serif;transition:border-color 100ms} .ds-subject:hover{border-color:oklch(70.7% 0.165 254.624)} .ds-subject-band{display:flex;align-items:flex-start;justify-content:space-between;height:84px;padding:16px;background:#6044e8;color:#fff} .ds-subject-term{padding:4px 8px;border-radius:8px;background:rgb(0 0 0 / 0.15);font-size:12px;font-weight:600;line-height:16px} .ds-subject-body{padding:16px} .ds-subject-title{margin:0;font-size:16px;font-weight:700;line-height:24px} .ds-subject-meta{margin:4px 0 0;font-size:12px;line-height:16px;color:var(--muted-foreground, oklch(0.56 0.021 213.5))} .ds-subject-track{height:6px;margin-top:16px;overflow:hidden;border-radius:9999px;background:var(--muted, oklch(0.963 0.002 197.1))} .ds-subject-fill{height:100%;width:62%;border-radius:9999px;background:#6044e8} .ds-subject-pct{margin:8px 0 0;font-size:12px;line-height:16px;text-align:right;font-weight:700}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Class Register",
+    "overview": "SBHS LMS is the learning system for San Bartolome High School's Junior High (Grades 7–10), and it behaves like a class register: ordered terms, eighteen numbered modules, named components, approvals, and grades kept in their proper columns. It is an Operate surface, not a marketing one — a student on a phone checking what is due, a teacher on a desktop authoring modules and grading submissions — so every screen earns its place through scanability, consistency, and quiet precision rather than expression. The personality is calm, exact, and restrained: nothing decorates, nothing shouts, and the single vivid indigo is spent only where action or state genuinely lives.\n\nThe canonical visual system is the semantic token set in src/app/globals.css (:root and .dark, shadcn base-lyra on Base UI, Tailwind CSS v4) driving the shared primitives in src/components/ui. Those primitives are square-cornered, small-typed (12px controls), flat at rest, and defined by a hairline \"ghost ring\" rather than shadow. One incumbent dialect sits outside that system: the student workspace shell and its dashboard cards (StudentWorkspace, SubjectCard, StatCard, ContinueCard) use rounded corners and a blue/pink palette. This document canonizes the token system for all new shared work and records the student shell as a signature exception where it already exists — it is not a license to restyle shared primitives in its image.\n\nAccessibility is a visual constraint, not a garnish: the target is WCAG 2.2 AA on both phone and desktop surfaces, and the incumbent patterns — semantic landmarks and labels, aria-current on active navigation, and a visible focus ring on every shared control — must be preserved and extended by any new surface.",
+    "keyCharacteristics": [
+      "One indigo voice: a single vivid primary on mist neutrals, with destructive red kept semantic.",
+      "Square ledger primitives: shared buttons, inputs, cards, badges, and dialogs use 0px corners.",
+      "Flat by default: depth comes from tonal layering and a 1px ghost ring; shadows are reserved for floating surfaces.",
+      "Compact density: 12px medium controls at 24–36px heights, 14px page body text, tabular numerals for grades and counts.",
+      "Two first-class contexts: a phone-first stacked student workspace and a desktop teacher/admin shell.",
+      "Visible focus everywhere: focus-visible border plus ring on every interactive primitive."
+    ],
+    "rules": [
+      {
+        "name": "The One Voice Rule",
+        "body": "Register Indigo is reserved for the one most important action or active state on a screen — the primary button, the current nav item, the filled progress bar. Its rarity is the point; a screen with three indigo voices has none.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Every role is Inter. Hierarchy comes from size, weight, and tracking, never from introducing a second face or a display setting.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two-Context Rule",
+        "body": "Design every surface twice-checkable: phone-stacked for students, desktop-columned for staff. A layout that only works widened from mobile, or only narrowed from desktop, is not finished.",
+        "section": "layout"
+      },
+      {
+        "name": "The Ghost Border Rule",
+        "body": "A resting card or dialog is defined by its 1px ghost ring, never by a drop shadow. Shadow is reserved for surfaces that float above the page — popovers, menus, submenus — and for nothing at rest.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square-on-the-Primitive Rule",
+        "body": "New shared primitives are square (0px). The derived radius scale belongs to custom shells and signature cards; rounds are spent on avatars, switches, progress pills, and the student shell — never mixed into a shared component's silhouette.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do theme through the semantic tokens (primary, card, muted-foreground, border, ring) so light and dark remap for free; reach for the literal value only inside the documented student-shell exceptions.",
+      "Do keep every new shared primitive square (0px) with a 1px hairline or ghost-ring edge, and save the derived radius scale (6–26px) for custom shells and signature cards.",
+      "Do reserve Register Indigo for the single most important action or active state per screen (The One Voice Rule), and Grade Red for errors and destructive acts only.",
+      "Do put a visible focus-visible treatment — ring-colored border plus 1px ring at 50% — on every interactive element; never remove it.",
+      "Do set controls at 12px medium and page body at 14px, headings in Inter at medium/semibold steps, and compare-able numerals in tabular-nums.",
+      "Do define resting cards and dialogs with the 1px ghost ring and reserve shadows for floating popovers and menus (Floating Medium/Large).",
+      "Do check every surface at phone width (stacked student context) and desktop width (teacher/admin column), with Lucide icons at 16px in controls and 18px in navigation.",
+      "Do use the official school seal (src/images/san-bartolome-highschool-logo.webp) as the identity asset where a logo is needed, per the brand commitment in PRODUCT.md."
+    ],
+    "donts": [
+      "Don't invent school colors, a second accent, or a display face — none are confirmed brand commitments; the token palette above is the whole palette.",
+      "Don't copy the student shell's pink-100 wash, 18px card radius, whisper shadows, subject-band hex cycle (#6044e8/#068573/#bc6206/#c31757), or gradient surface into shared primitives or teacher/admin work.",
+      "Don't add drop shadows to resting cards, inputs, or buttons, and don't stack a border, a ring, and a shadow on the same edge.",
+      "Don't build on the unreferenced sidebar-* or chart-* tokens, and don't hardcode raw hex in components that have a semantic token.",
+      "Don't use indigo or red as decoration — no indigo fills behind body copy, no red badges for emphasis, no new hues to mean \"important.\"",
+      "Don't hide, thin, or replace the focus ring with a background tint alone; keyboard focus must stay findable at a glance.",
+      "Don't introduce rounded corners, new breakpoints, or custom easing curves into the shared system — 0px corners, the four Tailwind breakpoints (plus the one incumbent min-[420px] step), and 100ms state transitions are the incumbent grammar."
+    ]
+  }
+}
