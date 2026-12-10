@@ -31,21 +31,21 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
       <StatCard label="Subjects enrolled" value={data.subjects.length} hint="Approved enrollments" icon={Book} />
       <StatCard label="Lessons completed" value={data.stats.lessonsCompleted} hint="Across your subjects" icon={Check} />
       <StatCard label="Average progress" value={`${data.stats.averageCompletion}%`} hint="Across current terms" icon={ChartColumn} />
-      <Link href="/student/calendar" className="rounded-2xl hover:ring-1 hover:ring-blue-400"><StatCard label="Due soon" value={data.stats.dueSoon} hint="Within the next 7 days" icon={Clock} /></Link>
+      <Link href="/student/calendar" className="rounded-2xl hover:ring-1 hover:ring-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 dark:focus-visible:ring-blue-300"><StatCard label="Due soon" value={data.stats.dueSoon} hint="Within the next 7 days" icon={Clock} /></Link>
     </section>
     {data.continueItem && <ContinueCard item={data.continueItem} />}
     {data.subjects.length === 0 ? <NoEnrollments /> : <section className="pt-3">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div><h2 className="text-lg font-bold">Your subjects</h2><p className="mt-1 text-xs text-muted-foreground">
           {query ? `Results for “${query}”` : "Track progress across your enrolled subjects."}</p></div>
-        <Link href={query ? "/student" : "/student/subjects"} className="flex shrink-0 items-center gap-2 text-sm font-semibold text-blue-700 dark:text-blue-300">
+        <Link href={query ? "/student" : "/student/subjects"} className="flex shrink-0 items-center gap-2 rounded-sm text-sm font-semibold text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 dark:text-blue-300 dark:focus-visible:ring-blue-300">
           {query ? "Clear search" : "View all"} <ArrowRight size={16} /></Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {data.subjects.map((subject, index) => subject.title.toLowerCase().includes(query.toLowerCase()) &&
           <SubjectCard key={subject.id} subject={subject} index={index} />)}
       </div>
-      {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <p>No enrolled subjects match your search.</p>}
+      {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <p className="mt-4 text-sm text-muted-foreground" role="status">No enrolled subjects match your search.</p>}
     </section>}
   </main>;
 }

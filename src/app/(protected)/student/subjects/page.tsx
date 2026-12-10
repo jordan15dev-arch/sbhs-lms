@@ -1,5 +1,8 @@
-import { academicPageSession } from "@/lib/lms/access";
+import Link from "next/link";
 import { connection } from "next/server";
+
+import { academicPageSession } from "@/lib/lms/access";
+import { GRADE_LEVELS, gradeLevelLabel, isGradeLevelValue } from "@/lib/lms/grade-level";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,18 +25,21 @@ import { enrollInSubject } from "./actions";
 export const instant = false;
 
 /** Subject catalogue for students: published subjects only. */
-export default async function BrowseSubjectsPage() {
+export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/student/subjects">) {
   // The session check reads the clock (token expiry), which is unstable
   // during prerendering — stop the static shell here.
   await connection();
 
   const session = await academicPageSession();
+  const params = await searchParams;
+  const gradeParam = typeof params.grade === "string" ? params.grade : "";
+  const grade = isGradeLevelValue(gradeParam) ? gradeParam : null;
 
   const isStudent = parseRoles(session.user.role).includes("student");
 
   const subjects = await prisma.subject.findMany({
-    where: { published: true },
-    orderBy: { createdAt: "asc" },
+    where: { published: true, ...(grade ? { gradeLevel: grade } : {}) },
+    orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }],
     include: {
       teacher: { select: { name: true } },
       modules: { include: { lessons: { select: { id: true } } } },
@@ -55,10 +61,26 @@ export default async function BrowseSubjectsPage() {
         </p>
       </div>
 
+      <nav aria-label="Filter by grade level" className="flex flex-wrap gap-2">
+        {[{ value: null, label: "All grades" }, ...GRADE_LEVELS.map(value => ({ value, label: gradeLevelLabel(value) }))].map(({ value, label }) => {
+          const active = grade === value;
+          return (
+            <Link
+              key={label}
+              href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
+              aria-current={active || undefined}
+              className={`inline-flex h-8 items-center border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted"}`}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+
       {subjects.length === 0 ? (
         <Empty className="w-full">
           <EmptyHeader>
-            <EmptyTitle>No subjects published yet</EmptyTitle>
+            <EmptyTitle>{grade ? `No ${gradeLevelLabel(grade)} subjects published yet` : "No subjects published yet"}</EmptyTitle>
             <EmptyDescription>
               Check back soon — teachers are still writing material.
             </EmptyDescription>
@@ -78,7 +100,7 @@ export default async function BrowseSubjectsPage() {
                 <CardHeader>
                   <CardTitle>{subject.title}</CardTitle>
                   <CardDescription>
-                    {subject.teacher.name} · {lessonCount} lessons
+                    {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher.name} · {lessonCount} lessons
                   </CardDescription>
                 </CardHeader>
 

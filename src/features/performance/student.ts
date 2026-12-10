@@ -1,10 +1,12 @@
 import { countDueSoon } from "@/features/assessments/student-deadlines";
+import type { GradeLevelValue } from "@/lib/lms/grade-level";
 import { currentTerm } from "@/lib/lms/terms";
 import { prisma } from "@/server/db/prisma";
 
 export type SubjectCardData = {
   id: string;
   title: string;
+  gradeLevel: GradeLevelValue;
   teacher: string;
   term: ReturnType<typeof currentTerm>;
   next?: string;
@@ -28,7 +30,7 @@ export async function getStudentDashboard(studentId: string, now = new Date()) {
       select: {
         lessonProgress: { select: { lessonId: true, completedAt: true } },
         subject: { select: {
-          id: true, title: true, grade10Workflow: true, teacher: { select: { name: true } },
+          id: true, title: true, gradeLevel: true, juniorHighWorkflow: true, teacher: { select: { name: true } },
           subjectTerms: { select: { term: true, finalizedAt: true } },
           modules: {
             orderBy: [{ term: "asc" }, { position: "asc" }],
@@ -62,14 +64,14 @@ export async function getStudentDashboard(studentId: string, now = new Date()) {
     let next: ContinueItem | null = null;
     for (const moduleItem of subject.modules) {
       const requiredLessons = new Set(moduleItem.components.map(slot => slot.lessonId));
-      const lessons = moduleItem.lessons.filter(lesson => !subject.grade10Workflow || requiredLessons.has(lesson.id));
+      const lessons = moduleItem.lessons.filter(lesson => !subject.juniorHighWorkflow || requiredLessons.has(lesson.id));
       const moduleCompleted = lessons.filter(lesson => reads.has(lesson.id)).length;
       lessonsCompleted += moduleCompleted;
       for (const lesson of lessons) {
         lastRead = Math.max(lastRead, reads.get(lesson.id)?.getTime() ?? 0);
       }
       if (moduleItem.term !== term) continue;
-      if (subject.grade10Workflow) {
+      if (subject.juniorHighWorkflow) {
         total += moduleItem.components.length;
         completed += moduleItem.components.filter(slot => slot.lessonId
           ? reads.has(slot.lessonId) : slot.assessment?.submissions.length).length;
@@ -89,7 +91,7 @@ export async function getStudentDashboard(studentId: string, now = new Date()) {
       latestActivity = lastRead;
     }
     subjects.push({
-      id: subject.id, title: subject.title, teacher: subject.teacher.name, term, next: next?.title,
+      id: subject.id, title: subject.title, gradeLevel: subject.gradeLevel, teacher: subject.teacher.name, term, next: next?.title,
       percent: total ? Math.round(100 * completed / total) : 0
     });
   }

@@ -78,9 +78,9 @@ export async function examEligibility(tx: Tx, exam: Exam, enrollment: { id: stri
   confirmed: boolean, now: Date) {
   if (exam.scope !== "TERM") return null;
   const term = await tx.subjectTerm.findUniqueOrThrow({
-    where: { id: exam.subjectTermId }, include: { subject: { select: { grade10Workflow: true } } }
+    where: { id: exam.subjectTermId }, include: { subject: { select: { juniorHighWorkflow: true } } }
   });
-  if (!term.subject.grade10Workflow) return null;
+  if (!term.subject.juniorHighWorkflow) return null;
   const opensAt = term.examOpensAt;
   let reason: string | null = null;
   if (confirmed) reason = "Your confirmed attempt has been used.";
@@ -105,16 +105,16 @@ export async function changeCurriculum(termId: string, managerId: string, revisi
   return withWritableTerm(termId, managerId, async tx => {
     const term = await tx.subjectTerm.findUniqueOrThrow({ where: { id: termId }, include: { subject: true } });
     if (change.action === "designate") {
-      if (term.subject.grade10Workflow) return;
+      if (term.subject.juniorHighWorkflow) return;
       // Upgrade the subject lock before checking other active terms.
-      await tx.subject.update({ where: { id: term.subjectId }, data: { grade10Workflow: true } });
+      await tx.subject.update({ where: { id: term.subjectId }, data: { juniorHighWorkflow: true } });
       const started = await tx.submission.findFirst({ where: { assessment: {
         scope: "TERM", subjectTerm: { subjectId: term.subjectId, finalizedAt: null }
       } }, select: { id: true } });
       if (started) throw new CurriculumError("An active term already has exam work. Designation would change its eligibility.");
       return;
     }
-    if (!term.subject.grade10Workflow) throw new CurriculumError("Designate this subject as Grade 10 first.");
+    if (!term.subject.juniorHighWorkflow) throw new CurriculumError("Designate this subject for the Junior High workflow first.");
     if (term.curriculumRevision !== revision) throw new CurriculumError("The curriculum changed. Refresh before continuing.");
     await assertNotStarted(tx, termId);
     if (change.action === "confirm") {

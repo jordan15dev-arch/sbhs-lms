@@ -56,7 +56,7 @@ async function writeSubmission(
         const now = at ?? new Date();
         const eligibility = await examEligibility(tx, assessment, { id: enrollment.id, studentId }, false, now);
         if (eligibility?.reason) throw new CurriculumError(eligibility.reason);
-        if (startOnly && !eligibility) throw new CurriculumError("This is not a Grade 10 examination.");
+        if (startOnly && !eligibility) throw new CurriculumError("This is not a Junior High examination.");
         if (isSubmissionWindowClosed(assessment, now)) {
           throw new SubmissionClosedError("The submission window for this assessment has closed.");
         }

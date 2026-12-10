@@ -99,7 +99,7 @@ User (Better Auth identity, role, teacherReview)
 | Model | Important fields | Uniqueness / integrity |
 | --- | --- | --- |
 | `User` | `role`, `emailVerified`, `teacherReview`, `banned`, `banExpires` | Better Auth tables; role is comma-separated text. |
-| `Subject` | `teacherId`, `published`, `grade10Workflow` | One teacher; workflow flag defaults false. |
+| `Subject` | `teacherId`, `published`, `gradeLevel`, `juniorHighWorkflow` | One teacher; `gradeLevel` defaults to `GRADE_10` and is a catalog label only; workflow flag defaults false. |
 | `Module` | `subjectId`, `term`, `position` | `@@unique([subjectId, term, position])`; position trigger 1–18. |
 | `Lesson` | `moduleId`, `position`, markdown `content` | `@@unique([moduleId, position])`. |
 | `Enrollment` | `studentId`, `subjectId`, `reviewStatus` | `@@unique([studentId, subjectId])`; status `PENDING`/`APPROVED`/`REJECTED`. |

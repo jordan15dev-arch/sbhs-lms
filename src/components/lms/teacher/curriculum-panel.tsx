@@ -8,10 +8,10 @@ import { DateTimeInput } from "@/components/lms/date-time-input";
 /** The parent teacher term route has authorized the subject manager. */
 export async function CurriculumPanel({ termId }: { termId: string }) {
   const term = await prisma.subjectTerm.findUniqueOrThrow({ where: { id: termId },
-    include: { subject: { select: { grade10Workflow: true } } } });
+    include: { subject: { select: { juniorHighWorkflow: true } } } });
   const fields = { termId, revision: String(term.curriculumRevision) };
-  if (!term.subject.grade10Workflow) return term.finalizedAt ? null :
-    <WorkflowForm action={configureCurriculum} label="Designate subject as Grade 10" fields={{ ...fields, action: "designate" }}>
+  if (!term.subject.juniorHighWorkflow) return term.finalizedAt ? null :
+    <WorkflowForm action={configureCurriculum} label="Designate subject for Junior High workflow" fields={{ ...fields, action: "designate" }}>
       Enable curriculum checks for this subject’s active and future term exams.
     </WorkflowForm>;
   const modules = await prisma.module.findMany({ where: { subjectId: term.subjectId, term: term.term },
@@ -20,7 +20,7 @@ export async function CurriculumPanel({ termId }: { termId: string }) {
   const frozen = !!term.finalizedAt || !!term.examStartedAt ||
     !!await prisma.submission.count({ where: { assessment: { subjectTermId: termId, scope: "TERM" } } });
   return <section className="grid gap-3 rounded border p-4">
-    <h3>Grade 10 curriculum · {term.curriculumReadyAt ? "Confirmed ready" : "Not confirmed"}</h3>
+    <h3>Junior High curriculum · {term.curriculumReadyAt ? "Confirmed ready" : "Not confirmed"}</h3>
     <p className="text-sm">{frozen ? "Curriculum locked: the exam has started or the term is finalized." :
       "Map existing content to all six slots. Changes clear readiness. Starting the exam locks these settings for the class."}</p>
     {positions.map(position => {

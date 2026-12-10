@@ -8,6 +8,7 @@ import type {
 } from "@/generated/prisma/client";
 
 import { deriveDisplayStatus, type DisplayStatus } from "./assessment-status";
+import type { GradeLevelValue } from "./grade-level";
 import { currentTerm, TERM_ORDER, type TermValue } from "./terms";
 import { buildTermViews, weightsFromTerm } from "./student-queries";
 import type { Weights } from "./grades";
@@ -17,6 +18,7 @@ import { requireSubjectManager } from "./access";
 export type TeacherSubjectCard = {
   id: string;
   title: string;
+  gradeLevel: GradeLevelValue;
   published: boolean;
   currentTerm: TermValue;
   moduleCount: number;
@@ -34,6 +36,7 @@ export async function getTeacherDashboard(
     select: {
       id: true,
       title: true,
+      gradeLevel: true,
       published: true,
       subjectTerms: { select: { term: true, finalizedAt: true } },
       modules: { select: { term: true } }
@@ -53,6 +56,7 @@ export async function getTeacherDashboard(
       return {
         id: subject.id,
         title: subject.title,
+        gradeLevel: subject.gradeLevel,
         published: subject.published,
         currentTerm: current,
         moduleCount: subject.modules.filter(

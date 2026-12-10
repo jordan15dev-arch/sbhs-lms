@@ -100,7 +100,7 @@ test("migration pauses legacy access; administrator decisions gate reads and per
     assert.equal(await countDueSoon("s", now), 1);
     await prisma.submission.update({ where: { assessmentId_studentId: { assessmentId: "today", studentId: "s" } }, data: { status: "SUBMITTED" } });
     assert.equal(await countDueSoon("s", now), 0);
-    await prisma.subject.update({ where: { id: "math" }, data: { grade10Workflow: true } });
+    await prisma.subject.update({ where: { id: "math" }, data: { juniorHighWorkflow: true } });
     assert.deepEqual(await getUpcomingDeadlines("s", now), []);
     await prisma.curriculumSlot.create({ data: {
       moduleId: calendarModule.id, kind: "EVALUATION", assessmentId: "next-week", assessmentType: "QUIZ", published: true
