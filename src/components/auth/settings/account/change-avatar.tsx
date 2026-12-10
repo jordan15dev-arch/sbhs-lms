@@ -6,7 +6,7 @@ import { Trash2, Upload } from "lucide-react"
 import { type ChangeEvent, useRef, useState } from "react"
 import { toast } from "sonner"
 import { UserAvatar } from "@/components/auth/user/user-avatar"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -105,15 +105,7 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
       />
 
       <div className="flex items-center gap-4">
-        <Button
-          type="button"
-          variant="ghost"
-          className="p-0 size-auto rounded-full"
-          disabled={isPending}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <UserAvatar className="size-12" isPending={isPending} />
-        </Button>
+        <UserAvatar className="size-12" isPending={isPending} />
 
         <DropdownMenu>
           <DropdownMenuTrigger

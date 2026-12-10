@@ -69,7 +69,11 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       className={cn("w-full gap-4 md:gap-6", className)}
     >
       <div className={cn(hideNav && "hidden")}>
-        <TabsList aria-label={localization.settings.settings}>
+        <TabsList
+          variant="line"
+          aria-label={localization.settings.settings}
+          className="pointer-coarse:group-data-horizontal/tabs:h-11"
+        >
           <TabsTrigger
             value="account"
             className="gap-1"
