@@ -9,6 +9,7 @@ import { Book, CalendarDays, CircleHelp, GraduationCap, Home, LogOut, Moon, Sear
 import { useTheme } from "next-themes";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Sidebar,
   SidebarContent,
@@ -84,13 +85,12 @@ function SearchFallback() {
   );
 }
 
-export function StudentWorkspace({ name, teaching, admin, children }: {
-  name: string; teaching: boolean; admin: boolean; children: ReactNode;
+export function StudentWorkspace({ name, image, teaching, admin, children }: {
+  name: string; image?: string | null; teaching: boolean; admin: boolean; children: ReactNode;
 }) {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase();
-  const avatar = <span className="grid size-10 shrink-0 place-items-center rounded-none bg-muted text-xs font-bold text-foreground">{initials}</span>;
   return (
     <SidebarProvider
       style={
@@ -105,24 +105,17 @@ export function StudentWorkspace({ name, teaching, admin, children }: {
         <SidebarHeader>
           <Link
             href="/student"
-            aria-label="SBSH home"
+            aria-label="SBHS home"
             className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Image src={seal} alt="" width={40} height={40} priority className="size-10 shrink-0 rounded-none object-contain" />
             <span className="group-data-[collapsible=icon]:hidden">
-              <strong>SBSH</strong>
+              <strong>SBHS</strong>
               <small className="block text-muted-foreground">Learning Management</small>
             </span>
           </Link>
         </SidebarHeader>
         <SidebarContent>
-          <div className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center">
-            {avatar}
-            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <b className="block truncate text-sm">{name}</b>
-              <small>Student</small>
-            </div>
-          </div>
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -171,6 +164,26 @@ export function StudentWorkspace({ name, teaching, admin, children }: {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
+          <div className="border-t pt-2">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  size="lg"
+                  render={<Link href="/settings/account" aria-label="Account settings" />}
+                  tooltip={name}
+                >
+                  <Avatar className="size-8 rounded-none">
+                    <AvatarImage src={image ?? undefined} alt="" className="rounded-none" />
+                    <AvatarFallback className="rounded-none">{initials}</AvatarFallback>
+                  </Avatar>
+                  <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                    <span className="truncate font-medium">{name}</span>
+                    <span className="text-muted-foreground truncate text-xs">Student</span>
+                  </span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </div>
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
@@ -185,8 +198,6 @@ export function StudentWorkspace({ name, teaching, admin, children }: {
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
             <Moon size={18} className="dark:hidden" /><Sun size={18} className="hidden dark:block" />
           </button>
-          <Link href="/auth/sign-out" aria-label="Sign out" className="grid size-10 shrink-0 place-items-center rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><LogOut size={18} /></Link>
-          <Link href="/settings/account" aria-label="Account settings" className="shrink-0 rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{avatar}</Link>
         </header>
         <div className="mx-auto w-full max-w-[1328px] px-4 py-6 sm:px-8">{children}</div>
       </div>

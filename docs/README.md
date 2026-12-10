@@ -1,4 +1,4 @@
-# SBSH LMS documentation
+# SBHS LMS documentation
 
 This directory is the entry point for current SBHS-LMS documentation. Start with the repository [README.md](../README.md) for setup, then use the map below.
 

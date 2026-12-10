@@ -17,7 +17,7 @@ import { ResetPasswordEmail } from "@/components/auth/email/reset-password";
 import { prisma } from "@/server/db/prisma";
 
 /** App name shown in the outgoing auth emails. */
-const EMAIL_APP_NAME = "SBSH LMS";
+const EMAIL_APP_NAME = "SBHS LMS";
 
 /** Password-reset link lifetime in seconds (Better Auth's default: 1 hour). */
 const RESET_PASSWORD_TOKEN_EXPIRES_IN = 60 * 60;
@@ -173,7 +173,7 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,
-    sendVerificationEmail: ({ user, url }) => sendAccountLink(user.email, "Verify your SBSH LMS email", url)
+    sendVerificationEmail: ({ user, url }) => sendAccountLink(user.email, "Verify your SBHS LMS email", url)
   },
   socialProviders: {
     google: {
@@ -206,7 +206,7 @@ export const auth = betterAuth({
   plugins: [
     username(),
     magicLink({
-      sendMagicLink: ({ email, url }) => sendAccountLink(email, "Sign in to SBSH LMS", url),
+      sendMagicLink: ({ email, url }) => sendAccountLink(email, "Sign in to SBHS LMS", url),
     }),
     passkey(),
     apiKey([
