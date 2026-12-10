@@ -5,7 +5,7 @@ import {
   accessErrorMessage,
   requireStudentEnrollment
 } from "@/lib/lms/access";
-import { failure, OK } from "@/lib/lms/action-result";
+import { failure, OK, type ActionResult } from "@/lib/lms/action-result";
 import {
   confirmSubmission,
   startExam,
@@ -15,7 +15,7 @@ import {
   SubmissionUnavailableError,
   type SubmissionWriteInput
 } from "@/lib/lms/submission-write";
-import { NotFoundError, recordLessonRead, TermFinalizedError } from "@/lib/lms/term-write";
+import { NotFoundError, recordLessonRead, removeLessonRead, TermFinalizedError } from "@/lib/lms/term-write";
 import { prisma } from "@/server/db/prisma";
 import { CurriculumError } from "./curriculum";
 
@@ -38,7 +38,7 @@ async function readSubmissionTarget(
   withContent: boolean
 ): Promise<
   | { ok: true; target: SubmissionWriteInput }
-  | { ok: false; error: string }
+  | { ok: false; error: string; field?: "content" | "link" }
 > {
   const assessmentId = formData.get("assessmentId");
 
@@ -73,11 +73,15 @@ async function readSubmissionTarget(
   }
 
   if (linkUrl && !isValidHttpUrl(linkUrl)) {
-    return { ok: false, error: "Enter a valid http(s) link." };
+    return { ok: false, error: "Enter a valid http(s) link.", field: "link" };
   }
 
   if (withContent && !(content && content.trim().length > 0) && !linkUrl) {
-    return { ok: false, error: "Add an answer or a link before submitting." };
+    return {
+      ok: false,
+      error: "Add an answer or a link before submitting.",
+      field: "content"
+    };
   }
 
   return {
@@ -116,7 +120,7 @@ function writeFailure(error: unknown, fallback: string) {
 export async function saveDraft(
   _prevState: unknown,
   formData: FormData
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<ActionResult> {
   const parsed = await readSubmissionTarget(formData, false);
 
   if (!parsed.ok) {
@@ -148,7 +152,7 @@ export async function beginExam(_: unknown, form: FormData) {
 export async function submitAssessment(
   _prevState: unknown,
   formData: FormData
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<ActionResult> {
   const parsed = await readSubmissionTarget(formData, true);
 
   if (!parsed.ok) {
@@ -194,6 +198,37 @@ export async function markLessonRead(formData: FormData): Promise<void> {
   }
 
   await recordLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId);
+
+  revalidateDashboard();
+}
+
+/** Undo "Mark as read" for a mistaken click; same enrollment checks as marking. */
+export async function unmarkLessonRead(formData: FormData): Promise<void> {
+  const lessonId = formData.get("lessonId");
+
+  if (typeof lessonId !== "string" || !lessonId) {
+    return;
+  }
+
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    select: {
+      id: true,
+      module: { select: { subjectId: true } }
+    }
+  });
+
+  if (!lesson) {
+    return;
+  }
+
+  const access = await requireStudentEnrollment(lesson.module.subjectId);
+
+  if (!access.ok) {
+    return;
+  }
+
+  await removeLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId);
 
   revalidateDashboard();
 }

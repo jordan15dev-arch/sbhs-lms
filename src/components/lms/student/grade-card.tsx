@@ -3,8 +3,7 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardHeader,
-  CardTitle
+  CardHeader
 } from "@/components/ui/card";
 import { formatDate } from "@/lib/lms/format";
 import type { GradeResult } from "@/lib/lms/grades";
@@ -67,13 +66,13 @@ export function GradeCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Term grade</CardTitle>
+        <h2 className="font-heading text-sm font-medium">Term grade</h2>
         <CardDescription>
           {noRecordedGrade
             ? "No grade recorded (enrolled after finalization)"
             : finalized
               ? `Final · finalized ${formatDate(final?.finalizedAt ?? null)}`
-              : "Provisional — subject to completion and grading"}
+              : "Provisional grade — counts only work graded so far, so it can still change. The final grade counts missing work as zero."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

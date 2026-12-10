@@ -1,16 +1,39 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult, FormAction } from "@/lib/lms/action-result";
 
+type FieldName = "content" | "link";
+
+/** Which fields a server error refers to, so alerts can be tied to them. */
+function errorTargets(error: string): FieldName[] {
+  const message = error.toLowerCase();
+  const mentionsAnswer = message.includes("answer");
+  const mentionsLink = message.includes("link");
+  if (mentionsAnswer && mentionsLink) return ["content", "link"];
+  if (mentionsLink) return ["link"];
+  if (mentionsAnswer) return ["content"];
+  return ["content", "link"];
+}
+
+function formatSavedTime(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(date);
+}
+
 /**
  * Save draft / submit share one visible answer box; each button posts its own
- * form so the two server actions keep separate error state.
+ * form so the two server actions keep separate error state. Submitting first
+ * opens a review step: turning work in is final, so the student confirms the
+ * exact answer/link before anything is sent.
  */
 export function SubmissionForm({
   assessmentId,
@@ -38,8 +61,105 @@ export function SubmissionForm({
 
   const [content, setContent] = useState(initialContent);
   const [link, setLink] = useState(initialLink);
+  const [confirming, setConfirming] = useState(false);
+  const [errorDismissed, setErrorDismissed] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const prevErrorText = useRef<string | null>(null);
 
   const state = submitState.ok === false ? submitState : draftState;
+
+  // Adjust notices from the previous action snapshot during render (React's
+  // "adjust state when a value changes" pattern) instead of effects: a fresh
+  // server error re-announces, a settled draft save timestamps its notice,
+  // and any completed submit ends the review step, locking the form on ok.
+  const [prevActionState, setPrevActionState] = useState(state);
+  if (state !== prevActionState) {
+    setPrevActionState(state);
+    if (state.ok === false) {
+      setErrorDismissed(false);
+    }
+  }
+
+  const [prevDraft, setPrevDraft] = useState({
+    pending: draftPending,
+    state: draftState
+  });
+  if (prevDraft.pending !== draftPending || prevDraft.state !== draftState) {
+    setPrevDraft({ pending: draftPending, state: draftState });
+    if (prevDraft.pending && !draftPending && draftState.ok) {
+      setDraftSavedAt(formatSavedTime(new Date()));
+    }
+  }
+
+  const [prevSubmit, setPrevSubmit] = useState({
+    pending: submitPending,
+    state: submitState
+  });
+  if (
+    prevSubmit.pending !== submitPending ||
+    prevSubmit.state !== submitState
+  ) {
+    setPrevSubmit({ pending: submitPending, state: submitState });
+    if (prevSubmit.pending && !submitPending) {
+      setConfirming(false);
+      if (submitState.ok) {
+        setSubmitted(true);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (confirming) {
+      reviewRef.current?.focus();
+    }
+  }, [confirming]);
+
+  const errorId = `submission-error-${assessmentId}`;
+  const contentHintId = `content-hint-${assessmentId}`;
+  const linkHintId = `link-hint-${assessmentId}`;
+  const reviewTitleId = `submission-review-${assessmentId}`;
+  const errorText =
+    state.ok === false && !errorDismissed ? state.error : null;
+  const stateField =
+    errorText && state.ok === false ? state.field : undefined;
+  const targets = useMemo(
+    () =>
+      errorText
+        ? stateField
+          ? [stateField]
+          : errorTargets(errorText)
+        : [],
+    [errorText, stateField]
+  );
+  const contentInvalid = targets.includes("content");
+  const linkInvalid = targets.includes("link");
+  const showDraftSaved =
+    !submitted &&
+    !errorText &&
+    draftSavedAt !== null &&
+    draftState.ok;
+  const isEmpty = content.trim().length === 0 && link.trim().length === 0;
+
+  // Land focus on the outcome after async attempts settle: the success
+  // status on submit, the first invalid field on a fresh server error.
+  useEffect(() => {
+    if (submitted) {
+      statusRef.current?.focus();
+    }
+  }, [submitted]);
+
+  useEffect(() => {
+    if (errorText && errorText !== prevErrorText.current) {
+      const fieldId = targets.includes("content")
+        ? `content-${assessmentId}`
+        : `link-${assessmentId}`;
+      document.getElementById(fieldId)?.focus();
+    }
+    prevErrorText.current = errorText;
+  }, [errorText, targets, assessmentId]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -48,10 +168,27 @@ export function SubmissionForm({
         <Textarea
           id={`content-${assessmentId}`}
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          disabled={submitted}
+          aria-invalid={contentInvalid ? true : undefined}
+          aria-describedby={[
+            contentHintId,
+            contentInvalid ? errorId : null
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          onChange={(event) => {
+            setContent(event.target.value);
+            if (contentInvalid) {
+              setErrorDismissed(true);
+            }
+            setDraftSavedAt(null);
+          }}
           rows={8}
           placeholder="Type your answer here…"
         />
+        <p id={contentHintId} className="text-muted-foreground text-xs">
+          Write your answer here. Save a draft to come back later.
+        </p>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -60,40 +197,148 @@ export function SubmissionForm({
           id={`link-${assessmentId}`}
           type="url"
           value={link}
-          onChange={(event) => setLink(event.target.value)}
+          disabled={submitted}
+          aria-invalid={linkInvalid ? true : undefined}
+          aria-describedby={[linkHintId, linkInvalid ? errorId : null]
+            .filter(Boolean)
+            .join(" ")}
+          onChange={(event) => {
+            setLink(event.target.value);
+            if (linkInvalid) {
+              setErrorDismissed(true);
+            }
+            setDraftSavedAt(null);
+          }}
           placeholder="https://…"
         />
+        <p id={linkHintId} className="text-muted-foreground text-xs">
+          Paste a link to your document or file, for example https://…
+        </p>
       </div>
 
-      {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+      {errorText ? (
+        <Alert variant="destructive">
+          <AlertDescription id={errorId}>{errorText}</AlertDescription>
+        </Alert>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        {allowDraft ? (
-          <form action={draftAction}>
-            <input type="hidden" name="assessmentId" value={assessmentId} />
-            <input type="hidden" name="content" value={content} />
-            <input type="hidden" name="linkUrl" value={link} />
-            <Button type="submit" variant="outline" disabled={draftPending}>
-              {draftPending ? "Saving…" : "Save draft"}
-            </Button>
-          </form>
-        ) : null}
+      {submitted ? (
+        <div
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          className="border px-2.5 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Submitted — turning in is final. Your answers are saved as turned
+          in.
+        </div>
+      ) : showDraftSaved ? (
+        <div role="status" className="border px-2.5 py-2 text-sm">
+          Draft saved · {draftSavedAt}
+        </div>
+      ) : null}
 
-        <form action={submitAction}>
-          <input type="hidden" name="assessmentId" value={assessmentId} />
-          <input type="hidden" name="content" value={content} />
-          <input type="hidden" name="linkUrl" value={link} />
-          <Button type="submit" disabled={submitPending}>
-            {submitPending
-              ? "Submitting…"
-              : allowDraft
-                ? "Submit"
-                : "Update submission"}
-          </Button>
-        </form>
-      </div>
+      {!submitted ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {allowDraft ? (
+              <form action={draftAction}>
+                <input
+                  type="hidden"
+                  name="assessmentId"
+                  value={assessmentId}
+                />
+                <input type="hidden" name="content" value={content} />
+                <input type="hidden" name="linkUrl" value={link} />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={draftPending || submitPending}
+                >
+                  {draftPending ? "Saving…" : "Save draft"}
+                </Button>
+              </form>
+            ) : null}
+
+            {confirming ? null : (
+              <Button
+                type="button"
+                disabled={submitPending || draftPending}
+                onClick={() => setConfirming(true)}
+              >
+                {allowDraft ? "Submit" : "Update submission"}
+              </Button>
+            )}
+          </div>
+
+          {confirming ? (
+            <div
+              ref={reviewRef}
+              tabIndex={-1}
+              role="group"
+              aria-labelledby={reviewTitleId}
+              className="flex flex-col gap-3 border p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <p id={reviewTitleId} className="text-sm font-medium">
+                Review your submission
+              </p>
+
+              {content.trim().length > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground text-xs">Answer</span>
+                  <p className="max-h-40 overflow-y-auto whitespace-pre-wrap text-sm">
+                    {content}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  No written answer.
+                </p>
+              )}
+
+              {link.trim().length > 0 ? (
+                <p className="text-sm break-all">
+                  <span className="text-muted-foreground text-xs">Link: </span>
+                  {link}
+                </p>
+              ) : null}
+
+              {isEmpty ? (
+                <p className="text-sm">
+                  You haven&rsquo;t added an answer or a link yet.
+                </p>
+              ) : null}
+
+              <p className="text-sm">
+                Once you submit, you can&rsquo;t edit this work.
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                <form action={submitAction}>
+                  <input
+                    type="hidden"
+                    name="assessmentId"
+                    value={assessmentId}
+                  />
+                  <input type="hidden" name="content" value={content} />
+                  <input type="hidden" name="linkUrl" value={link} />
+                  <Button type="submit" disabled={submitPending || isEmpty}>
+                    {submitPending ? "Submitting…" : "Confirm submit"}
+                  </Button>
+                </form>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={submitPending}
+                  onClick={() => setConfirming(false)}
+                >
+                  Go back
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
