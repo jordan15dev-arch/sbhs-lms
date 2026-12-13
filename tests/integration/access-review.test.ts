@@ -23,6 +23,17 @@ test("reject invalid review decisions and target types", () => {
   form.set("decision", "APPROVED");
   form.set("kind", "role");
   assert.equal(parseReview(form), null);
+  // Reversal (expected already decided) requires an internal reason.
+  form.set("kind", "teacher");
+  form.set("expected", "APPROVED");
+  form.set("decision", "REJECTED");
+  assert.equal(parseReview(form), null);
+  form.set("reason", "Moved to another school");
+  assert.deepEqual(parseReview(form), {
+    kind: "teacher", id: "applicant", expected: "APPROVED", decision: "REJECTED", reason: "Moved to another school",
+  });
+  form.set("reason", "x".repeat(501));
+  assert.equal(parseReview(form), null);
 });
 
 test("teacher access needs a verified account, active role and approval independent of provider", () => {
@@ -72,7 +83,7 @@ test("migration pauses legacy access; administrator decisions gate reads and per
     assert.equal(await getStudentSubjectPage("s", "math"), null);
     assert.equal(await getStudentAssessmentPage("s", "exam"), null);
     assert.equal((await getStudentDashboard("s")).stats.enrolled, 0);
-    const approval = { kind: "teacher", expected: "PENDING", id: "t", decision: "APPROVED" } as const;
+    const approval = { kind: "teacher", expected: "PENDING", id: "t", decision: "APPROVED", reason: null } as const;
     await assert.rejects(reviewAccess(prisma, "t", approval), /Administrator/);
     await reviewAccess(prisma, "a", approval);
     assert.deepEqual(academicRoles(await teacher()), ["teacher"]);
@@ -107,14 +118,30 @@ test("migration pauses legacy access; administrator decisions gate reads and per
     } });
     assert.deepEqual((await getUpcomingDeadlines("s", now)).map(item => item.id), ["next-week"]);
     assert.equal(await getStudentSubjectPage("t", "math"), null);
-    await reviewAccess(prisma, "a", { ...enrollment, expected: "APPROVED", decision: "REJECTED" });
+    await reviewAccess(prisma, "a", { ...enrollment, expected: "APPROVED", decision: "REJECTED", reason: "Schedule conflict" });
     assert.equal(await getStudentSubjectPage("s", "math"), null);
     assert.deepEqual(await getUpcomingDeadlines("s", now), []);
-    await reviewAccess(prisma, "a", { ...approval, expected: "APPROVED", decision: "REJECTED" });
+    // Reassign-first: the approved teacher still owns Math, so reversal is blocked.
+    await assert.rejects(
+      reviewAccess(prisma, "a", { ...approval, expected: "APPROVED", decision: "REJECTED", reason: "Moved" }),
+      /Reassign subjects first/);
+    await prisma.user.create({ data: {
+      id: "t2", name: "Teacher Two", email: "t2@example.org", emailVerified: true,
+      role: "teacher", teacherReview: "APPROVED",
+    } });
+    await prisma.subject.update({ where: { id: "math" }, data: { teacherId: "t2" } });
+    await reviewAccess(prisma, "a", { ...approval, expected: "APPROVED", decision: "REJECTED", reason: "Moved to another school" });
     assert.deepEqual(academicRoles(await teacher()), []);
-    const history = await prisma.accessDecision.findMany();
+    const history = await prisma.auditEvent.findMany({ orderBy: { createdAt: "asc" } });
     assert.equal(history.length, 4);
-    assert.ok(history.every(row => row.reviewerId === "a"));
+    assert.ok(history.every(row => row.actorId === "a"));
+    assert.deepEqual(history.map(row => row.action).sort(),
+      ["ENROLLMENT_APPROVED", "ENROLLMENT_REJECTED", "TEACHER_APPROVED", "TEACHER_REJECTED"]);
+    const enrollmentReversal = history.find(row => row.action === "ENROLLMENT_REJECTED");
+    assert.equal(enrollmentReversal?.reason, "Schedule conflict");
+    assert.deepEqual(enrollmentReversal?.before, { reviewStatus: "APPROVED" });
+    assert.deepEqual(enrollmentReversal?.after, { reviewStatus: "REJECTED" });
+    assert.equal(await prisma.accessDecision.count(), 0); // OPEN-3: legacy table frozen, no new writes
     assert.equal(await prisma.enrollment.count(), 1);
     assert.equal((await prisma.submission.findUniqueOrThrow({ where: { id: "work" } })).content, "Original answer");
     assert.equal(Number((await prisma.termGrade.findUniqueOrThrow({ where: { id: "grade" } })).finalGrade), 85);

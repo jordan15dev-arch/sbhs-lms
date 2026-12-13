@@ -37,7 +37,7 @@ npx prisma migrate deploy
 npm run dev
 ```
 
-Open `http://localhost:3000` and sign up. Email verification is required, so configure Resend before creating an account. A new account has no academic role until it chooses Student at `/onboarding/role` or requests Teacher review. Teacher access and subject enrollment are then approved by an administrator at `/dashboard/admin`.
+Open `http://localhost:3000` and sign up. Email verification is required, so configure Resend before creating an account. A new account has no academic role until it chooses Student at `/onboarding/role` or requests Teacher review. Teacher access and subject enrollment are then approved by an administrator at `/admin`.
 
 Optional local sample data (never run against production):
 

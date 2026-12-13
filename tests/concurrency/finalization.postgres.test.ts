@@ -168,7 +168,8 @@ test("PostgreSQL finalization", async t => {
             } });
             op = async () => {
               await reviewAccess(prisma, "admin", { kind: "enrollment", id: row.id,
-                expected: approval ? "PENDING" : "APPROVED", decision: approval ? "APPROVED" : "REJECTED" });
+                expected: approval ? "PENDING" : "APPROVED", decision: approval ? "APPROVED" : "REJECTED",
+                reason: approval ? null : "Concurrency race fixture reversal" });
               return { ok: true };
             };
             break;

@@ -40,6 +40,7 @@ export default async function DashboardLayout({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DashboardNav
               showTeaching={roles.includes("teacher") || roles.includes("admin")}
+              showAdmin={roles.includes("admin")}
             />
 
             <Link

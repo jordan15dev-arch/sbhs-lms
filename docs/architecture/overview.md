@@ -60,7 +60,7 @@ Next.js 16 conventions used here: dynamic route `params` are Promises, session-g
 | Route | Audience | Notes |
 | --- | --- | --- |
 | `/dashboard` | Any academic role | Redirects to student, then teacher, then admin. |
-| `/dashboard/admin` | Admin | Review queue plus decision history. |
+| `/admin` | Admin | Unified workspace: paged review queues, users, subjects, audit history. |
 | `/dashboard/teacher` | Approved teacher or admin | Owned subjects and term status. |
 | `/dashboard/teacher/subjects/[subjectId]` | Subject manager | Redirects to the selected/current term. |
 | `/dashboard/teacher/subjects/[subjectId]/terms/[term]` | Subject manager | Modules, weights, curriculum panel, exam, finalization. |
@@ -91,14 +91,14 @@ User (Better Auth identity, role, teacherReview)
  │         ├── Assessment (subjectTermId)
  │         │    └── Submission (assessmentId, studentId, status, score)
  │         └── TermGrade (subjectTermId, studentId, frozen percentages)
- └── AccessDecision                    administrative history snapshot
+ └── AuditEvent (+ legacy AccessDecision, frozen) administrative history
 ```
 
 ### Key models and constraints
 
 | Model | Important fields | Uniqueness / integrity |
 | --- | --- | --- |
-| `User` | `role`, `emailVerified`, `teacherReview`, `banned`, `banExpires` | Better Auth tables; role is comma-separated text. |
+| `User` | `role`, `emailVerified`, `teacherReview`, `banned`, `banExpires` | Better Auth tables; `role` is a single value (`student`/`teacher`/`admin`) since migration `20261210140100` normalized legacy comma-separated strings (ADR 0001 OPEN-1). |
 | `Subject` | `teacherId`, `published`, `gradeLevel`, `juniorHighWorkflow` | One teacher; `gradeLevel` defaults to `GRADE_10` and is a catalog label only; workflow flag defaults false. |
 | `Module` | `subjectId`, `term`, `position` | `@@unique([subjectId, term, position])`; position trigger 1–18. |
 | `Lesson` | `moduleId`, `position`, markdown `content` | `@@unique([moduleId, position])`. |
@@ -109,7 +109,8 @@ User (Better Auth identity, role, teacherReview)
 | `Submission` | `status`, `submittedAt`, `score`, `feedback` | `@@unique([assessmentId, studentId])`; score non-negative; upper bound checked in action. |
 | `TermGrade` | four category percentages, `finalGrade`, `weights` JSON | `@@unique([subjectTermId, studentId])`; insert-only snapshots. |
 | `CurriculumSlot` | `(moduleId, kind)`, `published`, `required`, lesson or assessment target | Composite primary key; target unique; compatibility enforced by SQL. |
-| `AccessDecision` | reviewer/target snapshots, subject snapshot, decision, time | Append-only through the application; no update or delete path. |
+| `AccessDecision` | reviewer/target snapshots, subject snapshot, decision, time | Legacy, frozen: rows copied once into `AuditEvent` (migration `20261210140000`); no new writes. |
+| `AuditEvent` | actor/target/subject snapshots, `AuditAction`, internal reason, before/after JSON, time | Append-only unified administrator record (ADR 0001 §5); one row per administrator action, written in the same transaction where the domain layer owns the change. |
 
 ### Database-only guarantees
 
@@ -132,7 +133,7 @@ Authorization is repeated at several layers. A failure at any layer denies the o
 4. **Transaction re-check** — academic writes call `withTermTransaction`, which locks the term, then re-reads the subject owner and the actor's role under `FOR SHARE`. Submission writes also lock the approved enrollment row under `FOR SHARE`, so a withdrawal or rejection cannot commit in the middle of a write.
 5. **Finalization guard** — `withWritableTerm` rejects writes when the term is already finalized. The same term row lock orders this check against finalization.
 
-Administrative approval is itself transactional: `reviewAccess()` locks the reviewer and, for enrollment decisions, the subject; re-reads the reviewer as an admin; requires the expected prior status; updates the target; and appends an `AccessDecision` with snapshotted labels. This prevents two reviewers from silently overwriting each other and preserves a history that survives later account or subject changes.
+Administrative approval is itself transactional: `reviewAccess()` locks the reviewer and, for enrollment decisions, the subject; re-reads the reviewer as an admin; requires the expected prior status; updates the target; and appends an `AuditEvent` with snapshotted labels, before/after state and any reversal reason. This prevents two reviewers from silently overwriting each other and preserves a history that survives later account or subject changes. The same record kind covers role grants (`changeUserRole`), subject create/reassign/publish (`src/lib/lms/admin-domain.ts`) and the Better Auth admin powers — ban/unban, impersonate/stop, session revoke, password set, user create/update/delete (`src/server/auth/admin-audit-plugin.ts` hooks plus database-hook guards). `/admin/set-role` is a disabled path, so role changes always take the audited transaction; the last active administrator cannot be demoted, banned, or deleted, and a teacher cannot leave the teacher role while owning subjects.
 
 ## 7. Transaction and locking guarantees
 

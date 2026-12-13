@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { admin } from "better-auth/plugins";
+import { adminAc, userAc } from "better-auth/plugins/admin/access";
+import type { PrismaClient } from "@/generated/prisma/client";
+import type {
+  adminAuditPlugin as AdminAuditPluginType,
+  sbhsDatabaseHooks as SbhsDatabaseHooksType,
+} from "@/server/auth/admin-audit-plugin";
+
+// Spike findings (Better Auth 1.7.28, verified by this suite):
+// - Custom-plugin before/after hooks fire on handler-dispatched calls.
+// - The WeakMap snapshot stash keyed by ctx.context survives from before to
+//   after (asserted via USER_BANNED before/after below).
+// - databaseHooks receive the endpoint context (path/body), so the
+//   remove-user guard can throw a descriptive APIError.
+// - `/admin/set-role` under disabledPaths answers 404 through the handler.
+// The prisma singleton is imported dynamically AFTER DATABASE_URL points at
+// PGlite (before hook) so no test poisons it with a placeholder URL.
+
+const PASSWORD = "Password123!";
+const ORIGIN = "http://localhost:3000";
+
+type AdminPathToAction = typeof import("@/server/auth/admin-audit-plugin")["adminPathToAction"];
+
+function buildTestAuth(
+  prismaClient: PrismaClient,
+  hooks: typeof SbhsDatabaseHooksType,
+  plugin: typeof AdminAuditPluginType,
+) {
+  return betterAuth({
+    baseURL: ORIGIN,
+    secret: "test-secret-for-admin-audit-hooks-0123456789",
+    database: prismaAdapter(prismaClient, { provider: "postgresql" }),
+    emailAndPassword: { enabled: true, requireEmailVerification: false },
+    disabledPaths: ["/admin/set-role"],
+    databaseHooks: hooks,
+    plugins: [
+      admin({
+        defaultRole: "student",
+        adminRoles: ["admin"],
+        roles: { teacher: userAc, student: userAc, admin: adminAc },
+      }),
+      plugin,
+    ],
+  });
+}
+
+let prisma: PrismaClient;
+let mapPath: AdminPathToAction;
+type DatabaseHooks = typeof import("@/server/auth/admin-audit-plugin")["sbhsDatabaseHooks"];
+let databaseHooks: DatabaseHooks;
+let stopServer: () => Promise<void>;
+let closeDb: () => Promise<void>;
+let instance: ReturnType<typeof buildTestAuth>;
+let admin1: { id: string };
+let admin2: { id: string };
+let student1: { id: string };
+let teacher1: { id: string };
+let clean1: { id: string };
+let adminCookie: string;
+let studentCookie: string;
+
+before(async () => {
+  const db = await PGlite.create();
+  const server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 10 });
+  await server.start();
+  stopServer = () => server.stop();
+  closeDb = () => db.close();
+  // This test file runs in its own Node test process. Never use the configured database.
+  process.env.DATABASE_URL = `postgresql://postgres@${server.getServerConn()}/postgres`;
+  prisma = (await import("@/server/db/prisma")).prisma;
+  const plugin = await import("@/server/auth/admin-audit-plugin");
+  mapPath = plugin.adminPathToAction;
+  databaseHooks = plugin.sbhsDatabaseHooks;
+
+  const directory = "prisma/migrations";
+  const migrations = (await readdir(directory, { withFileTypes: true }))
+    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  for (const migration of migrations) {
+    await db.exec(await readFile(`${directory}/${migration}/migration.sql`, "utf8"));
+  }
+
+  instance = buildTestAuth(prisma, plugin.sbhsDatabaseHooks, plugin.adminAuditPlugin);
+
+  admin1 = await signUp("admin1@example.org");
+  admin2 = await signUp("admin2@example.org");
+  student1 = await signUp("student1@example.org");
+  teacher1 = await signUp("teacher1@example.org");
+  clean1 = await signUp("clean1@example.org");
+  await prisma.user.update({ where: { id: admin1.id }, data: { role: "admin", emailVerified: true } });
+  await prisma.user.update({ where: { id: admin2.id }, data: { role: "admin", emailVerified: true } });
+  await prisma.user.update({ where: { id: student1.id }, data: { role: "student", emailVerified: true } });
+  await prisma.user.update({ where: { id: teacher1.id }, data: { role: "teacher", teacherReview: "APPROVED", emailVerified: true } });
+  await prisma.user.update({ where: { id: clean1.id }, data: { role: "student", emailVerified: true } });
+  await prisma.subject.create({ data: { id: "subT", title: "Math", teacherId: teacher1.id } });
+  adminCookie = await cookieFor("admin1@example.org");
+  studentCookie = await cookieFor("student1@example.org");
+});
+
+after(async () => {
+  await prisma.$disconnect();
+  await stopServer();
+  await closeDb();
+});
+
+async function signUp(email: string) {
+  const result = await instance.api.signUpEmail({ body: { email, name: email, password: PASSWORD } });
+  return result.user;
+}
+
+async function cookieFor(email: string) {
+  const response = await instance.handler(new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN },
+    body: JSON.stringify({ email, password: PASSWORD }),
+  }));
+  assert.equal(response.status, 200);
+  const pairs = response.headers.getSetCookie()
+    .filter(c => c.startsWith("better-auth.session_token="))
+    .map(c => c.split(";")[0]);
+  assert.ok(pairs.length, "session cookie issued");
+  return pairs.join("; ");
+}
+
+async function post(path: string, cookie: string, body: unknown) {
+  return instance.handler(new Request(`${ORIGIN}/api/auth${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN, cookie },
+    body: JSON.stringify(body),
+  }));
+}
+
+const audits = (action: string) =>
+  prisma.auditEvent.findMany({ where: { action: action as never }, orderBy: { createdAt: "asc" } });
+
+test("admin path mapping covers every audited endpoint", () => {
+  assert.equal(mapPath("/admin/ban-user"), "USER_BANNED");
+  assert.equal(mapPath("/admin/unban-user"), "USER_UNBANNED");
+  assert.equal(mapPath("/admin/remove-user"), "USER_DELETED");
+  assert.equal(mapPath("/admin/impersonate-user"), "IMPERSONATED");
+  assert.equal(mapPath("/admin/stop-impersonating"), "IMPERSONATION_STOPPED");
+  assert.equal(mapPath("/admin/revoke-user-session"), "SESSION_REVOKED");
+  assert.equal(mapPath("/admin/revoke-user-sessions"), "SESSIONS_REVOKED");
+  assert.equal(mapPath("/admin/set-user-password"), "PASSWORD_SET");
+  assert.equal(mapPath("/admin/create-user"), "USER_CREATED");
+  assert.equal(mapPath("/admin/update-user"), "USER_UPDATED");
+  assert.equal(mapPath("/sign-in/email"), null);
+});
+
+test("production auth config disables the bare set-role endpoint", async () => {
+  const { auth } = await import("@/server/auth/auth");
+  const options = (auth as unknown as { options: { disabledPaths?: string[] } }).options;
+  assert.ok(options.disabledPaths?.includes("/admin/set-role"));
+});
+
+test("admin endpoints are audited and guarded end to end", async () => {
+  // Ban: audited with before/after snapshot (spike proof for the stash).
+  const ban = await post("/admin/ban-user", adminCookie, { userId: student1.id, banReason: "Test" });
+  assert.equal(ban.status, 200);
+  const banAudits = await audits("USER_BANNED");
+  assert.equal(banAudits.length, 1);
+  assert.equal(banAudits[0].actorId, admin1.id);
+  assert.equal(banAudits[0].targetId, student1.id);
+  assert.deepEqual(banAudits[0].before, {
+    id: student1.id, name: "student1@example.org", email: "student1@example.org",
+    role: "student", teacherReview: null, banned: false, banReason: null, banExpires: null, emailVerified: true,
+  });
+  assert.equal((banAudits[0].after as { banned?: unknown })?.banned, true);
+
+  // Failed ban (non-admin actor) writes no audit.
+  const forbidden = await post("/admin/ban-user", studentCookie, { userId: admin1.id });
+  assert.ok([401, 403].includes(forbidden.status), `expected auth failure, got ${forbidden.status}`); // sessions revoked by ban → 401
+  assert.equal((await audits("USER_BANNED")).length, 1);
+
+  // Unban + set-password (no secret material in the audit row).
+  assert.equal((await post("/admin/unban-user", adminCookie, { userId: student1.id })).status, 200);
+  assert.equal((await audits("USER_UNBANNED")).length, 1);
+  const newPassword = "N3wPassword456!";
+  assert.equal((await post("/admin/set-user-password", adminCookie, { userId: student1.id, newPassword })).status, 200);
+  const pwAudits = await audits("PASSWORD_SET");
+  assert.equal(pwAudits.length, 1);
+  assert.ok(!JSON.stringify(pwAudits[0]).includes(newPassword));
+
+  // Role smuggle via update-user is rejected before the endpoint runs.
+  const smuggle = await post("/admin/update-user", adminCookie, { userId: student1.id, data: { role: "admin" } });
+  assert.equal(smuggle.status, 400);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: student1.id } })).role, "student");
+  assert.equal((await audits("USER_UPDATED")).length, 0);
+
+  // Bare set-role endpoint is disabled.
+  assert.equal((await post("/admin/set-role", adminCookie, { userId: student1.id, role: "admin" })).status, 404);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: student1.id } })).role, "student");
+
+  // Guarded delete: teacher with subjects blocked, clean user deletable.
+  const blocked = await post("/admin/remove-user", adminCookie, { userId: teacher1.id });
+  assert.equal(blocked.status, 400);
+  assert.match(await blocked.text(), /cannot be deleted yet/);
+  assert.ok(await prisma.user.findUnique({ where: { id: teacher1.id } }));
+  assert.equal((await audits("USER_DELETED")).length, 0);
+  assert.equal((await post("/admin/remove-user", adminCookie, { userId: clean1.id })).status, 200);
+  const delAudits = await audits("USER_DELETED");
+  assert.equal(delAudits.length, 1);
+  assert.equal(delAudits[0].targetId, clean1.id);
+  assert.equal(await prisma.user.findUnique({ where: { id: clean1.id } }), null);
+
+  // Create-user with role teacher: audited grant also approves the review.
+  const created = await post("/admin/create-user", adminCookie, {
+    email: "newteacher@example.org", name: "New Teacher", password: PASSWORD, role: "teacher",
+  });
+  assert.equal(created.status, 200);
+  const newTeacher = await prisma.user.findUniqueOrThrow({ where: { email: "newteacher@example.org" } });
+  assert.equal(newTeacher.role, "teacher");
+  assert.equal(newTeacher.teacherReview, "APPROVED");
+  const createAudits = await audits("USER_CREATED");
+  assert.equal(createAudits.length, 1);
+  assert.equal((createAudits[0].after as { teacherReview?: unknown })?.teacherReview, "APPROVED");
+
+  // Impersonate + stop: both audited, actor stays the admin.
+  const impersonated = await post("/admin/impersonate-user", adminCookie, { userId: student1.id });
+  assert.ok(impersonated.status === 200, `impersonate failed: ${impersonated.status} ${await impersonated.text()}`);
+  const impAudits = await audits("IMPERSONATED");
+  assert.equal(impAudits.length, 1);
+  assert.equal(impAudits[0].actorId, admin1.id);
+  assert.equal(impAudits[0].targetId, student1.id);
+  const jar = new Map<string, string>();
+  for (const cookie of impersonated.headers.getSetCookie()) {
+    const pair = cookie.split(";")[0];
+    jar.set(pair.split("=")[0], pair); // last wins, like a browser cookie jar
+  }
+  const allCookies = [...jar.values()].join("; ");
+  assert.ok(allCookies.includes("admin_session"), "admin session cookie issued");
+  const stopped = await post("/admin/stop-impersonating", allCookies, {});
+  assert.ok(stopped.status === 200, `stop failed: ${stopped.status} ${await stopped.text()}`);
+  const stopAudits = await audits("IMPERSONATION_STOPPED");
+  assert.equal(stopAudits.length, 1);
+  assert.equal(stopAudits[0].actorId, admin1.id);
+
+  // Last-admin guard on the endpoint path, sequentially deterministic:
+  // admin1 bans admin2 (allowed, one admin remains), then the database-hook
+  // guard refuses to ban/demote the now-last active administrator admin1.
+  // (True concurrent cross-bans serialize on the session advisory lock in
+  // production Postgres; PGlite's socket server multiplexes all connections
+  // onto one backend session — verified by pid probe — so session locks
+  // cannot block there and concurrency is not asserted in this harness.)
+  assert.equal((await post("/admin/ban-user", adminCookie, { userId: admin2.id })).status, 200);
+  await assert.rejects(
+    databaseHooks.user.update.before(
+      { banned: true },
+      { path: "/admin/ban-user", body: { userId: admin1.id } },
+    ),
+    /last active administrator/,
+  );
+  const admins = await prisma.user.findMany({ where: { role: "admin" } });
+  assert.equal(admins.filter(u => u.emailVerified && !u.banned).length, 1);
+});

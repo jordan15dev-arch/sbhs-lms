@@ -117,7 +117,15 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                 ) : null}
 
                 <CardFooter className="justify-between gap-2">
-                  {status ? (
+                  {status === "REJECTED" ? (
+                  <>
+                    <Badge variant="secondary">Request rejected</Badge>
+                    <form action={enrollInSubject}>
+                      <input type="hidden" name="subjectId" value={subject.id} />
+                      <EnrollButton label="Request again" />
+                    </form>
+                  </>
+                ) : status ? (
                     <Badge variant="secondary">{{ APPROVED: "Enrolled", PENDING: "Awaiting approval", REJECTED: "Request rejected" }[status]}</Badge>
                   ) : isStudent ? (
                     <form action={enrollInSubject}>

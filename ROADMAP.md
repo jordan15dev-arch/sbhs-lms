@@ -34,7 +34,7 @@ These were listed in the original implementation plan as follow-ups. They are no
 
 ## Operational prerequisites before real classroom use
 
-1. An administrator approves teacher requests and subject enrollments at `/dashboard/admin`. Pending records grant no academic access.
+1. An administrator approves teacher requests and subject enrollments at `/admin`. Pending records grant no academic access.
 2. Each subject that must use Grade 10 curriculum rules is explicitly designated. No title or role inference is performed.
 3. Each term has 18 numbered modules with all six component slots mapped, at least one published and required slot per module, and a term exam; only then can readiness be confirmed.
 4. Production email (`RESEND_API_KEY`, `EMAIL_FROM`) is configured if verification and password reset must work.

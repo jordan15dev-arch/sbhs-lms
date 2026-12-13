@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/server/auth/auth";
 import { prisma } from "@/server/db/prisma";
-import { onboardingChange } from "@/lib/roles";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -18,21 +17,32 @@ export async function chooseRole(formData: FormData): Promise<void> {
     redirect("/auth/sign-in?redirectTo=/onboarding/role");
   }
 
-  const change = onboardingChange(formData.get("role"));
-  if (!change || !session.user.emailVerified) {
+  const choice = formData.get("role");
+  if ((choice !== "student" && choice !== "teacher") || !session.user.emailVerified) {
     redirect("/onboarding/role");
   }
 
-  await prisma.user.updateMany({
-    where: {
-      id: session.user.id, emailVerified: true, teacherReview: null,
-      OR: change.teacherReview ? [{ role: null }, { role: "teacher" }] : [{ role: null }]
-    },
-    data: change
-  });
+  // ADR 0001 §3 re-request: a REJECTED teacher request may re-apply (back to
+  // PENDING) or choose Student. PENDING/APPROVED accounts never reach here
+  // (the page parks or redirects them), and the guards below keep it so.
+  const openRequest = { OR: [{ teacherReview: null }, { teacherReview: "REJECTED" as const }] };
+  const noRoleYet = { OR: [{ role: null }, { role: "teacher" }] };
+  const result = choice === "student"
+    ? await prisma.user.updateMany({
+        where: { id: session.user.id, emailVerified: true, AND: [openRequest, noRoleYet] },
+        data: { role: "student", teacherReview: null }
+      })
+    : await prisma.user.updateMany({
+        where: { id: session.user.id, emailVerified: true, AND: [openRequest, noRoleYet] },
+        data: { teacherReview: "PENDING" }
+      });
+
+  if (!result.count) {
+    redirect("/onboarding/role");
+  }
 
   revalidatePath("/home", "layout");
-  redirect(change.teacherReview ? "/onboarding/role" : "/home");
+  redirect(choice === "teacher" ? "/onboarding/role" : "/home");
 }
 
 export async function resendVerification() {

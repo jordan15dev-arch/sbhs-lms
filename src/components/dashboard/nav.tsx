@@ -9,7 +9,10 @@ import { cn } from "@/lib/utils";
  * Section nav for the dashboard shell. Highlighting the current route needs
  * the pathname, so this is the one client piece of the layout.
  */
-export function DashboardNav({ showTeaching }: { showTeaching: boolean }) {
+export function DashboardNav({ showTeaching, showAdmin = false }: {
+  showTeaching: boolean;
+  showAdmin?: boolean;
+}) {
   const pathname = usePathname();
 
   const links = [
@@ -19,6 +22,10 @@ export function DashboardNav({ showTeaching }: { showTeaching: boolean }) {
 
   if (showTeaching) {
     links.push({ href: "/teacher", label: "Teaching" });
+  }
+
+  if (showAdmin) {
+    links.push({ href: "/admin", label: "Administration" });
   }
 
   return (

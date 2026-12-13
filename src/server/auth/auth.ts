@@ -15,6 +15,7 @@ import { render } from "react-email";
 import { Resend } from "resend";
 import { ResetPasswordEmail } from "@/components/auth/email/reset-password";
 import { prisma } from "@/server/db/prisma";
+import { adminAuditPlugin, sbhsDatabaseHooks } from "./admin-audit-plugin";
 
 /** App name shown in the outgoing auth emails. */
 const EMAIL_APP_NAME = "SBHS LMS";
@@ -188,21 +189,12 @@ export const auth = betterAuth({
   },
   // Self-registered users start with no role; `app/onboarding/role` asks for
   // teacher/student. Only an admin (or scripts/set-role.ts) can grant "admin".
-  databaseHooks: {
-    user: {
-      create: {
-        before: async (user, ctx) => {
-          // The admin plugin below stamps every new user with `defaultRole`.
-          // Keep that only for users created through the admin API — clear it
-          // for sign-ups so onboarding can ask for the role.
-          if (ctx?.path === "/admin/create-user") {
-            return;
-          }
-          return { data: { role: null } };
-        },
-      },
-    },
-  },
+  // Update/delete hooks carry the ADR 0001 guards (admin-audit-plugin.ts).
+  databaseHooks: sbhsDatabaseHooks,
+  // Role changes go through the audited domain transaction (changeUserRole),
+  // never the bare Better Auth endpoint (ADR 0001 §3). Server-side
+  // `auth.api.setRole` dispatch is unused by this app.
+  disabledPaths: ["/admin/set-role"],
   plugins: [
     username(),
     magicLink({
@@ -224,5 +216,6 @@ export const auth = betterAuth({
         admin: adminAc,
       },
     }),
+    adminAuditPlugin,
   ],
 });

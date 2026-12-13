@@ -51,7 +51,7 @@ export function Admin({ className, hideNav, path, view }: AdminProps) {
       ) : contributedView ? (
         <contributedView.component />
       ) : (
-        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
+        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-none border border-dashed p-8 text-center">
           <ShieldAlertIcon className="size-8 text-muted-foreground" />
           <div className="flex flex-col gap-1">
             <h2 className="font-medium">{localization.unknownView}</h2>

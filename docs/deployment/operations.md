@@ -210,7 +210,7 @@ No UAT sign-off is recorded. The automated suites do not prove browser behavior,
 
 | Item | Action | Evidence status |
 | --- | --- | --- |
-| Teacher and enrollment approvals | Review at `/dashboard/admin`. The last recorded state had 6 teacher accounts and 13 enrollments pending; verify current counts before acting. | Pending |
+| Teacher and enrollment approvals | Review at `/admin`. The last recorded state had 6 teacher accounts and 13 enrollments pending; verify current counts before acting. | Pending |
 | Grade 10 designation | Use the explicit manager action; no title inference occurs. | Pending |
 | Module and slot mapping | 18 numbered modules per term, six slots each, at least one published and required slot per module. | Pending |
 | Term exam and readiness | Create the single term exam, set the opening time and due date, then confirm readiness. | Pending |

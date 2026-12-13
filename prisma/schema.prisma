@@ -38,8 +38,9 @@ model User {
   memberships Member[]
   invitations Invitation[]
 
-  // LMS domain: subjects taught vs. subjects taken. A user may hold both
-  // roles, so these are independent of `role`.
+  // LMS domain: subjects taught vs. subjects taken. Single role per ADR
+  // 0001 (student XOR teacher XOR admin), so these are independent of
+  // `role`.
   subjects          Subject[]
   enrollments       Enrollment[]
   submissions       Submission[] @relation("SubmissionStudent")
@@ -262,7 +263,8 @@ enum ReviewStatus {
 }
 
 // Snapshot identifiers and labels so later account or subject changes cannot
-// erase the administrative decision.
+// erase the administrative decision. Frozen legacy (ADR 0001 OPEN-3): copied
+// once into AuditEvent by migration, no new writes.
 model AccessDecision {
   id          String       @id @default(cuid())
   reviewerId  String
@@ -275,6 +277,50 @@ model AccessDecision {
   decidedAt   DateTime     @default(now())
 
   @@index([decidedAt])
+}
+
+enum AuditAction {
+  TEACHER_APPROVED
+  TEACHER_REJECTED
+  ENROLLMENT_APPROVED
+  ENROLLMENT_REJECTED
+  ROLE_CHANGED
+  USER_CREATED
+  USER_UPDATED
+  USER_BANNED
+  USER_UNBANNED
+  USER_DELETED
+  SESSION_REVOKED
+  SESSIONS_REVOKED
+  PASSWORD_SET
+  IMPERSONATED
+  IMPERSONATION_STOPPED
+  SUBJECT_CREATED
+  SUBJECT_TEACHER_REASSIGNED
+  SUBJECT_PUBLISHED
+}
+
+// Unified append-only record of an administrator action (ADR 0001 §5):
+// actor/target/subject are email/title snapshots so history survives later
+// account or subject changes; `reason` is internal-only; before/after carry
+// the sanitized state change (never secrets).
+model AuditEvent {
+  id        String      @id @default(cuid())
+  actorId   String
+  actor     String
+  action    AuditAction
+  targetId  String?
+  target    String?
+  subjectId String?
+  subject   String?
+  reason    String?
+  before    Json?
+  after     Json?
+  createdAt DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([targetId])
+  @@index([actorId])
 }
 
 model LessonProgress {

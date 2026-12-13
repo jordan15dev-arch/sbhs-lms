@@ -1,59 +1,191 @@
 import Link from "next/link";
 import { connection } from "next/server";
+
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Empty, EmptyDescription, EmptyHeader, EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Pager } from "@/components/lms/admin/pager";
+import { ReviewDecision } from "@/components/lms/admin/review-decision";
+import { formatDateTime } from "@/lib/lms/format";
 import { academicPageSession } from "@/lib/lms/access";
-import { prisma } from "@/server/db/prisma";
-import { parseRoles } from "@/lib/roles";
-import type { ReviewStatus } from "@/generated/prisma/client";
-import { decideAccess } from "./actions";
+import {
+  enrollmentQueue, isQueueStatus, parsePage, pendingCounts, teacherQueue,
+  type QueueStatus,
+} from "@/lib/lms/admin-queries";
+import { cn } from "@/lib/utils";
 
 export const instant = false;
 
-function ReviewRow({ kind, id, label, status }: {
-  kind: "teacher" | "enrollment"; id: string; label: string; status: ReviewStatus | null;
-}) {
-  return <li className="flex flex-wrap items-center justify-between gap-2 border-b py-2">
-    <span>{label} · {status ?? "PENDING"}</span>
-    <form action={decideAccess} className="flex gap-2" aria-label={`Review ${label}`}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="kind" value={kind} />
-      <input type="hidden" name="expected" value={status ?? ""} />
-      {status !== "APPROVED" && <Button type="submit" name="decision" value="APPROVED">Approve</Button>}
-      {status !== "REJECTED" && <Button type="submit" variant="outline" name="decision" value="REJECTED">Reject</Button>}
-    </form>
-  </li>;
-}
+const chip = (active: boolean) => cn(
+  "inline-flex h-8 items-center gap-1.5 rounded-none border px-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring",
+  active
+    ? "border-primary bg-primary text-primary-foreground"
+    : "border-input bg-background hover:bg-muted",
+);
 
-export default async function AdminDashboardPage() {
+const STATUS_OPTIONS: { value: QueueStatus; label: string }[] = [
+  { value: "PENDING", label: "Pending" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "ALL", label: "All" },
+];
+
+export default async function AdminReviewsPage({ searchParams }: PageProps<"/admin">) {
   await connection();
   await academicPageSession(["admin"]);
-  const [candidates, enrollments, history] = await Promise.all([
-    prisma.user.findMany({
-      where: { OR: [{ teacherReview: { not: null } }, { role: { contains: "teacher" } }] },
-      select: { id: true, role: true, email: true, teacherReview: true },
-      orderBy: { email: "asc" }
-    }),
-    prisma.enrollment.findMany({
-      include: { student: { select: { email: true } }, subject: { select: { title: true } } },
-      orderBy: { enrolledAt: "desc" }
-    }),
-    prisma.accessDecision.findMany({ orderBy: { decidedAt: "desc" } })
-  ]);
-  const teachers = candidates.filter(user => user.teacherReview || parseRoles(user.role).includes("teacher"));
-  return <main className="space-y-6">
-    <header><h1>Academic access reviews</h1><Link href="/admin/users" className="underline">Manage users and roles</Link></header>
-    <section><h2>Teacher access</h2>
-      {!teachers.length && <p>No teacher requests.</p>}
-      <ul>{teachers.map(user => <ReviewRow key={user.id} id={user.id} kind="teacher" label={user.email} status={user.teacherReview} />)}</ul>
-    </section>
-    <section><h2>Subject enrollments</h2>
-      {!enrollments.length && <p>No enrollment requests.</p>}
-      <ul>{enrollments.map(row => <ReviewRow key={row.id} id={row.id} kind="enrollment"
-        label={`${row.student.email} — ${row.subject.title}`} status={row.reviewStatus} />)}</ul>
-    </section>
-    <section><h2>Approval history</h2>
-      {!history.length && <p>No decisions yet.</p>}
-      <ol>{history.map(row => <li key={row.id}>{row.decidedAt.toISOString()} · {row.reviewer} · {row.decision} · {row.target} · {row.subject ?? "Teacher access"}</li>)}</ol>
-    </section>
-  </main>;
+  const params = await searchParams;
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const queue = first(params.queue) === "enrollments" ? "enrollments" : "teachers";
+  const status: QueueStatus = isQueueStatus(first(params.status)) ? (first(params.status) as QueueStatus) : "PENDING";
+  const q = first(params.q)?.trim() ?? "";
+  const page = parsePage(first(params.page));
+
+  const hrefFor = (overrides: { queue?: string; status?: QueueStatus; q?: string; page?: number }) => {
+    const next = new URLSearchParams();
+    const nq = overrides.queue ?? queue;
+    const ns = overrides.status ?? status;
+    const nquery = overrides.q ?? q;
+    const np = overrides.page ?? 1;
+    if (nq !== "teachers") next.set("queue", nq);
+    next.set("status", ns);
+    if (nquery) next.set("q", nquery);
+    if (np > 1) next.set("page", String(np));
+    return `/admin?${next.toString()}`;
+  };
+
+  const counts = await pendingCounts();
+  const data = queue === "teachers"
+    ? await teacherQueue({ page, status, q })
+    : await enrollmentQueue({ page, status, q });
+  const isPendingEmpty = !data.rows.length && status === "PENDING" && !q;
+
+  return (
+    <main className="space-y-4">
+      <header className="space-y-1">
+        <h1 className="text-xl font-medium">Reviews</h1>
+        <p className="text-sm text-muted-foreground">
+          Decide requests one by one, oldest pending first. Reversing a decision asks for a reason
+          kept in the admin record.
+        </p>
+      </header>
+
+      <nav aria-label="Review queue" className="flex flex-wrap gap-2">
+        <Link href={hrefFor({ queue: "teachers", page: 1 })} aria-current={queue === "teachers" ? "page" : undefined} className={chip(queue === "teachers")}>
+          Teacher requests <span className="tabular-nums">{counts.teachers}</span>
+        </Link>
+        <Link href={hrefFor({ queue: "enrollments", page: 1 })} aria-current={queue === "enrollments" ? "page" : undefined} className={chip(queue === "enrollments")}>
+          Enrollments <span className="tabular-nums">{counts.enrollments}</span>
+        </Link>
+      </nav>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Filter by decision status" className="flex flex-wrap gap-2">
+          {STATUS_OPTIONS.map(option => (
+            <Link
+              key={option.value}
+              href={hrefFor({ status: option.value, page: 1 })}
+              aria-current={status === option.value ? "page" : undefined}
+              className={chip(status === option.value)}
+            >
+              {option.label} <span className="tabular-nums">{data.counts[option.value]}</span>
+            </Link>
+          ))}
+        </nav>
+        <form action="/admin" className="flex items-center gap-2" role="search">
+          <input type="hidden" name="queue" value={queue} />
+          <input type="hidden" name="status" value={status} />
+          <Input
+            name="q"
+            defaultValue={q}
+            aria-label="Search by name, email, or subject"
+            placeholder="Search name, email, subject…"
+            className="w-56"
+          />
+          <Button type="submit" variant="outline">Search</Button>
+          {q ? (
+            <Link href={hrefFor({ q: "", page: 1 })} className="text-sm underline underline-offset-4">
+              Clear
+            </Link>
+          ) : null}
+        </form>
+      </div>
+
+      {data.rows.length ? (
+        <>
+          <ul>
+            {queue === "teachers" ? (
+              (data.rows as Awaited<ReturnType<typeof teacherQueue>>["rows"]).map(row => (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{row.name}</p>
+                    <p className="text-sm text-muted-foreground">{row.email}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Requested {formatDateTime(row.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="outline">{row.teacherReview ?? "PENDING"}</Badge>
+                    <ReviewDecision
+                      kind="teacher"
+                      id={row.id}
+                      label={`${row.name} (${row.email})`}
+                      status={row.teacherReview}
+                    />
+                  </div>
+                </li>
+              ))
+            ) : (
+              (data.rows as Awaited<ReturnType<typeof enrollmentQueue>>["rows"]).map(row => (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{row.student.name} — {row.subject.title}</p>
+                    <p className="text-sm text-muted-foreground">{row.student.email}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Requested {formatDateTime(row.enrolledAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="outline">{row.reviewStatus}</Badge>
+                    <ReviewDecision
+                      kind="enrollment"
+                      id={row.id}
+                      label={`${row.student.name} (${row.student.email}) in ${row.subject.title}`}
+                      status={row.reviewStatus}
+                    />
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+          <Pager
+            page={data.page}
+            pageCount={data.pageCount}
+            total={data.total}
+            label="Review pages"
+            makeHref={next => hrefFor({ page: next })}
+          />
+        </>
+      ) : (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>
+              {q
+                ? `No results for “${q}”`
+                : isPendingEmpty
+                  ? queue === "teachers" ? "No pending teacher requests" : "No pending enrollments"
+                  : "Nothing here"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {q
+                ? "Try a different name, email, or subject."
+                : "New requests will appear here, oldest first."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+    </main>
+  );
 }

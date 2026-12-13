@@ -38,6 +38,8 @@ This directory is the entry point for current SBHS-LMS documentation. Start with
 | [PROGRESS.md](../PROGRESS.md) | Dated implementation, verification, migration, deployment and outstanding evidence. | Current record |
 | [ROADMAP.md](../ROADMAP.md) | Priority status, preserved original acceptance criteria and deferred requirements. | Current plan |
 | [AGENTS.md](../AGENTS.md) | Rules for coding agents, including restrictions on historical records and database use. | Current |
+| [glossary.md](glossary.md) | Canonical domain terms (roles, requests, decisions, audit, guardrails). | Current |
+| [decisions/0001-unified-admin-domain-model.md](decisions/0001-unified-admin-domain-model.md) | ADR 0001: unified admin scope, single role, one audited path, unified audit event, guarded delete, bootstrap/last-admin rules. Accepted; implemented 2026-12-10 (migrations applied to the configured DB; code deployment pending). | Accepted · Implemented |
 
 ## Status vocabulary
 

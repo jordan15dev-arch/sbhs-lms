@@ -1,0 +1,186 @@
+import type { AuditAction, GradeLevel, ReviewStatus } from "@/generated/prisma/client";
+import { prisma } from "@/server/db/prisma";
+import { academicRoles } from "@/lib/roles";
+
+export const PAGE_SIZE = 20;
+
+export type QueueStatus = ReviewStatus | "ALL";
+
+export const AUDIT_ACTION_VALUES: AuditAction[] = [
+  "TEACHER_APPROVED", "TEACHER_REJECTED", "ENROLLMENT_APPROVED", "ENROLLMENT_REJECTED",
+  "ROLE_CHANGED", "USER_CREATED", "USER_UPDATED", "USER_BANNED", "USER_UNBANNED",
+  "USER_DELETED", "SESSION_REVOKED", "SESSIONS_REVOKED", "PASSWORD_SET",
+  "IMPERSONATED", "IMPERSONATION_STOPPED", "SUBJECT_CREATED",
+  "SUBJECT_TEACHER_REASSIGNED", "SUBJECT_PUBLISHED",
+];
+
+export function isQueueStatus(value: string | undefined): value is QueueStatus {
+  return value === "PENDING" || value === "APPROVED" || value === "REJECTED" || value === "ALL";
+}
+
+export function parsePage(value: string | undefined): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+function contains(value: string) {
+  return { contains: value, mode: "insensitive" as const };
+}
+
+export type Paged<T> = { rows: T[]; total: number; page: number; pageCount: number };
+
+function paginate<T>(rows: T[], total: number, page: number): Paged<T> {
+  return { rows, total, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+}
+
+/**
+ * Teacher-request queue. Candidates hold a teacherReview or the teacher role
+ * (post-migration single role); status filters on teacherReview, with the
+ * default PENDING view oldest-first for triage.
+ */
+export async function teacherQueue(input: { page: number; status: QueueStatus; q: string }) {
+  const candidates = {
+    OR: [{ teacherReview: { not: null } }, { role: "teacher" }],
+  };
+  const search = input.q
+    ? { OR: [{ name: contains(input.q) }, { email: contains(input.q) }] }
+    : {};
+  const base = { AND: [candidates, search] };
+  const countWhere = (s: "PENDING" | "APPROVED" | "REJECTED") => ({ AND: [base, { teacherReview: s }] });
+  const [pendingCount, approvedCount, rejectedCount, allCount] = await Promise.all([
+    prisma.user.count({ where: countWhere("PENDING") }),
+    prisma.user.count({ where: countWhere("APPROVED") }),
+    prisma.user.count({ where: countWhere("REJECTED") }),
+    prisma.user.count({ where: base }),
+  ]);
+  const counts: Record<QueueStatus, number> = {
+    PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount, ALL: allCount,
+  };
+  const total = input.status === "ALL" ? allCount : counts[input.status];
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(input.page, pageCount);
+  const rows = await prisma.user.findMany({
+    where: { AND: [base, ...(input.status === "ALL" ? [] : [{ teacherReview: input.status }])] },
+    select: { id: true, name: true, email: true, role: true, teacherReview: true, createdAt: true },
+    orderBy: input.status === "PENDING" ? { createdAt: "asc" } : { updatedAt: "desc" },
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+  });
+  return { ...paginate(rows, total, page), counts };
+}
+
+/** Enrollment-request queue, pending oldest-first by default. */
+export async function enrollmentQueue(input: { page: number; status: QueueStatus; q: string }) {
+  const search = input.q
+    ? {
+        OR: [
+          { student: { OR: [{ name: contains(input.q) }, { email: contains(input.q) }] } },
+          { subject: { title: contains(input.q) } },
+        ],
+      }
+    : {};
+  const base = search;
+  const countWhere = (s: "PENDING" | "APPROVED" | "REJECTED") => ({ AND: [base, { reviewStatus: s }] });
+  const [pendingCount, approvedCount, rejectedCount, allCount] = await Promise.all([
+    prisma.enrollment.count({ where: countWhere("PENDING") }),
+    prisma.enrollment.count({ where: countWhere("APPROVED") }),
+    prisma.enrollment.count({ where: countWhere("REJECTED") }),
+    prisma.enrollment.count({ where: base }),
+  ]);
+  const counts: Record<QueueStatus, number> = {
+    PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount, ALL: allCount,
+  };
+  const total = input.status === "ALL" ? allCount : counts[input.status];
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(input.page, pageCount);
+  const rows = await prisma.enrollment.findMany({
+    where: { AND: [base, ...(input.status === "ALL" ? [] : [{ reviewStatus: input.status }])] },
+    include: {
+      student: { select: { id: true, name: true, email: true } },
+      subject: { select: { id: true, title: true } },
+    },
+    orderBy: input.status === "PENDING" ? { enrolledAt: "asc" } : { enrolledAt: "desc" },
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+  });
+  return { ...paginate(rows, total, page), counts };
+}
+
+export async function pendingCounts() {
+  const [teachers, enrollments] = await Promise.all([
+    prisma.user.count({ where: { teacherReview: "PENDING" } }),
+    prisma.enrollment.count({ where: { reviewStatus: "PENDING" } }),
+  ]);
+  return { teachers, enrollments };
+}
+
+/** Unified audit history, newest first, filterable by action and text. */
+export async function auditHistory(input: { page: number; q: string; action: AuditAction | null }) {
+  const where = {
+    ...(input.action ? { action: input.action } : {}),
+    ...(input.q
+      ? {
+          OR: [
+            { actor: contains(input.q) },
+            { target: contains(input.q) },
+            { subject: contains(input.q) },
+          ],
+        }
+      : {}),
+  };
+  const total = await prisma.auditEvent.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(input.page, pageCount);
+  const rows = await prisma.auditEvent.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+  });
+  return paginate(rows, total, page);
+}
+
+export type AdminSubjectRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  gradeLevel: GradeLevel;
+  published: boolean;
+  teacherId: string;
+  teacherName: string;
+  teacherEmail: string;
+  enrollmentCount: number;
+};
+
+export async function adminSubjects(): Promise<AdminSubjectRow[]> {
+  const subjects = await prisma.subject.findMany({
+    orderBy: [{ gradeLevel: "asc" }, { title: "asc" }],
+    include: {
+      teacher: { select: { name: true, email: true } },
+      _count: { select: { enrollments: true } },
+    },
+  });
+  return subjects.map(subject => ({
+    id: subject.id,
+    title: subject.title,
+    description: subject.description,
+    gradeLevel: subject.gradeLevel,
+    published: subject.published,
+    teacherId: subject.teacherId,
+    teacherName: subject.teacher.name,
+    teacherEmail: subject.teacher.email,
+    enrollmentCount: subject._count.enrollments,
+  }));
+}
+
+/** Teachers eligible for subject assignment: effective teacher authority only. */
+export async function approvedTeachers() {
+  const teachers = await prisma.user.findMany({
+    where: { role: "teacher" },
+    select: { id: true, name: true, email: true, role: true, emailVerified: true, teacherReview: true, banned: true, banExpires: true },
+    orderBy: { name: "asc" },
+  });
+  return teachers
+    .filter(teacher => academicRoles(teacher).includes("teacher"))
+    .map(({ id, name, email }) => ({ id, name, email }));
+}

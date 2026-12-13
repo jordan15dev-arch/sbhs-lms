@@ -17,7 +17,7 @@ import {
 import { auth } from "@/server/auth/auth";
 import { getQueryClient } from "@/lib/query-client";
 
-import { academicRoles } from "@/lib/roles";
+import { academicRoles, onboardingGate } from "@/lib/roles";
 import { prisma } from "@/server/db/prisma";
 import { chooseRole, resendVerification } from "./actions";
 
@@ -53,8 +53,9 @@ export default async function OnboardingRolePage({ searchParams }: PageProps<"/o
     </form>;
   }
   if (user.banned && (!user.banExpires || user.banExpires > new Date())) return <p>Account suspended.</p>;
-  if (user.teacherReview) return <div className="space-y-3 p-6">
-    <p>{user.teacherReview === "PENDING" ? "Teacher access is awaiting administrator approval." : "Contact an administrator about your teacher access."}</p>
+  const gate = onboardingGate(user);
+  if (gate.parked === "PENDING") return <div className="space-y-3 p-6">
+    <p>Teacher access is awaiting administrator approval.</p>
     <Link href="/auth/sign-out" className="underline">Sign out</Link>
   </div>;
 
@@ -66,6 +67,11 @@ export default async function OnboardingRolePage({ searchParams }: PageProps<"/o
           <p className="text-muted-foreground">
             Student subject enrollment and teacher access require administrator approval.
           </p>
+          {user.teacherReview === "REJECTED" ? (
+            <p className="text-muted-foreground">
+              Your teacher request was not approved. You can request teacher approval again or continue as a student.
+            </p>
+          ) : null}
         </div>
 
         <form action={chooseRole} className="grid w-full gap-4 sm:grid-cols-2">

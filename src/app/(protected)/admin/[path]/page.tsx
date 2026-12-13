@@ -2,7 +2,6 @@ import { viewPaths } from "@better-auth-ui/core";
 import { ensureSessionServer } from "@better-auth-ui/core/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -54,28 +53,9 @@ export default async function AdminPage({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <div className="w-full max-w-5xl mx-auto p-4 md:p-6">
-        {/* The admin panel has no layout header of its own — mirror the
-            dashboard's sign-out so admins can leave without the back button. */}
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <Link
-            className="text-sm underline underline-offset-4"
-            href="/home"
-          >
-            Dashboard
-          </Link>
-          <Link className="text-sm underline" href="/admin">Academic access reviews</Link>
-
-          <Link
-            className="text-sm underline underline-offset-4"
-            href="/auth/sign-out"
-          >
-            Sign Out
-          </Link>
-        </div>
-
-        <Admin path={path} />
-      </div>
+      <main>
+        <Admin path={path} hideNav />
+      </main>
     </HydrationBoundary>
   );
 }

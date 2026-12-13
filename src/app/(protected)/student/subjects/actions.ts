@@ -7,10 +7,12 @@ import { academicPageSession } from "@/lib/lms/access";
 import { prisma } from "@/server/db/prisma";
 
 /**
- * Request review for a published subject; retries never change a decision.
+ * Request review for a published subject.
  *
- * Idempotent thanks to @@unique([studentId, subjectId]) — the upsert just
- * returns the existing enrollment when they click twice.
+ * Idempotent thanks to @@unique([studentId, subjectId]): a PENDING or
+ * APPROVED enrollment is returned unchanged on retry. A REJECTED request
+ * re-requests (ADR 0001 §3): it returns to PENDING for a fresh decision,
+ * guarded so a racing decision is never overwritten.
  */
 export async function enrollInSubject(formData: FormData): Promise<void> {
   const session = await academicPageSession(["student"]);
@@ -31,16 +33,26 @@ export async function enrollInSubject(formData: FormData): Promise<void> {
     redirect("/student/subjects?notice=unavailable");
   }
 
-  await prisma.enrollment.upsert({
+  const existing = await prisma.enrollment.findUnique({
     where: {
       studentId_subjectId: {
         studentId: session.user.id,
         subjectId: subject.id
       }
     },
-    create: { studentId: session.user.id, subjectId: subject.id },
-    update: {}
+    select: { id: true, reviewStatus: true }
   });
+
+  if (!existing) {
+    await prisma.enrollment.create({
+      data: { studentId: session.user.id, subjectId: subject.id }
+    });
+  } else if (existing.reviewStatus === "REJECTED") {
+    await prisma.enrollment.updateMany({
+      where: { id: existing.id, reviewStatus: "REJECTED" },
+      data: { reviewStatus: "PENDING", enrolledAt: new Date() }
+    });
+  }
 
   revalidatePath("/student");
   redirect("/student/subjects");

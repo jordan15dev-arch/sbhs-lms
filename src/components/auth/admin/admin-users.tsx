@@ -19,7 +19,6 @@ import {
   revokeAdminUserSessionOptions,
   revokeAdminUserSessionsOptions,
   setAdminUserPasswordOptions,
-  setAdminUserRoleOptions,
   unbanAdminUserOptions,
   updateAdminUserOptions,
   adminPlugin
@@ -57,6 +56,8 @@ import {
 } from "lucide-react"
 import { type SubmitEvent, useEffect, useMemo, useState } from "react"
 import { UserAvatar } from "@/components/auth/user/user-avatar"
+import { changeRoleAction } from "@/app/(protected)/admin/actions"
+import { singleRole, type AppRole } from "@/lib/roles"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -449,7 +450,7 @@ export function AdminUsers({
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-lg border">
+          <div className="overflow-hidden rounded-none border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -645,7 +646,7 @@ function AdminState({
   title: string
 }) {
   return (
-    <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
+    <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-none border border-dashed p-8 text-center">
       <span className="text-muted-foreground [&>svg]:size-8">{icon}</span>
       <div className="flex flex-col gap-1">
         <h2 className="font-medium">{title}</h2>
@@ -691,7 +692,7 @@ function UserRowsSkeleton() {
 
 function UserTableSkeleton() {
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="overflow-hidden rounded-none border">
       <Table>
         <TableBody>
           <UserRowsSkeleton />
@@ -1056,6 +1057,7 @@ function UserInspector({
   }, [open, userId, resetUserIdCopy])
 
   const [banReason, setBanReason] = useState("")
+  const [roleError, setRoleError] = useState<string | null>(null)
   const [banDuration, setBanDuration] = useState("")
   const banDurationSeconds = getBanDurationSeconds(banDuration)
   const [passwordOpen, setPasswordOpen] = useState(false)
@@ -1074,9 +1076,6 @@ function UserInspector({
     if (!open) updateUser.reset()
   }, [open, updateUser.reset])
 
-  const setRoleMutation = useMutation(
-    setAdminUserRoleOptions(auth.authClient, actor?.user.id)
-  )
   const ban = useMutation(banAdminUserOptions(auth.authClient, actor?.user.id))
   const unban = useMutation(
     unbanAdminUserOptions(auth.authClient, actor?.user.id)
@@ -1107,6 +1106,19 @@ function UserInspector({
     },
     onSubmit: async ({ value }) => {
       if (!user) return
+      setRoleError(null)
+
+      // Role changes go through the audited domain action (ADR 0001 §3);
+      // the bare set-role endpoint is disabled server-side. Runs first so a
+      // guard failure (last administrator, reassign subjects first) stops
+      // the save with its message intact instead of half-applying.
+      const desiredRole = asAdminRoles(value.roles)[0] as AppRole | undefined
+      const currentRole = singleRole(
+        user.role,
+        (user as { teacherReview?: string | null }).teacherReview ?? null
+      )
+      const roleChanged =
+        canSetRole.data?.success && !isSelf && desiredRole && desiredRole !== currentRole
 
       const mutations: Promise<unknown>[] = []
       if (canUpdate.data?.success) {
@@ -1129,16 +1141,18 @@ function UserInspector({
           })
         )
       }
-      if (canSetRole.data?.success && !isSelf) {
-        mutations.push(
-          setRoleMutation.mutateAsync({
-            userId: user.id,
-            role: asAdminRoles(value.roles)
-          })
-        )
-      }
-
       try {
+        if (roleChanged) {
+          const result = await changeRoleAction({
+            targetId: user.id,
+            role: desiredRole,
+            expectedRole: currentRole
+          })
+          if (!result.ok) {
+            setRoleError(result.error)
+            return
+          }
+        }
         await Promise.all(mutations)
         onOpenChange(false)
       } catch {
@@ -1520,8 +1534,8 @@ function UserInspector({
                           ))}
                         </FieldGroup>
                         <FieldError>
-                          {getAdminErrorMessage(updateUser.error) ??
-                            getAdminErrorMessage(setRoleMutation.error)}
+                          {roleError ??
+                        getAdminErrorMessage(updateUser.error)}
                         </FieldError>
                       </section>
                       <Separator />
@@ -1687,7 +1701,6 @@ function UserInspector({
                               !name.trim() ||
                               !email.trim() ||
                               updateUser.isPending ||
-                              setRoleMutation.isPending ||
                               canUpdate.isPending ||
                               canSetRole.isPending ||
                               (!canUpdate.data?.success &&
@@ -1738,7 +1751,7 @@ function UserInspector({
                       </Button>
                       {sessions.data.sessions.map((item) => (
                         <div
-                          className="flex items-start justify-between gap-3 rounded-lg border p-3"
+                          className="flex items-start justify-between gap-3 rounded-none border p-3"
                           key={item.id}
                         >
                           <div className="min-w-0 text-sm">

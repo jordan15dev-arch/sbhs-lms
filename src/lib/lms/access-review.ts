@@ -1,11 +1,14 @@
 import { academicRoles, parseRoles } from "@/lib/roles";
-import { Prisma, type PrismaClient, type ReviewStatus } from "@/generated/prisma/client";
+import { Prisma, type AuditAction, type PrismaClient, type ReviewStatus } from "@/generated/prisma/client";
+import { MAX_AUDIT_REASON_LENGTH, lockActiveAdmins, lockAdminGuard, writeAuditEvent } from "@/lib/lms/admin-domain";
 
 export type AccessReview = {
   kind: "teacher" | "enrollment";
   id: string;
   expected: ReviewStatus | null;
   decision: "APPROVED" | "REJECTED";
+  /** Internal-only reason (ADR 0001 §3); required when reversing a decision. */
+  reason: string | null;
 };
 
 export function parseReview(form: FormData): AccessReview | null {
@@ -13,15 +16,26 @@ export function parseReview(form: FormData): AccessReview | null {
   const id = form.get("id");
   const expected = form.get("expected");
   const decision = form.get("decision");
+  const reason = form.get("reason");
   if ((kind !== "teacher" && kind !== "enrollment") || typeof id !== "string" || !id ||
       (expected !== "" && expected !== "PENDING" && expected !== "APPROVED" && expected !== "REJECTED") ||
       (decision !== "APPROVED" && decision !== "REJECTED") || expected === decision) return null;
-  return { kind, id, expected: expected || null, decision };
+  const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+  const reversal = expected === "APPROVED" || expected === "REJECTED";
+  if (trimmedReason.length > MAX_AUDIT_REASON_LENGTH) return null;
+  if (reversal && !trimmedReason) return null;
+  return { kind, id, expected: expected || null, decision, reason: trimmedReason || null };
 }
 
 /** Read the reviewer from the database inside the same transaction as the decision. */
 export async function reviewAccess(db: PrismaClient, reviewerId: string, review: AccessReview) {
+  const reason = review.reason?.trim() || null;
+  if ((review.expected === "APPROVED" || review.expected === "REJECTED") && !reason) {
+    throw new Error("A reason is required to reverse a decision.");
+  }
+  if (reason && reason.length > MAX_AUDIT_REASON_LENGTH) throw new Error("Reason is too long.");
   return db.$transaction(async tx => {
+    await lockAdminGuard(tx);
     if (review.kind === "enrollment") {
       // Order roster changes against the subject SHARE lock held through
       // finalization, including approvals of previously ineligible students.
@@ -35,16 +49,37 @@ export async function reviewAccess(db: PrismaClient, reviewerId: string, review:
     let target;
     let subject = null;
     let changed;
+    let action: AuditAction;
+    let before: Prisma.InputJsonValue;
+    let after: Prisma.InputJsonValue;
     if (review.kind === "teacher") {
       target = await tx.user.findUniqueOrThrow({ where: { id } });
       const roles = parseRoles(target.role);
       if (!target.teacherReview && !roles.includes("teacher")) throw new Error("No teacher request.");
-      const role = decision === "APPROVED" && !roles.includes("teacher")
-        ? [...roles, "teacher"].join(",") : target.role;
+      if (decision === "APPROVED" && academicRoles(target).includes("admin")) {
+        // Approval assigns the single teacher role — never demote the last
+        // active administrator out of the system (ADR 0001 §6).
+        const activeAdmins = await lockActiveAdmins(tx);
+        if (activeAdmins <= 1) {
+          throw new Error("Cannot approve a teacher request for the last active administrator.");
+        }
+      }
+      if (decision === "REJECTED" && expected === "APPROVED" && academicRoles(target).includes("teacher")) {
+        const owned = await tx.subject.count({ where: { teacherId: target.id } });
+        if (owned) {
+          throw new Error(
+            `Reassign subjects first: this teacher still owns ${owned} subject${owned === 1 ? "" : "s"}.`);
+        }
+      }
+      // Single role (ADR 0001 §2): approval assigns `teacher`, never appends.
+      const role = decision === "APPROVED" ? "teacher" : target.role;
       changed = await tx.user.updateMany({
         where: { id, role: target.role, teacherReview: expected },
         data: { role, teacherReview: decision }
       });
+      action = decision === "APPROVED" ? "TEACHER_APPROVED" : "TEACHER_REJECTED";
+      before = { role: target.role, teacherReview: expected };
+      after = { role, teacherReview: decision };
     } else {
       if (!expected) throw new Error("Missing enrollment status.");
       const enrollment = await tx.enrollment.findUniqueOrThrow({
@@ -55,11 +90,15 @@ export async function reviewAccess(db: PrismaClient, reviewerId: string, review:
       changed = await tx.enrollment.updateMany({
         where: { id, reviewStatus: expected }, data: { reviewStatus: decision }
       });
+      action = decision === "APPROVED" ? "ENROLLMENT_APPROVED" : "ENROLLMENT_REJECTED";
+      before = { reviewStatus: expected };
+      after = { reviewStatus: decision };
     }
     if (!changed.count) throw new Error("This request changed. Refresh before reviewing it again.");
-    await tx.accessDecision.create({ data: {
-      reviewerId, reviewer: actor.email, targetId: target.id, target: target.email,
-      subjectId: subject?.id, subject: subject?.title, decision
-    } });
+    await writeAuditEvent(tx, {
+      actorId: reviewerId, actorEmail: actor.email, action,
+      targetId: target.id, targetEmail: target.email,
+      subjectId: subject?.id, subjectTitle: subject?.title, reason, before, after
+    });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }

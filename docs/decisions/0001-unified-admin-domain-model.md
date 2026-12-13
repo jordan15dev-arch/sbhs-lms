@@ -1,0 +1,167 @@
+# ADR 0001 — One audited admin: unified scope, single role, unified audit event
+
+- **Status:** Accepted (grilling session, 2026-12-10). Implemented 2026-12-10 on the working branch; migrations applied to the configured database 2026-12-10 after a verified backup (application code not yet deployed). Plan: `docs/superpowers/plans/2026-12-10-unified-admin.md`; surface brief: `.impeccable/surfaces/src-app-protected-admin-page-tsx.md`.
+- **Deciders:** Product owner, via grill-with-docs interview (4 rounds, 16 decisions).
+- **Amends:** `ACC-02`, `ACC-03`, `ACC-04` in
+  [academic-workflows.md](../specifications/academic-workflows.md#acc--academic-access-and-authorization)
+  (amended in the same change that implements this ADR).
+
+## Context
+
+Admin today is two disconnected surfaces with contradictory domain rules
+(all statements verified in code, 2026-12-10):
+
+| Evidence | Contradiction |
+| --- | --- |
+| `/admin` (`admin/page.tsx`) approves teachers/enrollments via `reviewAccess()` and writes `AccessDecision` rows | `/admin/users` (`admin-users.tsx`, Better Auth) sets roles with **no** `AccessDecision`, and never sets `teacherReview`, so the domain silently denies access the UI claims to grant |
+| `src/components/providers.tsx:58` `allowMultipleRoles: false`; `admin-users.tsx:161` truncates `slice(0, 1)` | `roles.ts` parses comma-separated roles, `access-review.ts:42` **appends** `teacher` on approval, schema comment says a user "may hold both roles", tests use `admin,teacher`, and `scripts/set-role.ts` overwrites with one role |
+| `admin/page.tsx:21-22` shows Approve/Reject on every row | A granted teacher/enrollment can be flipped APPROVED↔REJECTED in one click, no confirmation, no reason; `AccessDecision` has no kind, previous-status or reason fields |
+| `admin/page.tsx:30-41` loads all teachers, enrollments and decisions unbounded; history prints raw UTC ISO strings (line 56) | No pending-first queue, search, filter or pagination; school time is `Asia/Manila` everywhere else |
+| `dashboard/nav.tsx` links Overview/Browse/Teaching only | No Admin link exists; admin-only accounts reach `/admin` only via the `/home` redirect |
+| `admin/layout.tsx` wraps with the academic shell, and `admin/[path]/page.tsx:57-76` adds a second shell + header (Dashboard / Academic access reviews / Sign Out) | `/admin/users` is double-shelled with duplicated sign-out |
+| `teacher/page.tsx:38` "Subjects are created from the admin panel" | No subject-creation UI exists anywhere; only `prisma/seed.ts` creates subjects |
+| `onboarding/role/actions.ts:27-31` requires `teacherReview: null` | A REJECTED teacher applicant cannot re-apply or choose Student — the account is parked at "Contact an administrator" |
+| `student/subjects/actions.ts:44` upserts REJECTED enrollments with `update: {}` | A rejected enrollment can never return to PENDING |
+| Schema cascades: `Subject.teacher` (201), `Enrollment.student/subject` (249-250), `Submission.student` (423), `TermGrade.student` (444) | Better Auth "Delete User" destroys subjects, submissions and grade snapshots, against the preserve-history rule |
+| Sign-up has no email-domain restriction and no school-ID field exists | Anyone can request Teacher; the review row shows only an email address to judge by |
+| Specs/ROADMAP say `/dashboard/admin` (`academic-workflows.md:39`) | Actual route is `/admin`; the stale path is documentation drift |
+| Better Auth `adminAc` excludes the `impersonate-admins` permission | Admins already **cannot** impersonate other admins server-side; students/teachers can be impersonated, and only `Session.impersonatedBy` records it |
+
+## Decision
+
+### 1. Scope — one admin, both surfaces, plus subjects
+
+The admin redesign covers **both** surfaces as one workspace —
+access reviews (`/admin`) and platform user management (`/admin/users`) —
+inside **one shell with section navigation: Reviews | Users | Subjects | History**.
+Landing is on Reviews with pending counts. The double shell on `/admin/users`
+goes away; the main nav gains an Admin link for admins (today there is none).
+Admin also **creates subjects** (title, an approved teacher assignment, grade
+level), resolving the false "created from the admin panel" claim by making it true.
+Exact creation-field set and publish/designation timing remain open (see below).
+
+### 2. People — everyday full admin, single role
+
+- The Administrator is an **everyday school role**, not break-glass: create
+  users, set roles, ban/unban, revoke sessions, set passwords, impersonate,
+  approve/reject teachers and enrollments, create/assign subjects.
+- **Exactly one role per person**: `student` XOR `teacher` XOR `admin`.
+  Teacher approval remains the separate `teacherReview` gate that must read
+  `APPROVED` for teacher authority to be *effective* (existing
+  `academicRoles()` derivation: verified email, not actively banned, and
+  teacher ⇒ `teacherReview = APPROVED`).
+- Identity evidence for approvals is **name + email, full stop** — the admin
+  recognises people out-of-band. No school-ID capture, no email-domain gate.
+  (Accepted risk, recorded below.)
+- Switching a teacher away to another role is **blocked until every subject
+  they own is reassigned** to an approved teacher. Promoting a student to
+  teacher ends their student access; their submissions and grade snapshots
+  are preserved untouched.
+
+### 3. Decisions — one audited path, deliberate reversals, re-request allowed
+
+- **One canonical path:** every role grant/change, wherever initiated in the
+  UI, goes through the same audited transaction as the Reviews screen.
+  No silent Better Auth `set-role` bypass (except §6 bootstrap).
+- Approving/rejecting a **pending** request stays one click. **Reversing** a
+  decided request requires confirmation and a recorded reason.
+- Reasons are **admin-internal**: stored in the audit record, never shown to
+  the applicant (who keeps seeing the generic status copy). No notification
+  system is introduced.
+- **Re-request is allowed.** A rejected teacher applicant may re-apply
+  (back to PENDING) or choose Student; a rejected enrollment re-request
+  returns to PENDING. Prior decisions remain in history. (Today both are
+  dead ends; building this is part of the work, not a restyle.)
+
+### 4. Dangerous powers — kept, guarded, audited
+
+- Impersonate (never admins — already permission-blocked), ban/unban,
+  revoke sessions and set-password **all stay**, and **every use writes an
+  audit record**.
+- **Guarded delete:** Delete User is refused when the person has subjects,
+  submissions or grades; otherwise it requires strong confirmation. Ban,
+  not delete, is the ordinary way to cut access. (This resolves the cascade
+  conflict without removing the capability the platform UI provides.)
+
+### 5. Audit — one unified event log
+
+- A **unified audit event** supersedes `AccessDecision` as the record of
+  admin action: actor, action, target, subject (when relevant), internal
+  reason, before/after, timestamp. Existing `AccessDecision` rows are
+  **preserved/migrated**, never deleted or rewritten.
+- `AccessDecision`'s defects are what force this: `decision` is the
+  `ReviewStatus` enum and cannot represent ban/impersonate/set-password/
+  subject-create; there is no kind, previous-status or reason field.
+- History is searchable/filterable by person, subject and action, and
+  timestamps display in `Asia/Manila` (stored UTC, as everywhere else).
+
+### 6. Bootstrap & lockout
+
+- `scripts/set-role.ts` remains the **sanctioned bootstrap exception**: the
+  only way to create the *first* admin, unaudited by necessity (nobody exists
+  to audit it). Documented as such; thereafter UI grants are audited (§3).
+- The system **refuses to demote, ban or delete the last active admin**.
+  Existing not-yourself guards in the users UI are necessary but not
+  sufficient (a second admin could still strand the system).
+
+### 7. Queue — paged, pending-first, no bulk
+
+Reviews are a **paged queue**: pending counts, search/filter, pagination,
+oldest-pending-first triage, one-by-one decisions (each keeps its
+expected-status optimistic guard). **No bulk approve/reject.**
+
+## Consequences
+
+Build work implied by this ADR — implemented 2026-12-10:
+
+1. Schema: unified audit event (+ migration preserving `AccessDecision`);
+   internal reason storage; single-role migration of any legacy
+   comma-separated `role` values (precedence rule: **open**, below).
+2. Domain: role changes routed through the audited path incl. the
+   reassign-subjects-first block; guarded-delete blocker check;
+   re-request transitions (REJECTED → PENDING, rejected teacher may choose
+   Student); last-admin guard.
+3. Server queries: paged, pending-first review queues (replacing the three
+   unbounded `findMany`s); audit history query with filters.
+4. UI (impeccable `shape` is the next step, Operate mode): one admin shell
+   and section nav, Admin link in `DashboardNav`, removal of the double
+   shell on `/admin/users`, square-cornered register styling per `DESIGN.md`
+   (the imported Better Auth users table/dialogs currently use `rounded-lg`
+   containers, against The Square-on-the-Primitive Rule), Manila-formatted
+   history, subject creation.
+5. Docs: amend ACC-02/03/04, fix the stale `/dashboard/admin` references,
+   and record the build in `PROGRESS.md` when it lands.
+
+## Accepted risks (chosen knowingly in the grilling)
+
+- **Name + email identity:** with open sign-up, a convincing stranger's
+  teacher request looks identical to a real teacher's until a human
+  recognises the name/email out-of-band. Mitigation is vigilance, not data.
+- **Everyday impersonation of students (minors):** retained as a support
+  power; accountability rests entirely on the audit record.
+- **Internal-only reasons:** rejected applicants learn outcomes without
+  explanations and may re-apply blindly; the school accepts the follow-up cost.
+
+## Open details — resolved in the shape step (2026-12-10)
+
+Recorded in the surface brief §7; builder must not re-decide:
+
+- **OPEN-1** Highest privilege wins: `admin > teacher (only if
+  teacherReview = APPROVED) > student > first parseable`; `teacherReview`
+  kept only when teacher survives, else cleared.
+- **OPEN-2** Draft minimal subjects: title, optional description,
+  gradeLevel (7–10, default 10), exactly one approved teacher; starts
+  unpublished (admin publishes later from the Subjects screen);
+  `juniorHighWorkflow` designated later via the subject workspace (CUR-04).
+- **OPEN-3** Copy once, legacy frozen: migration SQL copies
+  `AccessDecision` → `AuditEvent`; the legacy table stays read-only and new
+  writes go only to `AuditEvent`.
+- **OPEN-4** Block delete on any academic history: subjects, submissions
+  (as student or grader), TermGrades, finalized terms, and enrollments with
+  learning progress block; bare PENDING/REJECTED enrollments do not.
+
+## Glossary pointers
+
+Terms introduced or sharpened here are defined in [../glossary.md](../glossary.md):
+Administrator, Single role, Teacher request, Enrollment request, Reversal,
+Re-request, Guarded delete, Audit event, Bootstrap exception, Last active admin.
