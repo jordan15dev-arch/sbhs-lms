@@ -1,12 +1,12 @@
 # SBSH-LMS progress
 
-Last documentation update: **2026-12-09**. No application code changed in this update.
+Last documentation update: **2026-12-13** (production recovery from credential loss/P3005: cut over to the migrated December 8 recovery database at `fc6c942`; hardening roadmap Phase 0 — database inventory, recovery skill, AGENTS.md safety rules). Unified-admin migrations 11/12 remain undeployed in current production — see the 2026-12-13 log entry.
 
 This file records evidence, not intentions. Status labels:
 
 `Implemented` · `Automatically verified` · `Deployed` · `Manually verified` · `Pending operational configuration` · `Planned` · `Known limitation`
 
-“Deployed” refers to application revision `2274bb9`. Automated tests recorded here were **not rerun** during the documentation alignment; the results are the last recorded evidence.
+“Deployed” refers to application revision `2274bb9`. Automated tests recorded here were **not rerun** during the documentation alignment; the results are the last recorded evidence. **Superseding note (2026-12-13):** current production is revision `fc6c942` (deployment `dpl_GcFqGsDoUi8YarmSx5WDHvBQkTH1`) on the December 8 recovery database migrated to the 10-migration `fc6c942` schema — see the 2026-12-13 log entry and `docs/deployment/recovery-2026-12-13-p3005.md`.
 
 ## Current status
 
@@ -42,10 +42,27 @@ The original log did not date each run; the dates shown are the associated commi
 | `1e23626` | 2026-12-09 | Merge of `origin/main` Prisma Cloud setup; no migration file changed. |
 | `2274bb9` | 2026-12-09 | **Application revision promoted to production.** Adds the preview migration guard. |
 | `2258764` | 2026-12-09 | **Documentation commit** recording the deployment. It did not change application behavior. |
+| `fc6c942` (redeployed) | 2026-12-13 | **Production recovery cutover.** After the 2026-12-12 credential loss (original DB unreachable; wrong-database credential then caused P3005), production was restored from the Dec 8 dump into a dedicated recovery DB, migrated to this revision's 10 migrations, sessions wiped, and this revision redeployed unchanged (build: "No pending migrations"). Dec 10 DB preserved untouched as fallback. Full record: `docs/deployment/recovery-2026-12-13-p3005.md`. |
 
 At the start of this documentation update, local `HEAD` and remote `main` were both `2258764`; the new documentation changes are uncommitted. Production deploys from `main`. The custom-domain hostname is configured in Vercel but is not recorded in this repository, so it was not verified here.
 
 ## Dated implementation log
+
+### 2026-12-13 — Production recovery (credential loss + P3005) and hardening Phase 0
+
+- **Outage:** from 2026-12-12T21:37Z the production `DATABASE_URL` credential was rejected by the Prisma Postgres proxy ("credentials are incorrect"); sessions/sign-in failed behind `src/app/error.tsx`. No deployment or Vercel env change preceded it; the original database's credential (or the database) was removed Prisma-side. A replacement credential generated for the wrong database (the `cloud/` Course DB) then failed builds with P3005 (non-empty schema, no migration history).
+- **Recovery:** December 10 state restored into `sbhs-lms-prod` (preserved fallback: User 6, AccessDecision 24, content tables empty, 10 migrations), and — per owner preference — the December 8 dump restored into a separate recovery database and migrated with exactly the 5 pending `fc6c942` migrations (no destructive operations; teachers/enrollments reset to PENDING by design). All pre-existing record counts preserved (User 21, Subject 9, Module 12, Lesson 38, Enrollment 13, Assessment 15, Submission 5, TermGrade 2, 1 finalized term); sessions/verification wiped at cutover. Production cut over to the Dec 8 recovery DB at `fc6c942`; owner manually confirmed existing accounts recovered. Backups + hashes: `docs/deployment/recovery-2026-12-13-p3005.md`.
+- **Verified current production state:** schema = `fc6c942` 10 migrations (`prisma migrate status` up to date); roles student 8 / teacher 6 / admin 4 / no-role 3 (verified 7, banned 0); teacherReview PENDING 6; enrollments PENDING 13 awaiting admin re-approval; subjects 9 (8 published, all `GRADE_10`, none junior-high-designated yet). Unified-admin migrations 11/12 are **not** in current production (they exist only in the unreachable original DB's Dec 10 history; the preserved `sbhs-lms-prod` restore predates them at 10 migrations) and remain deferred until hardening completes.
+- **Hardening:** roadmap approved 2026-12-13 (`docs/deployment/hardening-roadmap-2026-12-13.md`); Phase 0 executed (database inventory, `database-recovery` skill, AGENTS.md database-safety rules, this entry). Phase 1 (automated encrypted daily backups) is planned in `docs/superpowers/plans/2026-12-13-daily-backups.md` and not yet implemented.
+
+### 2026-12-10 — Unified admin workspace (ADR 0001)
+
+- **Decision record:** `docs/decisions/0001-unified-admin-domain-model.md` + `docs/glossary.md` (grilling session; surface brief `.impeccable/surfaces/src-app-protected-admin-page-tsx.md`, confirmed).
+- **Schema:** migrations `20261210140000_unified_audit_event` (`AuditEvent` + one-time copy of `AccessDecision`; legacy table frozen) and `20261210140100_single_role_users` (legacy comma roles normalized: admin > approved-teacher > student > first parseable; `teacherReview` cleared unless teacher survives). Both replay cleanly from empty in the PGlite integration suites. **Applied to the configured persistent database on 2026-12-10** via manual `prisma migrate deploy` after a verified `pg_dump` backup (custom format, restore listing readable); pre-checks: 6 users, 24 `AccessDecision` rows, 0 comma-separated roles (normalization no-op on current data); post-checks: 24 `AuditEvent` rows copied, legacy table intact, 12/12 migrations applied. Application code is **not yet deployed** — production still runs the pre-ADR revision until the next deploy.
+- **Domain:** `reviewAccess` assigns the single `teacher` role (never appends), requires an internal reason to reverse a decision, and refuses to reverse a teacher who still owns subjects. New audited operations in `src/lib/lms/admin-domain.ts`: role changes (last-active-admin lock, reassign-first, optimistic guard), subject create (draft, approved teacher)/reassign/publish, guarded-delete blockers. Re-requests shipped: rejected teacher applicants may re-apply or choose Student; rejected enrollments return to `PENDING`.
+- **Auth layer:** `src/server/auth/admin-audit-plugin.ts` audits ban/unban, impersonate/stop, session revoke, password set, user create/update/delete via Better Auth hooks; database-hook guards enforce single-role normalization, last-admin, reassign-first, and guarded delete. `/admin/set-role` is disabled; the Users UI forks role changes to the audited domain action. Failed endpoint calls write no audit row; passwords/tokens are never logged.
+- **UI:** one `/admin` shell with Reviews | Users | Subjects | History (pending counts in nav), paged pending-first queues with search/status filters and reversal dialogs, subject creation/assignment/publish, Manila-formatted audit history, Administration link in the main nav, double shell on `/admin/users` removed, copied users UI swept to square corners.
+- **Verification (this change):** `npm test` 41 pass / 1 fail — the failure is the pre-existing `reset-password.test.ts` subject-string mismatch (“SBHS” vs “SBSH”), present before this change. `tsc --noEmit` clean; ESLint 0 errors on touched files (4 pre-existing warnings in the copied users component); impeccable detector `[]`. Production `next build` passed against a disposable PGlite database (all 12 migrations applied over the `pg` driver — Prisma CLI’s engine cannot connect to a PGlite socket server, so the `migrate deploy` step itself was exercised only via the same SQL replay in the integration suites; the configured remote `DATABASE_URL` was never used). A disposable local PostgreSQL 18 cluster (created for this verification, then removed) additionally proved: real-engine `prisma migrate deploy` applies all 12 migrations; concurrent cross-admin ban/demote races serialize on the admin advisory lock (exactly one winner, one active admin preserved, exactly one `USER_BANNED` audit row); and the PostgreSQL concurrency suite passed 51/51 (`npm run test:postgres`) with the advisory-lock-first review path. **Not run:** browser screenshots/UAT (the screenshot tool cannot carry an authenticated session, so visual verification is deferred to UAT). Finish review: initial disposition `fix` (five material fixes) → verdict pass scored four resolved and the atomicity fix partial under PGlite’s single-session socket server; the residual was then closed by the real-PostgreSQL proof above plus snapshot-after-lock ordering and bounded lock waits.
 
 ### 2026-12-09 — deployment and preview safety
 
@@ -107,8 +124,10 @@ At the start of this documentation update, local `HEAD` and remote `main` were b
 | `20261208000000_academic_access_review` | `ReviewStatus`, teacher review, enrollment review, `AccessDecision`. |
 | `20261208010000_add_assessment_accept_until` | Nullable `Assessment.acceptUntil`. |
 | `20261208020000_grade10_workflow` | Workflow flag, term readiness/start/schedule columns, `ComponentKind`, `CurriculumSlot`, position trigger. |
+| `20261210140000_unified_audit_event` | `AuditEvent` + `AuditAction`; one-time copy of `AccessDecision` rows (ADR 0001 OPEN-3). |
+| `20261210140100_single_role_users` | Normalize legacy comma-separated roles to a single role (ADR 0001 OPEN-1). |
 
-Eight application migrations exist. The last recorded persistent-database status is 8/8 applied. All remain unchanged; Git stores them as LF. The `cloud/migrations` directory is a separate Prisma Cloud service database and is not part of the application migration history.
+Ten application migrations existed before 2026-12-10; twelve exist now. The persistent database recorded 8/8 applied through 2026-12-09, then 10/12 when checked on 2026-12-10, and is now 12/12 after the manual migrate deploy above. All remain unchanged after landing; Git stores them as LF. The `cloud/migrations` directory is a separate Prisma Cloud service database and is not part of the application migration history. **2026-12-13 correction:** the original persistent DB above has been unreachable since 2026-12-12 (credential rejected; existence unknown). Current production is the Dec 8 recovery DB at **10/10** `fc6c942` migrations; the preserved `sbhs-lms-prod` restore also holds 10 (dump predates unification). Unified migrations 11/12 are therefore not present in any restored database — see `docs/deployment/database-inventory.md`.
 
 ## Verified backup and restoration
 
@@ -123,7 +142,7 @@ Earlier finalizations occurred before the finalization hardening. They could hav
 
 | Item | Status |
 | --- | --- |
-| Approve 6 teachers and 13 enrollments at `/dashboard/admin` | **Pending operational configuration**; numbers are the last recorded state, not verified current |
+| Approve 6 teachers and 13 enrollments at `/admin` | **Pending operational configuration**; numbers are the last recorded state, not verified current |
 | Designate Grade 10 subjects and map 18 modules × 6 slots per term | **Pending operational configuration** |
 | Confirm curriculum readiness and create/verify the term exam | **Pending operational configuration** |
 | Live browser UAT of cutoff field, curriculum panel, start-exam flow and approval flow | **Pending** |

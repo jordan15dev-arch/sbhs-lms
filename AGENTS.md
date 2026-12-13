@@ -37,3 +37,13 @@ Before the final response, run one reporting pass. If candidates remain, from th
 - Authorize academic reads and writes using trusted Student, Teacher, or Admin records, verified enrollment, and teacher assignment. Apply the same rules to password and Google sessions.
 - Keep finalization checks and academic writes in a shared transaction using `src/lib/lms/term-write.ts`. Finalized terms and grade snapshots must remain immutable.
 - `npm run build` runs `prisma migrate deploy` before `next build`. Only test the production build against a disposable database.
+
+## Database safety (mandatory)
+
+- Identify every database by schema profile (schemas, tables, enums, `_prisma_migrations`), never by Console/Vercel name alone. See `docs/deployment/database-inventory.md`. One Prisma project holds several look-alike databases (prod, preserved fallbacks, cloud service, auth-only); a wrong-database credential caused the 2026-12-13 P3005 outage.
+- Production credentials are owner-only break-glass access. Everyday development uses a dev database, never production. Rotate production credentials quarterly and immediately after suspected exposure: create new credential → verify → update env → deploy → delete old → confirm old fails. Never record credential values (or hashes of them) in repo, docs, chat, or logs.
+- Before any migration, restore, or cutover: verified backup with SHA-256 recorded, migration SQL inspected in full (destructive ops, status resets, unique-index risks), and a rollback path. Never `migrate reset`, `db push`, or `migrate resolve` without explicit owner consent for that exact action. Baselining a wrong database is data loss disguised as a fix.
+- P3005 means "non-empty schema, no migration history" — stop and prove which database you connected to; do not baseline past it.
+- Restores go only into a verified empty, distinct destination. After restore, wipe `Session`/`Verification` rows before cutover so stale cookies cannot resurrect old sign-ins. Never merge databases automatically or modify historical audit records (`AccessDecision`, finalized term snapshots).
+- Deploy code and its migrations together. Never apply migrations to the production database ahead of their code without a written, approved plan.
+- Follow the `database-recovery` skill (`.agents/skills/database-recovery/`) for credential loss, P3005, restore, cutover, and rollback work, and stop at its approval gates.
