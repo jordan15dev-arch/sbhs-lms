@@ -314,6 +314,14 @@ export function AdminUsers({
     table.setPageIndex(0)
   }
 
+  const clearUserFilters = () => {
+    table.setGlobalFilter("")
+    table.getColumn("status")?.setFilterValue(undefined)
+    table.setPageIndex(0)
+  }
+
+  const usersFiltered = Boolean(globalFilter.trim()) || status !== "all"
+
   const handleInspectorOpenChange = (open: boolean) => {
     if (open) return
     const closingUserId = selectedUserId
@@ -609,8 +617,22 @@ export function AdminUsers({
                         {localization.noUsers}
                       </strong>
                       <span className="text-muted-foreground">
-                        {localization.noUsersDescription}
+                        {usersFiltered
+                          ? "Try a different search or status filter."
+                          : localization.noUsersDescription}
                       </span>
+                      {usersFiltered ? (
+                        <div className="mt-3">
+                          <Button
+                            onClick={clearUserFilters}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                          >
+                            Clear filters
+                          </Button>
+                        </div>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 )}

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 
 import { Button } from "@/components/ui/button";
 import {
-  Empty, EmptyDescription, EmptyHeader, EmptyTitle,
+  Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import {
@@ -176,13 +176,30 @@ export default async function AdminHistoryPage({ searchParams }: {
       ) : (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>{q || action ? "No matching records" : "No decisions yet"}</EmptyTitle>
+            <EmptyTitle>
+              {q
+                ? `No matching records for “${q}”`
+                : action
+                  ? "No matching records"
+                  : "No administrator actions yet"}
+            </EmptyTitle>
             <EmptyDescription>
-              {q || action
+              {q && action
                 ? "Try a different search or action filter."
-                : "Administrator actions will be recorded here."}
+                : q
+                  ? "Try a different search."
+                  : action
+                    ? "Try a different action filter."
+                    : "Administrator actions will be recorded here."}
             </EmptyDescription>
           </EmptyHeader>
+          {q || action ? (
+            <EmptyContent>
+              <Link href="/admin/history" className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                Clear filters
+              </Link>
+            </EmptyContent>
+          ) : null}
         </Empty>
       )}
     </main>

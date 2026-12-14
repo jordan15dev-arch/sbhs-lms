@@ -3,7 +3,7 @@ import { connection } from "next/server";
 
 import { Button } from "@/components/ui/button";
 import {
-  Empty, EmptyDescription, EmptyHeader, EmptyTitle,
+  Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { adminNavChipClass } from "@/components/lms/admin/nav-chip";
@@ -65,7 +65,42 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
   const data = queue === "teachers"
     ? await teacherQueue({ page, status, q })
     : await enrollmentQueue({ page, status, q });
-  const isPendingEmpty = !data.rows.length && status === "PENDING" && !q;
+  // Contextual empty state (F19): name the actual situation and offer the
+  // obvious next step. Search empties clear the search; decided-status
+  // empties link back to the pending triage view; a clear pending queue
+  // links to the other queue when it still has waiting work.
+  const otherQueue = queue === "teachers"
+    ? { value: "enrollments", label: "enrollments", pending: counts.enrollments }
+    : { value: "teachers", label: "teacher requests", pending: counts.teachers };
+  const queueLabel = queue === "teachers" ? "teacher requests" : "enrollments";
+  let emptyTitle: string;
+  let emptyDescription: string;
+  let emptyAction: { href: string; label: string } | null = null;
+  if (q) {
+    emptyTitle = `No results for “${q}”`;
+    emptyDescription = "Try a different name, email, or subject.";
+    emptyAction = { href: hrefFor({ q: "", page: 1 }), label: "Clear search" };
+  } else if (status === "PENDING") {
+    emptyTitle = queue === "teachers" ? "No pending teacher requests" : "No pending enrollments";
+    emptyDescription = "New requests will appear here, oldest first.";
+    if (otherQueue.pending > 0) {
+      emptyAction = {
+        href: hrefFor({ queue: otherQueue.value, status: "PENDING", page: 1 }),
+        label: `Review ${otherQueue.label} (${otherQueue.pending} pending)`,
+      };
+    }
+  } else if (status === "APPROVED") {
+    emptyTitle = `No approved ${queueLabel} yet`;
+    emptyDescription = "Approved requests will appear here.";
+    emptyAction = { href: hrefFor({ status: "PENDING", page: 1 }), label: "View pending requests" };
+  } else if (status === "REJECTED") {
+    emptyTitle = `No rejected ${queueLabel} yet`;
+    emptyDescription = "Rejected requests will appear here.";
+    emptyAction = { href: hrefFor({ status: "PENDING", page: 1 }), label: "View pending requests" };
+  } else {
+    emptyTitle = `No ${queueLabel} yet`;
+    emptyDescription = "Requests will appear here, oldest first.";
+  }
 
   return (
     <main className="space-y-4">
@@ -179,19 +214,16 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
       ) : (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>
-              {q
-                ? `No results for “${q}”`
-                : isPendingEmpty
-                  ? queue === "teachers" ? "No pending teacher requests" : "No pending enrollments"
-                  : "Nothing here"}
-            </EmptyTitle>
-            <EmptyDescription>
-              {q
-                ? "Try a different name, email, or subject."
-                : "New requests will appear here, oldest first."}
-            </EmptyDescription>
+            <EmptyTitle>{emptyTitle}</EmptyTitle>
+            <EmptyDescription>{emptyDescription}</EmptyDescription>
           </EmptyHeader>
+          {emptyAction ? (
+            <EmptyContent>
+              <Link href={emptyAction.href} className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                {emptyAction.label}
+              </Link>
+            </EmptyContent>
+          ) : null}
         </Empty>
       )}
     </main>
