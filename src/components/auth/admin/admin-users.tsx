@@ -548,7 +548,7 @@ export function AdminUsers({
                       {localization.created}
                     </SortButton>
                   </TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead className="sticky right-0 z-10 bg-background">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -561,11 +561,16 @@ export function AdminUsers({
                       <TableRow key={row.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">
-                            <UserAvatar className="size-8" user={user} />
+                            <UserAvatar className="hidden size-8 shrink-0 sm:block" user={user} />
                             <div className="min-w-0">
                               <span className="block truncate font-medium">{user.name}</span>
                               <div className="truncate text-xs text-muted-foreground">
                                 {user.email}
+                              </div>
+                              <div className="mt-1 md:hidden">
+                                <Badge variant="outline">
+                                  {roleLabel(user.role ?? config.defaultRole)}
+                                </Badge>
                               </div>
                             </div>
                           </div>
@@ -585,7 +590,7 @@ export function AdminUsers({
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {formatAdminDate(user.createdAt)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="sticky right-0 bg-background">
                           {canGet.data?.success ? (
                             <Button
                               ref={(element) => {
@@ -759,7 +764,7 @@ function UserRowsSkeleton() {
       <TableCell className="hidden lg:table-cell">
         <Skeleton className="h-4 w-24" />
       </TableCell>
-      <TableCell>
+      <TableCell className="sticky right-0 bg-background">
         <Skeleton className="h-7 w-16" />
       </TableCell>
     </TableRow>

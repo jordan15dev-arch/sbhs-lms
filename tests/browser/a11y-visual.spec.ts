@@ -48,7 +48,7 @@ test("admin pages: axe scan, screenshots, no page-level horizontal overflow", as
   }
 });
 
-test("primary controls meet the 24px minimum target size", async ({ page }) => {
+test("primary controls meet the 24px minimum target size", async ({ page }, testInfo) => {
   await loginAsAdmin(page);
   const sectionLink = page.getByRole("link", { name: /Users/ }).first();
   const sectionBox = await sectionLink.boundingBox();
@@ -67,6 +67,18 @@ test("primary controls meet the 24px minimum target size", async ({ page }) => {
   const manageBox = await manage.boundingBox();
   expect(manageBox?.height).toBeGreaterThanOrEqual(24);
   expect(manageBox?.width).toBeGreaterThanOrEqual(24);
+  // The Actions column is sticky: Manage stays inside the viewport without
+  // sideways scrolling on narrow screens (critique F3 regression check).
+  const viewport = page.viewportSize();
+  if (viewport && manageBox) {
+    expect(manageBox.x + manageBox.width).toBeLessThanOrEqual(viewport.width + 1);
+  }
+  if (testInfo.project.name === "mobile") {
+    // Role is hidden as a column below md; the badge under the email must
+    // carry it instead (critique F18).
+    const row = page.locator("tr", { hasText: PHASE5_EMAILS.student1 });
+    await expect(row.getByText("Student", { exact: true }).first()).toBeVisible();
+  }
 });
 
 test("200% zoom simulation keeps toolbar and controls usable", async ({ page }, testInfo) => {
