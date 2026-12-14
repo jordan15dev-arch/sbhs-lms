@@ -27,8 +27,17 @@ export function AccountStatusBadge({
   banned: boolean | null | undefined;
   children: ReactNode;
 }) {
+  // Banned keeps the destructive tint fill (the text label carries the
+  // meaning), but the text is foreground, not destructive: axe measured
+  // red-on-red-tint at 3.6:1, below the WCAG AA 4.5:1 floor for 12px
+  // text, and no tint light enough to pass keeps the red text legible.
   return (
-    <Badge variant={banned ? "destructive" : "secondary"}>{children}</Badge>
+    <Badge
+      variant={banned ? "destructive" : "secondary"}
+      className={banned ? "text-foreground" : undefined}
+    >
+      {children}
+    </Badge>
   );
 }
 
