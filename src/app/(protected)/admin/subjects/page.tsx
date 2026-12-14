@@ -20,7 +20,7 @@ export default async function AdminSubjectsPage() {
   const [subjects, teachers] = await Promise.all([adminSubjects(), approvedTeachers()]);
 
   return (
-    <main className="space-y-6">
+    <main id="main-content" className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-xl font-medium">Subjects</h1>
         <p className="text-sm text-muted-foreground">

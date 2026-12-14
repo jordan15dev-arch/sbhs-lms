@@ -53,7 +53,7 @@ export default async function AdminPage({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <main>
+      <main id="main-content">
         <Admin path={path} hideNav />
       </main>
     </HydrationBoundary>

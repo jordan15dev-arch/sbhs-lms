@@ -1,241 +1,225 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { ArrowRight, Book, BookOpen, ClipboardCheck, UserPlus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle,
-} from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
-import { adminNavChipClass } from "@/components/lms/admin/nav-chip";
-import { ReviewStatusBadge } from "@/components/lms/admin/status-badge";
-import { Pager } from "@/components/lms/admin/pager";
-import { ReviewDecision } from "@/components/lms/admin/review-decision";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { summarizeAuditChange } from "@/lib/lms/audit-display";
 import { formatDateTime } from "@/lib/lms/format";
 import { academicPageSession } from "@/lib/lms/access";
 import {
-  enrollmentQueue, isQueueStatus, parsePage, pendingCounts, teacherQueue,
-  type QueueStatus,
+  adminSubjects,
+  auditHistory,
+  enrollmentQueue,
+  pendingCounts,
+  teacherQueue,
 } from "@/lib/lms/admin-queries";
-import { cn } from "@/lib/utils";
 
 export const instant = false;
 
-// Queue selector: underline tabs (the DashboardNav/Tabs-line grammar), so
-// this layer reads differently from the bordered section chips above and the
-// smaller status chips beside it. Selection is carried by weight + underline,
-// never by color alone; indigo stays reserved for the decision buttons.
-const queueTab = (active: boolean) => cn(
-  "pointer-coarse:py-3 text-sm underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4",
-  active
-    ? "font-medium text-foreground underline decoration-2"
-    : "text-foreground/80 hover:underline",
-);
+const timeZone = "Asia/Manila";
+// Legacy Reviews URLs (/admin?queue=…&status=…&q=…&page=…) keep working:
+// the queue moved to /admin/reviews on 2026-12-14 (ADR 0001 amendment).
+const LEGACY_REVIEW_PARAMS = ["queue", "status", "q", "page"] as const;
 
-const STATUS_OPTIONS: { value: QueueStatus; label: string }[] = [
-  { value: "PENDING", label: "Pending" },
-  { value: "APPROVED", label: "Approved" },
-  { value: "REJECTED", label: "Rejected" },
-  { value: "ALL", label: "All" },
-];
+const statLinkClass =
+  "rounded-none hover:ring-1 hover:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export default async function AdminReviewsPage({ searchParams }: PageProps<"/admin">) {
+/**
+ * Admin Overview landing (ADR 0001 amendment, 2026-12-14): pending counts,
+ * the oldest waiting requests, catalogue counts, and the most recent audit
+ * activity — composed only from the existing authorized admin queries.
+ * Decisions still happen one-by-one on the Reviews queue; nothing here
+ * writes.
+ */
+export default async function AdminOverviewPage({
+  searchParams,
+}: PageProps<"/admin">) {
   await connection();
-  await academicPageSession(["admin"]);
   const params = await searchParams;
-  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-  const queue = first(params.queue) === "enrollments" ? "enrollments" : "teachers";
-  const status: QueueStatus = isQueueStatus(first(params.status)) ? (first(params.status) as QueueStatus) : "PENDING";
-  const q = first(params.q)?.trim() ?? "";
-  const page = parsePage(first(params.page));
-
-  const hrefFor = (overrides: { queue?: string; status?: QueueStatus; q?: string; page?: number }) => {
-    const next = new URLSearchParams();
-    const nq = overrides.queue ?? queue;
-    const ns = overrides.status ?? status;
-    const nquery = overrides.q ?? q;
-    const np = overrides.page ?? 1;
-    if (nq !== "teachers") next.set("queue", nq);
-    next.set("status", ns);
-    if (nquery) next.set("q", nquery);
-    if (np > 1) next.set("page", String(np));
-    return `/admin?${next.toString()}`;
-  };
-
-  const counts = await pendingCounts();
-  const data = queue === "teachers"
-    ? await teacherQueue({ page, status, q })
-    : await enrollmentQueue({ page, status, q });
-  // Contextual empty state (F19): name the actual situation and offer the
-  // obvious next step. Search empties clear the search; decided-status
-  // empties link back to the pending triage view; a clear pending queue
-  // links to the other queue when it still has waiting work.
-  const otherQueue = queue === "teachers"
-    ? { value: "enrollments", label: "enrollments", pending: counts.enrollments }
-    : { value: "teachers", label: "teacher requests", pending: counts.teachers };
-  const queueLabel = queue === "teachers" ? "teacher requests" : "enrollments";
-  // Top-of-list scope (F16): the status-filtered total belongs with the
-  // toolbar, not only in the pager's range at the bottom. Static text —
-  // the PagerRange below stays the single polite live region.
-  const statusWord = status === "PENDING" ? "pending"
-    : status === "APPROVED" ? "approved"
-    : status === "REJECTED" ? "rejected" : "";
-  let emptyTitle: string;
-  let emptyDescription: string;
-  let emptyAction: { href: string; label: string } | null = null;
-  if (q) {
-    emptyTitle = `No results for “${q}”`;
-    emptyDescription = "Try a different name, email, or subject.";
-    emptyAction = { href: hrefFor({ q: "", page: 1 }), label: "Clear search" };
-  } else if (status === "PENDING") {
-    emptyTitle = queue === "teachers" ? "No pending teacher requests" : "No pending enrollments";
-    emptyDescription = "New requests will appear here, oldest first.";
-    if (otherQueue.pending > 0) {
-      emptyAction = {
-        href: hrefFor({ queue: otherQueue.value, status: "PENDING", page: 1 }),
-        label: `Review ${otherQueue.label} (${otherQueue.pending} pending)`,
-      };
-    }
-  } else if (status === "APPROVED") {
-    emptyTitle = `No approved ${queueLabel} yet`;
-    emptyDescription = "Approved requests will appear here.";
-    emptyAction = { href: hrefFor({ status: "PENDING", page: 1 }), label: "View pending requests" };
-  } else if (status === "REJECTED") {
-    emptyTitle = `No rejected ${queueLabel} yet`;
-    emptyDescription = "Rejected requests will appear here.";
-    emptyAction = { href: hrefFor({ status: "PENDING", page: 1 }), label: "View pending requests" };
-  } else {
-    emptyTitle = `No ${queueLabel} yet`;
-    emptyDescription = "Requests will appear here, oldest first.";
+  const legacy = new URLSearchParams();
+  for (const key of LEGACY_REVIEW_PARAMS) {
+    const value = params[key];
+    const firstValue = Array.isArray(value) ? value[0] : value;
+    if (firstValue !== undefined) legacy.set(key, firstValue);
   }
+  if (legacy.size > 0) redirect(`/admin/reviews?${legacy.toString()}`);
+
+  const { user } = await academicPageSession(["admin"]);
+  const now = new Date();
+  const [counts, subjects, teachers, enrollments, recent] = await Promise.all([
+    pendingCounts(),
+    adminSubjects(),
+    teacherQueue({ page: 1, status: "PENDING", q: "" }),
+    enrollmentQueue({ page: 1, status: "PENDING", q: "" }),
+    auditHistory({ page: 1, q: "", action: null }),
+  ]);
+  const publishedCount = subjects.filter((subject) => subject.published).length;
+  const draftCount = subjects.length - publishedCount;
+  const oldestTeacher = teachers.rows[0];
+  const oldestEnrollment = enrollments.rows[0];
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "numeric", timeZone }).format(now),
+  );
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const firstName = user.name?.trim().split(/\s+/)[0];
 
   return (
-    <main className="space-y-4">
-      <header className="space-y-1">
-        <h1 id="reviews-heading" tabIndex={-1} className="w-fit text-xl font-medium focus-visible:outline-none">Reviews</h1>
-        <p className="text-sm text-muted-foreground">
-          Decide requests one by one, oldest pending first. Reversing a decision asks for a reason
-          kept in the admin record.
+    <main id="main-content" className="space-y-6">
+      <header className="mb-7">
+        <time className="text-muted-foreground text-xs font-bold tracking-wide uppercase">
+          {now.toLocaleDateString("en-PH", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            timeZone,
+          })}
+        </time>
+        <h1 className="mt-1 text-lg font-medium">
+          {greeting}
+          {firstName && `, ${firstName}`}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Here’s what’s waiting for the school today.
         </p>
       </header>
 
-      {/* One toolbar: queue tabs carry global per-queue pending counts;
-          status chips carry no counts — the Pager total states the selected
-          filter's scope. DOM order (queue, status, search) is unchanged. */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <nav aria-label="Review queue" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Link href={hrefFor({ queue: "teachers", page: 1 })} aria-current={queue === "teachers" ? "page" : undefined} className={queueTab(queue === "teachers")}>
-            Teacher requests <span className="tabular-nums">({counts.teachers} pending)</span>
-          </Link>
-          <Link href={hrefFor({ queue: "enrollments", page: 1 })} aria-current={queue === "enrollments" ? "page" : undefined} className={queueTab(queue === "enrollments")}>
-            Enrollments <span className="tabular-nums">({counts.enrollments} pending)</span>
-          </Link>
-        </nav>
-
-        <nav aria-label="Filter by decision status" className="flex flex-wrap items-center gap-2">
-          {STATUS_OPTIONS.map(option => (
-            <Link
-              key={option.value}
-              href={hrefFor({ status: option.value, page: 1 })}
-              aria-current={status === option.value ? "page" : undefined}
-              className={adminNavChipClass(status === option.value, "sm")}
-            >
-              {option.label}
-            </Link>
-          ))}
-        </nav>
-        <form action="/admin" className="ms-auto flex flex-wrap items-center gap-2" role="search">
-          <input type="hidden" name="queue" value={queue} />
-          <input type="hidden" name="status" value={status} />
-          <Input
-            name="q"
-            defaultValue={q}
-            aria-label="Search by name, email, or subject"
-            placeholder="Search name, email, subject…"
-            className="w-56 max-w-full"
+      <section
+        aria-label="Summary"
+        className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4"
+      >
+        <Link
+          href="/admin/reviews?queue=teachers"
+          className={statLinkClass}
+          aria-label={`Pending teacher requests: ${counts.teachers}. Review them.`}
+        >
+          <StatCard
+            label="Pending teacher requests"
+            value={counts.teachers}
+            hint="Oldest first, decided one by one"
+            icon={UserPlus}
           />
-          <Button type="submit" variant="outline">Search</Button>
-          {q ? (
-            <Link href={hrefFor({ q: "", page: 1 })} className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
-              Clear
-            </Link>
-          ) : null}
-        </form>
-      </div>
+        </Link>
+        <Link
+          href="/admin/reviews?queue=enrollments"
+          className={statLinkClass}
+          aria-label={`Pending enrollments: ${counts.enrollments}. Review them.`}
+        >
+          <StatCard
+            label="Pending enrollments"
+            value={counts.enrollments}
+            hint="Oldest first, decided one by one"
+            icon={ClipboardCheck}
+          />
+        </Link>
+        <Link href="/admin/subjects" className={statLinkClass}>
+          <StatCard
+            label="Published subjects"
+            value={publishedCount}
+            hint="Open for enrollment requests"
+            icon={BookOpen}
+          />
+        </Link>
+        <Link href="/admin/subjects" className={statLinkClass}>
+          <StatCard
+            label="Draft subjects"
+            value={draftCount}
+            hint="Not yet in the catalogue"
+            icon={Book}
+          />
+        </Link>
+      </section>
 
-      {data.rows.length ? (
-        <>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {data.total} {statusWord ? `${statusWord} ` : ""}{queueLabel}
-            {q ? ` matching “${q}”` : ""} · oldest first
-          </p>
-          <ul>
-            {queue === "teachers" ? (
-              (data.rows as Awaited<ReturnType<typeof teacherQueue>>["rows"]).map(row => (
-                <li key={row.id} data-pending-row={`teacher-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{row.name}</p>
-                    <p className="text-sm text-muted-foreground">{row.email}</p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      Requested {formatDateTime(row.createdAt)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <ReviewStatusBadge status={row.teacherReview ?? "PENDING"} />
-                    <ReviewDecision
-                      kind="teacher"
-                      id={row.id}
-                      label={`${row.name} (${row.email})`}
-                      status={row.teacherReview}
-                    />
-                  </div>
-                </li>
-              ))
-            ) : (
-              (data.rows as Awaited<ReturnType<typeof enrollmentQueue>>["rows"]).map(row => (
-                <li key={row.id} data-pending-row={`enrollment-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{row.student.name} — {row.subject.title}</p>
-                    <p className="text-sm text-muted-foreground">{row.student.email}</p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      Requested {formatDateTime(row.enrolledAt)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <ReviewStatusBadge status={row.reviewStatus} />
-                    <ReviewDecision
-                      kind="enrollment"
-                      id={row.id}
-                      label={`${row.student.name} (${row.student.email}) in ${row.subject.title}`}
-                      status={row.reviewStatus}
-                    />
-                  </div>
-                </li>
-              ))
-            )}
+      <section aria-label="Oldest waiting requests" className="border bg-card">
+        <div className="flex items-end justify-between gap-4 px-5 pt-5">
+          <h2 className="text-lg font-bold">Oldest waiting</h2>
+          <Link
+            href="/admin/reviews"
+            className="flex shrink-0 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Review queue <ArrowRight size={16} aria-hidden />
+          </Link>
+        </div>
+        <ul className="mt-3">
+          <li className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Teacher requests</p>
+              {oldestTeacher ? (
+                <p className="text-sm text-muted-foreground">
+                  Oldest: {oldestTeacher.name} ({oldestTeacher.email})
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">No pending teacher requests.</p>
+              )}
+              {oldestTeacher ? (
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Requested {formatDateTime(oldestTeacher.createdAt)}
+                </p>
+              ) : null}
+            </div>
+            {counts.teachers > 0 ? (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {counts.teachers} pending
+              </span>
+            ) : null}
+          </li>
+          <li className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Enrollments</p>
+              {oldestEnrollment ? (
+                <p className="text-sm text-muted-foreground">
+                  Oldest: {oldestEnrollment.student.name} — {oldestEnrollment.subject.title}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">No pending enrollments.</p>
+              )}
+              {oldestEnrollment ? (
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Requested {formatDateTime(oldestEnrollment.enrolledAt)}
+                </p>
+              ) : null}
+            </div>
+            {counts.enrollments > 0 ? (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {counts.enrollments} pending
+              </span>
+            ) : null}
+          </li>
+        </ul>
+      </section>
+
+      <section aria-label="Recent administrator activity" className="border bg-card">
+        <div className="flex items-end justify-between gap-4 px-5 pt-5">
+          <h2 className="text-lg font-bold">Recent activity</h2>
+          <Link
+            href="/admin/history"
+            className="flex shrink-0 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            View history <ArrowRight size={16} aria-hidden />
+          </Link>
+        </div>
+        {recent.rows.length ? (
+          <ul className="mt-3">
+            {recent.rows.slice(0, 5).map((row) => (
+              <li key={row.id} className="border-t px-5 py-4">
+                <p className="text-sm">
+                  {summarizeAuditChange(row)}
+                  {row.target ? (
+                    <span className="text-muted-foreground"> — {row.target}</span>
+                  ) : null}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  {row.actor} · {formatDateTime(row.createdAt)}
+                </p>
+              </li>
+            ))}
           </ul>
-          <Pager
-            page={data.page}
-            pageCount={data.pageCount}
-            total={data.total}
-            label="Review pages"
-            makeHref={next => hrefFor({ page: next })}
-          />
-        </>
-      ) : (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{emptyTitle}</EmptyTitle>
-            <EmptyDescription>{emptyDescription}</EmptyDescription>
-          </EmptyHeader>
-          {emptyAction ? (
-            <EmptyContent>
-              <Link href={emptyAction.href} className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
-                {emptyAction.label}
-              </Link>
-            </EmptyContent>
-          ) : null}
-        </Empty>
-      )}
+        ) : (
+          <p className="border-t mt-3 px-5 py-4 text-sm text-muted-foreground">
+            No administrator actions yet — decisions and changes will appear here.
+          </p>
+        )}
+      </section>
     </main>
   );
 }

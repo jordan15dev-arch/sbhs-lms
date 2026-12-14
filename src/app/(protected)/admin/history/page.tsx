@@ -63,7 +63,7 @@ export default async function AdminHistoryPage({ searchParams }: {
   };
 
   return (
-    <main className="space-y-4">
+    <main id="main-content" className="space-y-4">
       <header className="space-y-1">
         <h1 className="text-xl font-medium">History</h1>
         <p className="text-sm text-muted-foreground">
