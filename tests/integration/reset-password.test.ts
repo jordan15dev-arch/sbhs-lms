@@ -213,7 +213,7 @@ test("complete password-reset flow: email sent, link honoured, password changed"
 
     assert.equal(sent.from, process.env.EMAIL_FROM);
     assert.equal(sent.to, email);
-    assert.equal(sent.subject, "Reset your SBSH LMS password");
+    assert.equal(sent.subject, "Reset your SBHS LMS password");
     assert.ok(sent.html.includes("Reset your password"));
     assert.ok(sent.html.includes(email));
 
