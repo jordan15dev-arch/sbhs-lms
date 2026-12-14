@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { PHASE5_EMAILS } from "./env-shared";
-import { loginAs, loginAsAdmin } from "./helpers";
+import { PHASE5_BASE_URL, PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared";
+import { loginAsAdmin } from "./helpers";
 
 /**
  * Cross-role visual parity captures (shared DashboardShell): Student
@@ -24,13 +24,23 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
   await page.screenshot({ path: path.join(shotDir, "shell-admin-dark-desktop.png") });
   await page.emulateMedia({ colorScheme: "light" });
 
-  // Student dashboard in a fresh context (synthetic student session).
+  // Student dashboard in a fresh context (synthetic student session via
+  // the API sign-in the harness itself uses — a second UI login in the
+  // same run trips Better Auth rate limiting, observed 2026-12-14).
   const studentContext = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   });
   try {
+    const runtime = loadPhase5Runtime();
+    const loginResponse = await studentContext.request.post(
+      `${PHASE5_BASE_URL}/api/auth/sign-in/email`,
+      {
+        data: { email: PHASE5_EMAILS.student1, password: runtime.password },
+        headers: { origin: PHASE5_BASE_URL },
+      },
+    );
+    expect(loginResponse.status(), "student API sign-in").toBe(200);
     const studentPage = await studentContext.newPage();
-    await loginAs(studentPage, PHASE5_EMAILS.student1);
     await studentPage.goto("/student");
     await expect(studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
     await studentPage.screenshot({

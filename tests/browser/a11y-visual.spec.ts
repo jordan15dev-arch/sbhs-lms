@@ -52,6 +52,12 @@ test("admin pages: axe scan, screenshots, no page-level horizontal overflow", as
 test("primary controls meet the 24px minimum target size", async ({ page }, testInfo) => {
   await loginAsAdmin(page);
   const sectionLink = page.getByRole("link", { name: /Users/ }).first();
+  if (testInfo.project.name === "mobile") {
+    // The section nav lives in the sidebar sheet on narrow viewports;
+    // open it from the top-bar trigger before measuring.
+    await page.getByRole("button", { name: /toggle sidebar/i }).click();
+    await expect(sectionLink).toBeVisible({ timeout: 15_000 });
+  }
   const sectionBox = await sectionLink.boundingBox();
   expect(sectionBox?.height).toBeGreaterThanOrEqual(24);
 

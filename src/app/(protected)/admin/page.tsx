@@ -88,11 +88,7 @@ export default async function AdminOverviewPage({
         aria-label="Summary"
         className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4"
       >
-        <Link
-          href="/admin/reviews?queue=teachers"
-          className={statLinkClass}
-          aria-label={`Pending teacher requests: ${counts.teachers}. Review them.`}
-        >
+        <Link href="/admin/reviews?queue=teachers" className={statLinkClass}>
           <StatCard
             label="Pending teacher requests"
             value={counts.teachers}
@@ -100,11 +96,7 @@ export default async function AdminOverviewPage({
             icon={UserPlus}
           />
         </Link>
-        <Link
-          href="/admin/reviews?queue=enrollments"
-          className={statLinkClass}
-          aria-label={`Pending enrollments: ${counts.enrollments}. Review them.`}
-        >
+        <Link href="/admin/reviews?queue=enrollments" className={statLinkClass}>
           <StatCard
             label="Pending enrollments"
             value={counts.enrollments}

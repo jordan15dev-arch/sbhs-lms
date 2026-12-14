@@ -6,6 +6,7 @@ import { loginAsAdmin } from "./helpers";
 // the human-readable presentation, grouped filter, search, and empty state.
 test("history: human summary, details expansion, grouped filter, search, empty state", async ({ page }) => {
   await loginAsAdmin(page);
+  await page.goto("/admin/reviews");
   const row = page.locator("li", { hasText: "pending-teacher-02@phase5.test" });
   await row.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText(/Approved Pending Teacher 02/).first()).toBeVisible({ timeout: 15_000 });
