@@ -47,3 +47,13 @@ Before the final response, run one reporting pass. If candidates remain, from th
 - Restores go only into a verified empty, distinct destination. After restore, wipe `Session`/`Verification` rows before cutover so stale cookies cannot resurrect old sign-ins. Never merge databases automatically or modify historical audit records (`AccessDecision`, finalized term snapshots).
 - Deploy code and its migrations together. Never apply migrations to the production database ahead of their code without a written, approved plan.
 - Follow the `database-recovery` skill (`.agents/skills/database-recovery/`) for credential loss, P3005, restore, cutover, and rollback work, and stop at its approval gates.
+
+## Communication and Reporting Preferences
+
+- Use a two-level reporting format.
+- **Part 1 — Simple Summary:** explain in plain English what was found or completed, why it matters, what changes for the user, remaining problems, and the recommended next step or required approval. Keep this section concise and easy to understand.
+- **Part 2 — Technical Review:** provide sufficient technical information for independent AI-assisted review, including root causes and affected files; implementation and architectural decisions; security and authorization implications; transaction and concurrency guarantees where applicable; exact test results and known failures; deviations from approved specifications; limitations, risks, and unresolved issues; and Git commit hashes and working tree status.
+- Keep Part 2 structured and avoid unnecessary repetition, but never omit material technical information for brevity. Do not impose a strict word limit on technical reports.
+- Present important decisions as numbered options with advantages, disadvantages, and your recommended choice.
+- Use short tables and checklists where helpful. Clearly distinguish completed, pending, and blocked tasks.
+- Simplify communication, not analysis, implementation, testing, or documentation. Maintain the same standards for security, code quality, testing, and documentation.
