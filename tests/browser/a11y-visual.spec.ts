@@ -8,6 +8,8 @@ import { PHASE5_EMAILS } from "./env-shared";
 import { loginAsAdmin } from "./helpers";
 
 const PAGES = [
+  { name: "student-browse", path: "/student/subjects" },
+  { name: "settings-account", path: "/settings/account" },
   { name: "teacher-overview", path: "/teacher" },
   { name: "teacher-term", path: "/teacher/subjects/phase5-subject-published/terms/PRELIM" },
   { name: "overview", path: "/admin" },

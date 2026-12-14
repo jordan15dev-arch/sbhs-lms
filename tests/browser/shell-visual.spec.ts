@@ -24,6 +24,11 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
   await page.screenshot({ path: path.join(shotDir, "shell-admin-dark-desktop.png") });
   await page.emulateMedia({ colorScheme: "light" });
 
+  // Account Settings inside the role-matched shell (admin session).
+  await page.goto("/settings/account");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.screenshot({ path: path.join(shotDir, "shell-settings-desktop.png") });
+
   // Student dashboard in a fresh context (synthetic student session via
   // the API sign-in the harness itself uses — a second UI login in the
   // same run trips Better Auth rate limiting, observed 2026-12-14).
