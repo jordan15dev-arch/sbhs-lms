@@ -7,6 +7,7 @@ import {
   Empty, EmptyDescription, EmptyHeader, EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { adminNavChipClass } from "@/components/lms/admin/nav-chip";
 import { Pager } from "@/components/lms/admin/pager";
 import { ReviewDecision } from "@/components/lms/admin/review-decision";
 import { formatDateTime } from "@/lib/lms/format";
@@ -19,11 +20,15 @@ import { cn } from "@/lib/utils";
 
 export const instant = false;
 
-const chip = (active: boolean) => cn(
-  "inline-flex h-8 items-center gap-1.5 rounded-none border px-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring",
+// Queue selector: underline tabs (the DashboardNav/Tabs-line grammar), so
+// this layer reads differently from the bordered section chips above and the
+// smaller status chips beside it. Selection is carried by weight + underline,
+// never by color alone; indigo stays reserved for the decision buttons.
+const queueTab = (active: boolean) => cn(
+  "text-sm underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4",
   active
-    ? "border-primary bg-primary text-primary-foreground"
-    : "border-input bg-background hover:bg-muted",
+    ? "font-medium text-foreground underline decoration-2"
+    : "text-foreground/80 hover:underline",
 );
 
 const STATUS_OPTIONS: { value: QueueStatus; label: string }[] = [
@@ -72,29 +77,32 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
         </p>
       </header>
 
-      <nav aria-label="Review queue" className="flex flex-wrap gap-2">
-        <Link href={hrefFor({ queue: "teachers", page: 1 })} aria-current={queue === "teachers" ? "page" : undefined} className={chip(queue === "teachers")}>
-          Teacher requests <span className="tabular-nums">{counts.teachers}</span>
-        </Link>
-        <Link href={hrefFor({ queue: "enrollments", page: 1 })} aria-current={queue === "enrollments" ? "page" : undefined} className={chip(queue === "enrollments")}>
-          Enrollments <span className="tabular-nums">{counts.enrollments}</span>
-        </Link>
-      </nav>
+      {/* One toolbar: queue tabs carry global per-queue pending counts;
+          status chips carry no counts — the Pager total states the selected
+          filter's scope. DOM order (queue, status, search) is unchanged. */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <nav aria-label="Review queue" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href={hrefFor({ queue: "teachers", page: 1 })} aria-current={queue === "teachers" ? "page" : undefined} className={queueTab(queue === "teachers")}>
+            Teacher requests <span className="tabular-nums">({counts.teachers} pending)</span>
+          </Link>
+          <Link href={hrefFor({ queue: "enrollments", page: 1 })} aria-current={queue === "enrollments" ? "page" : undefined} className={queueTab(queue === "enrollments")}>
+            Enrollments <span className="tabular-nums">({counts.enrollments} pending)</span>
+          </Link>
+        </nav>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Filter by decision status" className="flex flex-wrap gap-2">
+        <nav aria-label="Filter by decision status" className="flex flex-wrap items-center gap-2">
           {STATUS_OPTIONS.map(option => (
             <Link
               key={option.value}
               href={hrefFor({ status: option.value, page: 1 })}
               aria-current={status === option.value ? "page" : undefined}
-              className={chip(status === option.value)}
+              className={adminNavChipClass(status === option.value, "sm")}
             >
-              {option.label} <span className="tabular-nums">{data.counts[option.value]}</span>
+              {option.label}
             </Link>
           ))}
         </nav>
-        <form action="/admin" className="flex items-center gap-2" role="search">
+        <form action="/admin" className="ms-auto flex flex-wrap items-center gap-2" role="search">
           <input type="hidden" name="queue" value={queue} />
           <input type="hidden" name="status" value={status} />
           <Input
@@ -102,11 +110,11 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
             defaultValue={q}
             aria-label="Search by name, email, or subject"
             placeholder="Search name, email, subject…"
-            className="w-56"
+            className="w-56 max-w-full"
           />
           <Button type="submit" variant="outline">Search</Button>
           {q ? (
-            <Link href={hrefFor({ q: "", page: 1 })} className="text-sm underline underline-offset-4">
+            <Link href={hrefFor({ q: "", page: 1 })} className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
               Clear
             </Link>
           ) : null}
@@ -120,7 +128,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
               (data.rows as Awaited<ReturnType<typeof teacherQueue>>["rows"]).map(row => (
                 <li key={row.id} data-pending-row={`teacher-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                   <div className="min-w-0">
-                    <p className="font-medium">{row.name}</p>
+                    <p className="text-sm font-medium">{row.name}</p>
                     <p className="text-sm text-muted-foreground">{row.email}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       Requested {formatDateTime(row.createdAt)}
@@ -141,7 +149,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
               (data.rows as Awaited<ReturnType<typeof enrollmentQueue>>["rows"]).map(row => (
                 <li key={row.id} data-pending-row={`enrollment-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                   <div className="min-w-0">
-                    <p className="font-medium">{row.student.name} — {row.subject.title}</p>
+                    <p className="text-sm font-medium">{row.student.name} — {row.subject.title}</p>
                     <p className="text-sm text-muted-foreground">{row.student.email}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       Requested {formatDateTime(row.enrolledAt)}

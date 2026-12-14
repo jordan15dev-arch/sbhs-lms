@@ -17,7 +17,9 @@ import type { ReviewStatus } from "@/generated/prisma/client";
  * One-by-one review controls (ADR 0001 §3/§7). Deciding a PENDING request is
  * a single click; reversing an already-decided request opens a dialog that
  * requires an internal reason (stored in the audit record, never shown to
- * the applicant). Failures (stale form, reassign-first, …) render inline
+ * the applicant). Reversal openers are outline buttons because they commit
+ * nothing yet; the dialog's confirm carries the primary style. Failures
+ * (stale form, reassign-first, …) render inline
  * and keep the typed reason. Success is announced only after the server
  * confirms it, and focus advances to the next pending row (or the queue
  * heading when the queue empties).
@@ -89,7 +91,7 @@ export function ReviewDecision({ kind, id, label, status }: {
       <form action={submit} className="flex gap-2" aria-label={`Review ${label}`}>
         {hidden}
         {status !== "APPROVED" && (status === "REJECTED" ? (
-          <Button type="button" disabled={pending} onClick={() => setReversalOpen(true)}>Approve</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => setReversalOpen(true)}>Approve</Button>
         ) : (
           <Button type="submit" name="decision" value="APPROVED" disabled={pending}>Approve</Button>
         ))}

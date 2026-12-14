@@ -2,14 +2,17 @@ import Link from "next/link";
 
 import { PAGE_SIZE } from "@/lib/lms/admin-queries";
 import { cn } from "@/lib/utils";
+import { adminChromeFocusClass } from "./nav-chip";
 
-const pagerLink =
-  "inline-flex h-8 items-center border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+const pagerLink = cn(
+  "inline-flex h-8 items-center border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted",
+  adminChromeFocusClass
+);
 const pagerDisabled = "inline-flex h-8 items-center border border-input px-2.5 text-xs font-medium text-muted-foreground opacity-50";
 
 /**
  * Link-based pager for server-paged admin lists. There is no shared pager in
- * src/components/ui; this copies the incumbent chip-button grammar and keeps
+ * src/components/ui; this uses the shared admin chip focus grammar and keeps
  * every other search param in the href.
  */
 export function Pager({ page, pageCount, total, label, makeHref }: {

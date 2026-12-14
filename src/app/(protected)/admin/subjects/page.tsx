@@ -40,7 +40,7 @@ export default async function AdminSubjectsPage() {
             {subjects.map(subject => (
               <li key={subject.id} className="space-y-2 border-b py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium">{subject.title}</p>
+                  <p className="text-sm font-medium">{subject.title}</p>
                   <Badge variant="outline">{gradeLevelLabel(subject.gradeLevel)}</Badge>
                   {!subject.published && <Badge variant="secondary">Draft</Badge>}
                   <span className="text-xs text-muted-foreground tabular-nums">

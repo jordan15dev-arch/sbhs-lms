@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { cn } from "@/lib/utils";
+import { adminNavChipClass } from "./nav-chip";
 
 /**
  * Administration section nav (Reviews | Users | Subjects | History).
@@ -30,18 +30,11 @@ export function AdminSectionNav({ pendingTotal }: { pendingTotal: number }) {
             key={link.href}
             href={link.href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-none border px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-input bg-background hover:bg-muted",
-            )}
+            className={adminNavChipClass(active)}
           >
             {link.label}
             {link.badge > 0 ? (
-              <span className="tabular-nums" aria-label={`${link.badge} pending`}>
-                {link.badge}
-              </span>
+              <span className="tabular-nums">· {link.badge} pending</span>
             ) : null}
           </Link>
         );
