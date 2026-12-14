@@ -17,7 +17,7 @@ export const adminChromeFocusClass =
   "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 const chipBase =
-  "inline-flex items-center gap-1.5 rounded-none border text-xs whitespace-nowrap";
+  "inline-flex items-center gap-1.5 rounded-none border text-xs whitespace-nowrap pointer-coarse:min-h-11";
 
 export function adminNavChipClass(
   active: boolean,

@@ -25,7 +25,7 @@ export const instant = false;
 // smaller status chips beside it. Selection is carried by weight + underline,
 // never by color alone; indigo stays reserved for the decision buttons.
 const queueTab = (active: boolean) => cn(
-  "text-sm underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4",
+  "pointer-coarse:py-3 text-sm underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4",
   active
     ? "font-medium text-foreground underline decoration-2"
     : "text-foreground/80 hover:underline",
@@ -73,6 +73,12 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
     ? { value: "enrollments", label: "enrollments", pending: counts.enrollments }
     : { value: "teachers", label: "teacher requests", pending: counts.teachers };
   const queueLabel = queue === "teachers" ? "teacher requests" : "enrollments";
+  // Top-of-list scope (F16): the status-filtered total belongs with the
+  // toolbar, not only in the pager's range at the bottom. Static text —
+  // the PagerRange below stays the single polite live region.
+  const statusWord = status === "PENDING" ? "pending"
+    : status === "APPROVED" ? "approved"
+    : status === "REJECTED" ? "rejected" : "";
   let emptyTitle: string;
   let emptyDescription: string;
   let emptyAction: { href: string; label: string } | null = null;
@@ -158,6 +164,10 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
 
       {data.rows.length ? (
         <>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {data.total} {statusWord ? `${statusWord} ` : ""}{queueLabel}
+            {q ? ` matching “${q}”` : ""} · oldest first
+          </p>
           <ul>
             {queue === "teachers" ? (
               (data.rows as Awaited<ReturnType<typeof teacherQueue>>["rows"]).map(row => (

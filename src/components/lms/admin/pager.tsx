@@ -6,10 +6,10 @@ import { adminChromeFocusClass } from "./nav-chip";
 import { PagerRange } from "./pager-range";
 
 const pagerLink = cn(
-  "inline-flex h-8 items-center border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted",
+  "inline-flex h-8 items-center pointer-coarse:min-h-11 border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted",
   adminChromeFocusClass
 );
-const pagerDisabled = "inline-flex h-8 items-center border border-input px-2.5 text-xs font-medium text-muted-foreground opacity-50";
+const pagerDisabled = "inline-flex h-8 items-center pointer-coarse:min-h-11 border border-input px-2.5 text-xs font-medium text-muted-foreground opacity-50";
 
 /**
  * Link-based pager for server-paged admin lists. There is no shared pager in
