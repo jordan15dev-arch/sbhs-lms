@@ -452,7 +452,15 @@ export function AdminUsers({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>
+                  <TableHead
+                    aria-sort={
+                      table.getColumn("name")?.getIsSorted() === "asc"
+                        ? "ascending"
+                        : table.getColumn("name")?.getIsSorted() === "desc"
+                          ? "descending"
+                          : undefined
+                    }
+                  >
                     <SortButton
                       onClick={table
                         .getColumn("name")
@@ -466,7 +474,16 @@ export function AdminUsers({
                     {localization.role}
                   </TableHead>
                   <TableHead>{localization.status}</TableHead>
-                  <TableHead className="hidden lg:table-cell">
+                  <TableHead
+                    className="hidden lg:table-cell"
+                    aria-sort={
+                      table.getColumn("createdAt")?.getIsSorted() === "asc"
+                        ? "ascending"
+                        : table.getColumn("createdAt")?.getIsSorted() === "desc"
+                          ? "descending"
+                          : undefined
+                    }
+                  >
                     <SortButton
                       onClick={table
                         .getColumn("createdAt")
@@ -627,7 +644,14 @@ function SortButton({
       type="button"
     >
       {children}
-      {sorted ? (sorted === "asc" ? "↑" : "↓") : null}
+      {sorted ? (
+        <>
+          <span aria-hidden="true">{sorted === "asc" ? "↑" : "↓"}</span>
+          <span className="sr-only">
+            {sorted === "asc" ? "(sorted ascending)" : "(sorted descending)"}
+          </span>
+        </>
+      ) : null}
     </button>
   )
 }
