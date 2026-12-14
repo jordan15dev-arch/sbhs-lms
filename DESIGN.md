@@ -264,6 +264,7 @@ The feel is quiet, exact, and confident: small square controls that answer insta
 
 - **Style:** 20px tall, 12px medium, padding 2px 8px, sharp corners. Default is a solid indigo chip; Secondary is Pale Secondary; Outline is transparent with a Hairline border (the shell uses it for role labels); Destructive and Ghost mirror the button accents.
 - **State:** Badges are labels, not controls — focus ring (3px at 50%) appears only when a badge renders as a link. The student shell's one chip exception is a fully-round indigo pill ("Continue learning") on the continue card.
+- **Admin status mapping:** In the Admin workspace, badge variants carry a fixed mapping (implemented in `src/components/lms/admin/status-badge.tsx`): `outline` for classification and review-status facts (role, grade level, PENDING/APPROVED/REJECTED), `secondary` for ordinary lifecycle state (Active account, Draft subject), and the `destructive` tint for a Banned account only. The text label always carries the meaning; color never stands alone, and no additional status hues are introduced.
 
 ### Cards / Containers
 
