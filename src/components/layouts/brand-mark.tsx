@@ -19,7 +19,10 @@ export function BrandMark({
   return (
     <Link
       href={href}
-      aria-label="SBHS home"
+      // Full lockup takes its accessible name from visible text; the
+      // compact seal-only variant needs an explicit label (axe
+      // label-content-name-mismatch otherwise, verified 2026-12-14).
+      aria-label={compact ? "SBHS home" : undefined}
       className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Image

@@ -192,7 +192,7 @@ export function DashboardShell({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   size="lg"
-                  render={<Link href="/settings/account" aria-label="Account settings" />}
+                  render={<Link href="/settings/account" />}
                   tooltip={user.name}
                 >
                   <Avatar className="size-8 rounded-none">
