@@ -7,9 +7,11 @@ import { cn } from "cn"
 import { Separator } from "@/components/ui/separator"
 
 function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
+  // No role="list": Item children render as plain divs, so a list role
+  // would be invalid ARIA (axe aria-required-children, Settings pages).
+  // The group is a visual stack; items keep their own labels/controls.
   return (
     <div
-      role="list"
       data-slot="item-group"
       className={cn(
         "group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2",

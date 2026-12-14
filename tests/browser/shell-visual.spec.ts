@@ -61,6 +61,20 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     await studentPage.screenshot({
       path: path.join(shotDir, "shell-student-mobile.png"),
     });
+
+    // Phase A/B unification within the same student session (no second
+    // sign-in — repeated API sign-ins rate-limit): Settings keeps the
+    // Workspace sidebar and the Student account label, Back link gone.
+    await studentPage.setViewportSize({ width: 1280, height: 800 });
+    await studentPage.goto("/settings/account");
+    await expect(studentPage.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(
+      studentPage.getByRole("link", { name: /Browse subjects/ }).first(),
+    ).toBeVisible();
+    await expect(studentPage.getByText("Student", { exact: true })).toBeVisible();
+    await expect(
+      studentPage.getByRole("link", { name: "Back to your student overview" }),
+    ).toHaveCount(0);
   } finally {
     await studentContext.close();
   }
