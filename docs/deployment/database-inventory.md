@@ -1,6 +1,6 @@
 # Database inventory
 
-Last verified: **2026-12-13** (production recovery cutover). No credential
+Last verified: **2026-12-15** (Unified Admin production deployment, `faaa47f`; migrations 11/12 applied — see `PROGRESS.md` deployment entry). Previous verification: 2026-12-13 (production recovery cutover). No credential
 values, credential hashes, or password material are recorded here — identify
 databases by schema profile, never by name alone. Incident record:
 `recovery-2026-12-13-p3005.md`. Hardening roadmap:
@@ -15,9 +15,13 @@ databases by schema profile, never by name alone. Incident record:
   recovery database created 2026-12-13 (confirm exact Console name — do not
   guess from this doc).
 - Schema profile: PostgreSQL 17.2; schemas `ppg`, `prisma_contract`,
-  `public`; 20 LMS tables + `_prisma_migrations`; **10 migrations**
-  (`fc6c942` set, all finished); 7 enums; `check_module_position()` +
-  `Module.module_position_bounds` trigger.
+  `public`; 22 public tables (incl. `_prisma_migrations` and the auth-store
+  tables carried in the Dec 8 dump); **12 migrations**
+  (`fc6c942` set + `20261210140000_unified_audit_event` +
+  `20261210140100_single_role_users`, all finished; deployed 2026-12-15);
+  8 enums (incl. `AuditAction`); `check_module_position()` +
+  `Module.module_position_bounds` trigger. `AuditEvent` holds the 6 copied
+  legacy `AccessDecision` rows; `AccessDecision` itself is frozen/read-only.
 - Baseline counts at cutover: User 21 (student 8, teacher 6, admin 4,
   no-role 3; emailVerified 7; banned 0), Account 22, Subject 9 (8 published,
   all `GRADE_10`, `juniorHighWorkflow` false ×9), Module 12, Lesson 38,
@@ -27,8 +31,11 @@ databases by schema profile, never by name alone. Incident record:
 - Credential: direct connection string created 2026-12-13. Stored in:
   Vercel Production `DATABASE_URL` (sensitive, created 2026-12-13T08:56:54Z),
   local `.env` as `RECOVERY_DATABASE_URL` (owner break-glass only).
-- Consumers: Vercel production deployment `dpl_GcFqGsDoUi8YarmSx5WDHvBQkTH1`
-  (`fc6c942`); owner break-glass local access.
+- Consumers: Vercel production deployment `dpl_5hvXEbyELbW1mEfoB7m9kyS9hNxT`
+  (`faaa47f`, READY 2026-12-15; previous `fc6c942` deployment retained for
+  rollback); owner break-glass local access. Pre-deploy backup:
+  `sbhs-backups/2026-12-15-predeploy/sbhs-lms-prod-predeploy-20261215.dump`
+  (SHA-256 `2EDBF241…FC20C`, plus hash-identical copy).
 - Backups: source Dec 8 dump (SHA-256 `90B3EF79…2DA9`), migrated dump
   `sbhs-lms-recovery-migrated-backup-20261213.dump` (`EEED191E…51EB52E`,
   pre-session-wipe), pre-cutover dump
