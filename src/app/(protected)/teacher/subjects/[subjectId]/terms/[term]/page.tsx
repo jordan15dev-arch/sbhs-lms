@@ -83,7 +83,7 @@ export default async function TeacherTermPage({
     .map(categoryLabel);
 
   return (
-    <section className="flex flex-col gap-5">
+    <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-medium">{data.subject.title}</h1>
@@ -220,12 +220,27 @@ export default async function TeacherTermPage({
               No modules yet. Create the first one below.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {data.modules.map((module) => (
-                <li
-                  key={module.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
-                >
+            <>
+              {data.modules.length > 1 ? (
+                <nav aria-label="Jump to a module" className="flex flex-wrap gap-x-4 gap-y-1">
+                  {data.modules.map((module) => (
+                    <a
+                      key={module.id}
+                      href={`#module-${module.position}`}
+                      className="text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                    >
+                      {module.position}. {module.title}
+                    </a>
+                  ))}
+                </nav>
+              ) : null}
+              <ul className="flex flex-col gap-2">
+                {data.modules.map((module) => (
+                  <li
+                    key={module.id}
+                    id={`module-${module.position}`}
+                    className="flex scroll-mt-24 flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
+                  >
                   <div className="flex flex-col">
                     <a
                       className="font-medium underline-offset-4 hover:underline"
@@ -247,9 +262,10 @@ export default async function TeacherTermPage({
                     )}{" "}
                     pending
                   </Badge>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
 
           {!finalized ? (
@@ -264,6 +280,6 @@ export default async function TeacherTermPage({
           ) : null}
         </CardContent>
       </Card>
-    </section>
+    </main>
   );
 }

@@ -53,7 +53,7 @@ export default async function TeacherAssessmentPage({
   const locked = data.submissions.length > 0;
 
   return (
-    <section className="flex flex-col gap-5">
+    <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-medium">{assessment.title}</h1>
@@ -170,6 +170,6 @@ export default async function TeacherAssessmentPage({
           />
         </CardContent>
       </Card>
-    </section>
+    </main>
   );
 }

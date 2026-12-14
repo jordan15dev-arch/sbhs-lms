@@ -48,7 +48,7 @@ export default async function TeacherLessonPage({
   const { module, lesson, subjectTerm, finalized } = data;
 
   return (
-    <section className="flex flex-col gap-5">
+    <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-medium">{lesson.title}</h1>
@@ -154,6 +154,6 @@ export default async function TeacherLessonPage({
           )}
         </CardContent>
       </Card>
-    </section>
+    </main>
   );
 }

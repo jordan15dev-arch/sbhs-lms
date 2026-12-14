@@ -24,6 +24,8 @@ export type TeacherSubjectCard = {
   moduleCount: number;
   finalizedCount: number;
   pendingGrading: number;
+  /** Approved enrollments in this subject (rows, not unique students). */
+  studentCount: number;
 };
 
 export async function getTeacherDashboard(
@@ -46,12 +48,17 @@ export async function getTeacherDashboard(
   const cards = await Promise.all(
     subjects.map(async (subject) => {
       const current = currentTerm(subject.subjectTerms);
-      const pendingGrading = await prisma.submission.count({
-        where: {
-          status: "SUBMITTED",
-          assessment: { subjectTerm: { subjectId: subject.id } }
-        }
-      });
+      const [pendingGrading, studentCount] = await Promise.all([
+        prisma.submission.count({
+          where: {
+            status: "SUBMITTED",
+            assessment: { subjectTerm: { subjectId: subject.id } }
+          }
+        }),
+        prisma.enrollment.count({
+          where: { subjectId: subject.id, reviewStatus: "APPROVED" }
+        })
+      ]);
 
       return {
         id: subject.id,
@@ -65,12 +72,203 @@ export async function getTeacherDashboard(
         finalizedCount: subject.subjectTerms.filter(
           (term) => term.finalizedAt !== null
         ).length,
-        pendingGrading
+        pendingGrading,
+        studentCount
       } satisfies TeacherSubjectCard;
     })
   );
 
   return { subjects: cards };
+}
+
+export type TeacherPendingGrading = {
+  submissionId: string;
+  studentName: string;
+  studentEmail: string;
+  assessmentId: string;
+  assessmentTitle: string;
+  subjectId: string;
+  subjectTitle: string;
+  term: TermValue;
+  submittedAt: Date | null;
+};
+
+/**
+ * Oldest submitted-but-ungraded work in the subjects this account manages
+ * (all subjects for admins, mirroring getTeacherDashboard). Read-only;
+ * grading itself stays on the existing per-assessment pages/actions.
+ */
+export async function pendingGradingQueue(
+  teacherId: string,
+  isAdmin: boolean,
+  take = 5
+): Promise<TeacherPendingGrading[]> {
+  const rows = await prisma.submission.findMany({
+    where: {
+      status: "SUBMITTED",
+      assessment: {
+        subjectTerm: { subject: isAdmin ? undefined : { teacherId } }
+      }
+    },
+    orderBy: { submittedAt: "asc" },
+    take,
+    select: {
+      id: true,
+      submittedAt: true,
+      student: { select: { name: true, email: true } },
+      assessment: {
+        select: {
+          id: true,
+          title: true,
+          subjectTerm: {
+            select: {
+              term: true,
+              subject: { select: { id: true, title: true } }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  return rows.map((row) => ({
+    submissionId: row.id,
+    studentName: row.student.name,
+    studentEmail: row.student.email,
+    assessmentId: row.assessment.id,
+    assessmentTitle: row.assessment.title,
+    subjectId: row.assessment.subjectTerm.subject.id,
+    subjectTitle: row.assessment.subjectTerm.subject.title,
+    term: row.assessment.subjectTerm.term,
+    submittedAt: row.submittedAt
+  }));
+}
+
+export type TeacherActivity = {
+  kind: "SUBMITTED" | "GRADED";
+  at: Date;
+  studentName: string;
+  assessmentTitle: string;
+  subjectTitle: string;
+  assessmentId: string;
+};
+
+/** Most recent submitted/graded work across managed subjects (newest first). */
+export async function recentTeachingActivity(
+  teacherId: string,
+  isAdmin: boolean,
+  take = 5
+): Promise<TeacherActivity[]> {
+  const subject = isAdmin ? undefined : { teacherId };
+  const select = {
+    submittedAt: true,
+    gradedAt: true,
+    student: { select: { name: true } },
+    assessment: {
+      select: {
+        id: true,
+        title: true,
+        subjectTerm: { select: { subject: { select: { title: true } } } }
+      }
+    }
+  } as const;
+  const [submitted, graded] = await Promise.all([
+    prisma.submission.findMany({
+      where: { status: "SUBMITTED", assessment: { subjectTerm: { subject } } },
+      orderBy: { submittedAt: "desc" },
+      take,
+      select
+    }),
+    prisma.submission.findMany({
+      where: { status: "GRADED", assessment: { subjectTerm: { subject } } },
+      orderBy: { gradedAt: "desc" },
+      take,
+      select
+    })
+  ]);
+
+  return [
+    ...submitted.flatMap((row) =>
+      row.submittedAt
+        ? [
+            {
+              kind: "SUBMITTED" as const,
+              at: row.submittedAt,
+              studentName: row.student.name,
+              assessmentTitle: row.assessment.title,
+              subjectTitle: row.assessment.subjectTerm.subject.title,
+              assessmentId: row.assessment.id
+            }
+          ]
+        : []
+    ),
+    ...graded.flatMap((row) =>
+      row.gradedAt
+        ? [
+            {
+              kind: "GRADED" as const,
+              at: row.gradedAt,
+              studentName: row.student.name,
+              assessmentTitle: row.assessment.title,
+              subjectTitle: row.assessment.subjectTerm.subject.title,
+              assessmentId: row.assessment.id
+            }
+          ]
+        : []
+    )
+  ]
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .slice(0, take);
+}
+
+export type TeacherNavContext = {
+  moduleSubject: Record<string, { subjectId: string; term: TermValue }>;
+  lessonModule: Record<string, string>;
+  assessmentSubject: Record<string, { subjectId: string; term: TermValue }>;
+};
+
+/**
+ * Id maps letting the Teacher shell derive subject/term context on nested
+ * module, lesson, and assessment routes, whose URLs carry no subject
+ * segment. Scoped exactly like the dashboard (owned subjects, or all for
+ * admins). Read-only; fetched once per Teacher layout render (layouts
+ * persist across soft navigations within the segment).
+ */
+export async function getTeacherNavContext(
+  teacherId: string,
+  isAdmin: boolean
+): Promise<TeacherNavContext> {
+  const subject = isAdmin ? undefined : { teacherId };
+  const [modules, lessons, assessments] = await Promise.all([
+    prisma.module.findMany({
+      where: { subject },
+      select: { id: true, subjectId: true, term: true }
+    }),
+    prisma.lesson.findMany({
+      where: { module: { subject } },
+      select: { id: true, moduleId: true }
+    }),
+    prisma.assessment.findMany({
+      where: { subjectTerm: { subject } },
+      select: {
+        id: true,
+        subjectTerm: { select: { subjectId: true, term: true } }
+      }
+    })
+  ]);
+
+  return {
+    moduleSubject: Object.fromEntries(
+      modules.map((row) => [row.id, { subjectId: row.subjectId, term: row.term }])
+    ),
+    lessonModule: Object.fromEntries(lessons.map((row) => [row.id, row.moduleId])),
+    assessmentSubject: Object.fromEntries(
+      assessments.map((row) => [
+        row.id,
+        { subjectId: row.subjectTerm.subjectId, term: row.subjectTerm.term }
+      ])
+    )
+  };
 }
 
 export type SubjectTermRow = {
