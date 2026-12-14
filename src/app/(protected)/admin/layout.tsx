@@ -50,9 +50,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <DashboardShell
       brandHref="/admin"
-      groupLabel="Administration"
-      navLabel="Administration"
-      navItems={navItems}
+      navGroups={[{ label: "Administration", items: navItems }]}
       workspaceLinks={workspaceLinks}
       user={{
         name: user.name || user.email,

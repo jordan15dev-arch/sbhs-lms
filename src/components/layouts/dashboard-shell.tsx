@@ -82,14 +82,24 @@ export type DashboardNavItem = {
   badge?: number;
   /** Active only on an exact path match (e.g. /admin vs /admin/reviews). */
   exact?: boolean;
+  /**
+   * Explicit active override for routes whose context is not in the URL
+   * (e.g. Teacher module/lesson/assessment pages, where the subject is
+   * resolved from data). Falls back to path matching when undefined.
+   */
+  isActive?: boolean;
+};
+
+export type DashboardNavGroup = {
+  label: string;
+  items: DashboardNavItem[];
 };
 
 export type DashboardShellProps = {
   /** Sidebar brand target and compact top-bar brand target. */
   brandHref: string;
-  groupLabel: string;
-  navLabel: string;
-  navItems: DashboardNavItem[];
+  /** Sidebar navigation groups, rendered top to bottom. */
+  navGroups: DashboardNavGroup[];
   /** Cross-workspace footer links; only include role-permitted ones. */
   workspaceLinks?: DashboardNavItem[];
   headerSearch?: ReactNode;
@@ -99,9 +109,11 @@ export type DashboardShellProps = {
 
 function ShellNavItem({ item, pathname }: { item: DashboardNavItem; pathname: string }) {
   const Icon = SHELL_ICONS[item.icon];
-  const active = item.exact
-    ? pathname === item.href
-    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const active =
+    item.isActive ??
+    (item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`));
   const pending = item.badge && item.badge > 0 ? item.badge : 0;
   return (
     <SidebarMenuItem>
@@ -120,9 +132,7 @@ function ShellNavItem({ item, pathname }: { item: DashboardNavItem; pathname: st
 
 export function DashboardShell({
   brandHref,
-  groupLabel,
-  navLabel,
-  navItems,
+  navGroups,
   workspaceLinks = [],
   headerSearch,
   user,
@@ -156,16 +166,20 @@ export function DashboardShell({
           <BrandMark href={brandHref} />
         </SidebarHeader>
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>{groupLabel}</SidebarGroupLabel>
-            <SidebarGroupContent aria-label={navLabel}>
-              <SidebarMenu>
-                {navItems.map((item) => (
-                  <ShellNavItem key={item.href} item={item} pathname={pathname} />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          {navGroups
+            .filter((group) => group.items.length > 0)
+            .map((group) => (
+              <SidebarGroup key={group.label}>
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => (
+                      <ShellNavItem key={item.href} item={item} pathname={pathname} />
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
