@@ -52,5 +52,9 @@ next-env.d.ts
 
 /src/generated/prisma
 /cloud/node_modules/
+# Phase 5 browser tests: artifacts and any auth state never enter Git
+/test-results/
+/tests/browser/screenshots/
+.auth/
 .prisma-composer/
 .alchemy/
