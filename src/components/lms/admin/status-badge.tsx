@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { reviewStatusLabel } from "@/lib/lms/format";
 
 /**
  * Admin status badge grammar (Phase 3, D4) — existing Badge variants only,
@@ -15,8 +16,8 @@ import { Badge } from "@/components/ui/badge";
  * Extracted because the same mappings were hand-rendered at six sites
  * (Reviews queues, Users table + inspector, Subjects list).
  */
-export function ReviewStatusBadge({ children }: { children: ReactNode }) {
-  return <Badge variant="outline">{children}</Badge>;
+export function ReviewStatusBadge({ status }: { status: string }) {
+  return <Badge variant="outline">{reviewStatusLabel(status)}</Badge>;
 }
 
 export function AccountStatusBadge({

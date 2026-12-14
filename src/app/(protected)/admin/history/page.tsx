@@ -11,6 +11,9 @@ import {
 } from "@/components/ui/table";
 import { nativeSelectClass } from "@/components/lms/admin/select-class";
 import { Pager } from "@/components/lms/admin/pager";
+import {
+  auditDetailEntries, summarizeAuditChange,
+} from "@/lib/lms/audit-display";
 import { formatDateTime } from "@/lib/lms/format";
 import { academicPageSession } from "@/lib/lms/access";
 import { AUDIT_ACTION_VALUES, auditHistory, parsePage } from "@/lib/lms/admin-queries";
@@ -21,15 +24,6 @@ export const instant = false;
 function actionLabel(action: AuditAction): string {
   return action.toLowerCase().split("_")
     .map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
-}
-
-function summarizeSide(value: unknown): string {
-  if (!value || typeof value !== "object") return "—";
-  const entries = Object.entries(value as Record<string, unknown>)
-    .map(([key, entry]) => `${key}: ${entry === null || entry === undefined ? "—" : String(entry)}`);
-  if (!entries.length) return "—";
-  const text = entries.join(", ");
-  return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 }
 
 export default async function AdminHistoryPage({ searchParams }: {
@@ -104,7 +98,10 @@ export default async function AdminHistoryPage({ searchParams }: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.rows.map(row => (
+              {data.rows.map(row => {
+                const beforeEntries = auditDetailEntries(row.before);
+                const afterEntries = auditDetailEntries(row.after);
+                return (
                 <TableRow key={row.id}>
                   <TableCell className="tabular-nums whitespace-nowrap">{formatDateTime(row.createdAt)}</TableCell>
                   <TableCell>{row.actor}</TableCell>
@@ -112,16 +109,47 @@ export default async function AdminHistoryPage({ searchParams }: {
                   <TableCell>{row.target ?? "—"}</TableCell>
                   <TableCell>{row.subject ?? "—"}</TableCell>
                   <TableCell>{row.reason ?? "—"}</TableCell>
-                  <TableCell className="max-w-64">
-                    <span className="block truncate" title={summarizeSide(row.before)}>
-                      {summarizeSide(row.before)}
-                    </span>
-                    <span className="block truncate text-muted-foreground" title={summarizeSide(row.after)}>
-                      → {summarizeSide(row.after)}
-                    </span>
+                  <TableCell className="max-w-64 whitespace-normal">
+                    <p>{summarizeAuditChange(row)}</p>
+                    {beforeEntries.length || afterEntries.length ? (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                          Details
+                        </summary>
+                        <div className="mt-2 space-y-2">
+                          {beforeEntries.length ? (
+                            <div>
+                              <p className="font-medium">Before</p>
+                              <dl>
+                                {beforeEntries.map(entry => (
+                                  <div key={entry.key} className="flex gap-2">
+                                    <dt className="shrink-0 text-muted-foreground">{entry.label}</dt>
+                                    <dd className="min-w-0 break-words">{entry.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            </div>
+                          ) : null}
+                          {afterEntries.length ? (
+                            <div>
+                              <p className="font-medium">After</p>
+                              <dl>
+                                {afterEntries.map(entry => (
+                                  <div key={entry.key} className="flex gap-2">
+                                    <dt className="shrink-0 text-muted-foreground">{entry.label}</dt>
+                                    <dd className="min-w-0 break-words">{entry.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            </div>
+                          ) : null}
+                        </div>
+                      </details>
+                    ) : null}
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
           <Pager

@@ -135,7 +135,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <ReviewStatusBadge>{row.teacherReview ?? "PENDING"}</ReviewStatusBadge>
+                    <ReviewStatusBadge status={row.teacherReview ?? "PENDING"} />
                     <ReviewDecision
                       kind="teacher"
                       id={row.id}
@@ -156,7 +156,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <ReviewStatusBadge>{row.reviewStatus}</ReviewStatusBadge>
+                    <ReviewStatusBadge status={row.reviewStatus} />
                     <ReviewDecision
                       kind="enrollment"
                       id={row.id}

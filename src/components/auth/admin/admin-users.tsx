@@ -56,6 +56,7 @@ import { UserAvatar } from "@/components/auth/user/user-avatar"
 import { getDeleteBlockersAction, updateUserProfileAction } from "@/app/(protected)/admin/actions"
 import { singleRole, type AppRole } from "@/lib/roles"
 import { banDurationError, getBanDurationSeconds } from "@/lib/lms/admin-ban"
+import { formatAdminDate, formatAdminDateTime, roleLabel } from "@/lib/lms/format"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -132,12 +133,7 @@ export type AdminUsersProps = {
   selectedUserId?: string
 }
 
-const formatDate = (value: Date | string | undefined | null) =>
-  value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-        new Date(value)
-      )
-    : "–"
+// Admin dates use the shared Asia/Manila formatters (see lib/lms/format).
 
 const asAdminRoles = (roles: string[]) =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server can define custom admin roles; the client type lists only the defaults
@@ -568,7 +564,7 @@ export function AdminUsers({
                         </TableCell>
                         <TableCell className="hidden md:table-cell">
                           <Badge variant="outline">
-                            {user.role ?? config.defaultRole}
+                            {roleLabel(user.role ?? config.defaultRole)}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -579,7 +575,7 @@ export function AdminUsers({
                           </AccountStatusBadge>
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
-                          {formatDate(user.createdAt)}
+                          {formatAdminDate(user.createdAt)}
                         </TableCell>
                         <TableCell>
                           {canGet.data?.success ? (
@@ -1484,7 +1480,7 @@ function UserInspector({
                                         <FieldLabel
                                           htmlFor={`admin-user-role-${item}`}
                                         >
-                                          {item}
+                                          {roleLabel(item)}
                                         </FieldLabel>
                                       </Field>
                                     ))}
@@ -1512,7 +1508,7 @@ function UserInspector({
                                         <FieldLabel
                                           htmlFor={`admin-user-role-${item}`}
                                         >
-                                          {item}
+                                          {roleLabel(item)}
                                         </FieldLabel>
                                       </Field>
                                     ))}
@@ -1587,7 +1583,7 @@ function UserInspector({
                             <dt className="text-muted-foreground">
                               {config.localization.created}
                             </dt>
-                            <dd>{formatDate(user.createdAt)}</dd>
+                            <dd>{formatAdminDate(user.createdAt)}</dd>
                           </div>
                           {/* Status is shown once, in the inspector header. */}
                           {user.banned && user.banReason ? (
@@ -1603,7 +1599,7 @@ function UserInspector({
                               <dt className="text-muted-foreground">
                                 {config.localization.banExpires}
                               </dt>
-                              <dd>{formatDate(user.banExpires)}</dd>
+                              <dd>{formatAdminDateTime(user.banExpires)}</dd>
                             </div>
                           ) : null}
                         </dl>
@@ -1797,8 +1793,8 @@ function UserInspector({
                               {item.userAgent || config.localization.sessions}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              {formatDate(item.createdAt)} ·{" "}
-                              {formatDate(item.expiresAt)}
+                              {formatAdminDateTime(item.createdAt)} ·{" "}
+                              {formatAdminDateTime(item.expiresAt)}
                             </div>
                             {config.showIpAddress && item.ipAddress ? (
                               <div className="mt-1 font-mono text-xs text-muted-foreground">

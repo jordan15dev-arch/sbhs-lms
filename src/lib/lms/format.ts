@@ -15,12 +15,68 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium"
 });
 
+const manilaDateFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  dateStyle: "medium"
+});
+
 export function formatDateTime(date: Date | null): string {
-  return date ? `${dateTimeFormatter.format(date)} Philippine Standard Time` : "—";
+  if (!date || Number.isNaN(date.getTime())) return "—";
+  return `${dateTimeFormatter.format(date)} Philippine Standard Time`;
 }
 
 export function formatDate(date: Date | null): string {
   return date ? dateFormatter.format(date) : "—";
+}
+
+function toValidDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * Date-only display in Asia/Manila for Admin surfaces (F12). Accepts the
+ * string dates returned by client data calls as well as Date objects;
+ * null/missing/invalid values render as "—" instead of throwing.
+ */
+export function formatAdminDate(value: Date | string | null | undefined): string {
+  const date = toValidDate(value);
+  return date ? manilaDateFormatter.format(date) : "—";
+}
+
+/**
+ * Exact date+time display in Asia/Manila, labelled Philippine Standard
+ * Time, for values where precision matters (ban/session expiry, audit).
+ */
+export function formatAdminDateTime(value: Date | string | null | undefined): string {
+  const date = toValidDate(value);
+  return date ? `${dateTimeFormatter.format(date)} Philippine Standard Time` : "—";
+}
+
+const REVIEW_STATUS_LABELS: Record<string, string> = {
+  PENDING: "Pending",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
+/**
+ * Human label for a known review status. Unknown values pass through
+ * unchanged rather than being dressed up as a plausible-sounding status.
+ */
+export function reviewStatusLabel(status: string): string {
+  return REVIEW_STATUS_LABELS[status] ?? status;
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  student: "Student",
+  teacher: "Teacher",
+  admin: "Administrator",
+};
+
+/** Human label for a known role; unknown values pass through unchanged. */
+export function roleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? role;
 }
 
 /** "Due in 3 days", "2 days overdue", "Always open". */
