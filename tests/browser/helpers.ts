@@ -1,6 +1,21 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
-import { PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared";
+import { PHASE5_BASE_URL, PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared";
+
+/**
+ * API sign-in inside a fresh browser context (same endpoint globalSetup
+ * uses for the admin storageState). Prefer this over `loginAs` UI sign-ins
+ * beyond the one auth-smoke proof: repeated UI logins trip Better Auth
+ * rate limiting.
+ */
+export async function apiSignIn(context: BrowserContext, email: string) {
+  const runtime = loadPhase5Runtime();
+  const response = await context.request.post(`${PHASE5_BASE_URL}/api/auth/sign-in/email`, {
+    data: { email, password: runtime.password },
+    headers: { origin: PHASE5_BASE_URL },
+  });
+  expect(response.status(), `API sign-in for ${email}`).toBe(200);
+}
 
 /** Signs in through the real UI with a synthetic account. No stored auth state. */
 export async function loginAs(page: Page, email: string) {

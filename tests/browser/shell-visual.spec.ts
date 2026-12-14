@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { PHASE5_BASE_URL, PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared";
-import { loginAsAdmin } from "./helpers";
+import { apiSignIn, loginAsAdmin } from "./helpers";
 
 /**
  * Cross-role visual parity captures (shared DashboardShell): Student
@@ -58,5 +58,24 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     });
   } finally {
     await studentContext.close();
+  }
+
+  // Teacher Overview in dark mode (shared shell, subject sidebar nav).
+  const teacherContext = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    colorScheme: "dark",
+  });
+  try {
+    await apiSignIn(teacherContext, PHASE5_EMAILS.teacher);
+    const teacherPage = await teacherContext.newPage();
+    await teacherPage.goto("/teacher");
+    await expect(
+      teacherPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible();
+    await teacherPage.screenshot({
+      path: path.join(shotDir, "shell-teacher-dark-desktop.png"),
+    });
+  } finally {
+    await teacherContext.close();
   }
 });
