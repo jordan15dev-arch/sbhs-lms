@@ -36,9 +36,9 @@ A missing role has no academic access. A pending or rejected teacher is treated 
 ### Administrator
 
 1. Sign in with a verified admin account.
-2. Open `/admin` to view teacher requests, enrollment requests and decision history.
-3. Approve or reject a request; reversing an existing decision requires confirmation and a reason recorded in the audit history.
-4. Manage users (audited role changes, bans, sessions, passwords, guarded delete), subjects (create, assign, publish) and audit history from the same `/admin` workspace.
+2. Open `/admin` (Overview) to see pending teacher/enrollment counts, the oldest waiting requests, subject catalogue counts, and recent audit activity.
+3. Open `/admin/reviews` to approve or reject a request; reversing an existing decision requires confirmation and a reason recorded in the audit history. Legacy `/admin?queue=…` review links redirect to `/admin/reviews` with the query preserved.
+4. Manage users (audited role changes, bans, sessions, passwords, guarded delete), subjects (create, assign, publish) and audit history from the same `/admin` workspace, on the shared dashboard shell (ADR 0001 amendment, 2026-12-14).
 
 ### Teacher
 
