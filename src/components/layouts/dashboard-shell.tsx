@@ -38,8 +38,8 @@ import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 
 /**
- * Shared application shell extracted from the student workspace
- * (`StudentWorkspace`): collapsible sidebar with school branding, top bar
+ * Shared application shell extracted from the original student workspace
+ * (now `StudentShell`): collapsible sidebar with school branding, top bar
  * with trigger + compact brand + theme toggle, role-gated cross-workspace
  * footer links, and the account footer button. Workspace differences are
  * configuration only: navigation items (icon keys keep server layouts from

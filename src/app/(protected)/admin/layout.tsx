@@ -1,9 +1,13 @@
 import { connection } from "next/server";
 
-import { DashboardShell, type DashboardNavItem } from "@/components/layouts/dashboard-shell";
+import { DashboardShell } from "@/components/layouts/dashboard-shell";
+import {
+  adminNavItems,
+  effectiveRoleLabel,
+  workspaceLinksForRoles,
+} from "@/components/layouts/workspace-config";
 import { academicPageSession } from "@/lib/lms/access";
 import { pendingCounts } from "@/lib/lms/admin-queries";
-import { roleLabel } from "@/lib/lms/format";
 import { parseRoles } from "@/lib/roles";
 
 // Reads the session cookie, so this route can't be prerendered into the
@@ -24,38 +28,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const roles = parseRoles(user.role);
   const counts = await pendingCounts();
 
-  const navItems: DashboardNavItem[] = [
-    { href: "/admin", label: "Overview", icon: "overview", exact: true },
-    {
-      href: "/admin/reviews",
-      label: "Reviews",
-      icon: "reviews",
-      badge: counts.teachers + counts.enrollments,
-    },
-    { href: "/admin/users", label: "Users", icon: "users" },
-    { href: "/admin/subjects", label: "Subjects", icon: "subjects" },
-    { href: "/admin/history", label: "History", icon: "history" },
-  ];
-
-  // Cross-workspace links mirror the teacher-layout permission (teachers
-  // and admins) and student access; nothing the server would refuse.
-  const workspaceLinks: DashboardNavItem[] = [];
-  if (roles.includes("teacher") || roles.includes("admin")) {
-    workspaceLinks.push({ href: "/teacher", label: "Teaching", icon: "teaching" });
-  }
-  if (roles.includes("student")) {
-    workspaceLinks.push({ href: "/student", label: "My learning", icon: "learning" });
-  }
-
   return (
     <DashboardShell
       brandHref="/admin"
-      navGroups={[{ label: "Administration", items: navItems }]}
-      workspaceLinks={workspaceLinks}
+      navGroups={[
+        { label: "Administration", items: adminNavItems(counts.teachers + counts.enrollments) },
+      ]}
+      workspaceLinks={workspaceLinksForRoles(roles).filter(
+        (link) => !link.href.startsWith("/admin"),
+      )}
       user={{
         name: user.name || user.email,
         image: user.image ?? null,
-        roleLabel: roleLabel(roles[0] ?? user.role ?? ""),
+        roleLabel: effectiveRoleLabel(roles),
       }}
     >
       {children}

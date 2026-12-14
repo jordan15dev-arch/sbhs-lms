@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { TeacherNavContext } from "@/lib/lms/teacher-queries";
 import { TERM_ORDER, termLabel, type TermValue } from "@/lib/lms/terms";
 import { DashboardShell, type DashboardNavGroup, type DashboardNavItem } from "./dashboard-shell";
+import { workspaceLinksForRoles } from "./workspace-config";
 
 /**
  * Teacher workspace shell configuration. Subject navigation comes from the
@@ -100,12 +101,9 @@ export function TeacherShell({
     });
   }
 
-  const workspaceLinks: DashboardNavItem[] = [
-    { href: "/student/subjects", label: "Browse subjects", icon: "learning" },
-  ];
-  if (isAdmin) {
-    workspaceLinks.push({ href: "/admin", label: "Administration", icon: "admin" });
-  }
+  const workspaceLinks = workspaceLinksForRoles(isAdmin ? ["admin"] : ["teacher"]).filter(
+    (link) => link.href !== "/teacher",
+  );
 
   return (
     <DashboardShell
