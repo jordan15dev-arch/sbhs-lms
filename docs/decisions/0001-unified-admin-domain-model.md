@@ -201,6 +201,17 @@ audit, and authorization decisions are untouched.
   read-only teacher queries. Settings (bare) and the Student shell
   generalization remain the next two steps; `AcademicShell` is deleted
   only at that final cutover.
+- **Final unification (2026-12-15, Phases A–C approved):** Settings pages
+  render in the active authorized workspace's shell (static per-role nav
+  from `workspace-config.ts`, no extra queries); `StudentWorkspace` is
+  replaced by `StudentShell` on `DashboardShell` for every academic role
+  (enrolled-subjects search preserved for students only; Browse Subjects
+  is read-only for non-students with enrollment authorization unchanged);
+  workspace switching is centralized in `workspaceLinksForRoles()`. With
+  zero remaining code references (grep-verified + browser specs per role),
+  `AcademicShell` and `DashboardNav` are deleted. Every authenticated
+  workspace surface now shares the one shell; onboarding/auth remain the
+  intentional bare exceptions.
 
 ## Glossary pointers
 
