@@ -8,7 +8,8 @@ import { PHASE5_EMAILS } from "./env-shared";
 import { loginAsAdmin } from "./helpers";
 
 const PAGES = [
-  { name: "reviews", path: "/admin" },
+  { name: "overview", path: "/admin" },
+  { name: "reviews", path: "/admin/reviews" },
   { name: "users", path: "/admin/users" },
   { name: "subjects", path: "/admin/subjects" },
   { name: "history", path: "/admin/history" },
@@ -86,7 +87,7 @@ test("200% zoom simulation keeps toolbar and controls usable", async ({ page }, 
   await loginAsAdmin(page);
   // 640 CSS px wide at desktop physical size simulates 200% browser zoom.
   await page.setViewportSize({ width: 640, height: 400 });
-  await page.goto("/admin");
+  await page.goto("/admin/reviews");
   await expect(page.getByRole("heading", { name: "Reviews" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Teacher requests/ })).toBeVisible();
   const overflow = await page.evaluate(() => {

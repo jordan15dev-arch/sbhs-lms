@@ -2,8 +2,16 @@ import { expect, test } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers";
 
+test("legacy /admin review query redirects to /admin/reviews with query preserved", async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.goto("/admin?queue=enrollments&status=PENDING&page=1");
+  await expect(page).toHaveURL(/\/admin\/reviews\?queue=enrollments&status=PENDING&page=1$/);
+  await expect(page.getByRole("heading", { name: "Reviews" })).toBeVisible();
+});
+
 test("reviews: approve advances focus, reversal needs a reason, search and pager behave", async ({ page }) => {
   await loginAsAdmin(page);
+  await page.goto("/admin/reviews");
 
   // Oldest pending teacher first (seeded bulk rows are staggered by minute).
   const firstRow = page.locator("li", { hasText: "pending-teacher-01@phase5.test" });
@@ -46,7 +54,7 @@ test("reviews: approve advances focus, reversal needs a reason, search and pager
   await expect(page.getByLabel(/search by name, email, or subject/i)).toHaveValue("");
 
   // Out-of-range page clamps to the last page instead of showing nothing.
-  await page.goto("/admin?page=999");
+  await page.goto("/admin/reviews?page=999");
   await expect(page.getByText(/Showing \d+–\d+ of \d+/)).toBeVisible();
   // Previous is a link only when a previous page exists; either way the
   // control text is present (disabled span on a single clamped page).
