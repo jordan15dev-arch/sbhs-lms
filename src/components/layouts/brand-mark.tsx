@@ -1,0 +1,41 @@
+import Image from "next/image";
+import Link from "next/link";
+
+import seal from "@/images/san-bartolome-highschool-logo.webp";
+
+/**
+ * School branding extracted from the student workspace sidebar header:
+ * official seal + SBHS / Learning Management lockup. `compact` renders the
+ * seal alone for the top bar on narrow viewports (where the sidebar —
+ * and its full lockup — is hidden in a sheet).
+ */
+export function BrandMark({
+  href,
+  compact = false,
+}: {
+  href: string;
+  compact?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label="SBHS home"
+      className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Image
+        src={seal}
+        alt=""
+        width={40}
+        height={40}
+        priority
+        className="size-10 shrink-0 rounded-none object-contain"
+      />
+      {compact ? null : (
+        <span className="group-data-[collapsible=icon]:hidden">
+          <strong>SBHS</strong>
+          <small className="block text-muted-foreground">Learning Management</small>
+        </span>
+      )}
+    </Link>
+  );
+}
