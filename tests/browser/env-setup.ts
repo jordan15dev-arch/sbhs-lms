@@ -7,6 +7,7 @@ import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
 import {
+  PHASE5_AUTH_STATE_FILE,
   PHASE5_BASE_URL,
   PHASE5_CLUSTER_DIR,
   PHASE5_DATABASE_URL,
@@ -271,12 +272,43 @@ export default async function globalSetup() {
       }
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
+    // One API sign-in seeds a shared admin storageState for the whole run so
+    // per-test UI logins cannot trip Better Auth rate limiting ("Too many
+    // requests" observed 2026-12-14). The UI login path itself stays covered
+    // by auth-smoke.spec.ts on a fresh context. State lives only in temp.
+    // Same endpoint the UI uses for email identifiers (signInEmail).
+    const loginResponse = await fetch(`${PHASE5_BASE_URL}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: PHASE5_BASE_URL },
+      body: JSON.stringify({ email: PHASE5_EMAILS.admin, password }),
+    });
+    if (!loginResponse.ok) {
+      throw new Error(`Storage-state sign-in failed: HTTP ${loginResponse.status} ${await loginResponse.text()}`);
+    }
+    const cookies = loginResponse.headers.getSetCookie().map((header) => {
+      const [pair, ...attrs] = header.split(";").map((part) => part.trim());
+      const eq = pair.indexOf("=");
+      const expiresAttr = attrs.find((attr) => attr.toLowerCase().startsWith("expires="));
+      return {
+        name: pair.slice(0, eq),
+        value: pair.slice(eq + 1),
+        domain: "localhost",
+        path: "/",
+        expires: expiresAttr ? Date.parse(expiresAttr.slice("expires=".length)) / 1000 : -1,
+        httpOnly: attrs.some((attr) => attr.toLowerCase() === "httponly"),
+        secure: attrs.some((attr) => attr.toLowerCase() === "secure"),
+        sameSite: "Lax" as const,
+      };
+    });
+    writeFileSync(PHASE5_AUTH_STATE_FILE, JSON.stringify({ cookies, origins: [] }), "utf8");
+
     console.log(`[phase5] disposable env ready at ${PHASE5_BASE_URL} (db ${PHASE5_DB_NAME} on :${PHASE5_DB_PORT})`);
   } catch (error) {
     stopServer();
     spawnSync(`"${path.join(PG_BIN, "pg_ctl.exe")}" -D "${PHASE5_CLUSTER_DIR}" stop -m fast`, { shell: true, stdio: "ignore" });
     rmSync(PHASE5_CLUSTER_DIR, { recursive: true, force: true });
     rmSync(PHASE5_RUNTIME_FILE, { force: true });
+    rmSync(PHASE5_AUTH_STATE_FILE, { force: true });
     throw error;
   }
 }

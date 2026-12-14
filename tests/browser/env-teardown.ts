@@ -2,7 +2,9 @@ import { spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 
-import { PHASE5_APP_PORT, PHASE5_CLUSTER_DIR, PHASE5_RUNTIME_FILE } from "./env-shared";
+import {
+  PHASE5_APP_PORT, PHASE5_AUTH_STATE_FILE, PHASE5_CLUSTER_DIR, PHASE5_RUNTIME_FILE,
+} from "./env-shared";
 
 const PG_BIN = "C:\\Program Files\\PostgreSQL\\18\\bin";
 
@@ -38,5 +40,6 @@ export default async function globalTeardown() {
     rmSync(PHASE5_CLUSTER_DIR, { recursive: true, force: true });
   }
   rmSync(PHASE5_RUNTIME_FILE, { force: true });
+  rmSync(PHASE5_AUTH_STATE_FILE, { force: true });
   console.log("[phase5] disposable env torn down (cluster + runtime file removed)");
 }

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { PHASE5_AUTH_STATE_FILE } from "./tests/browser/env-shared";
+
 /**
  * Phase 5 browser verification. The disposable environment (cluster, seed,
  * build, server) is created by globalSetup and removed by globalTeardown;
@@ -16,6 +18,9 @@ export default defineConfig({
   globalTeardown: "./tests/browser/env-teardown.ts",
   use: {
     baseURL: process.env.PHASE5_BASE_URL ?? "http://localhost:3105",
+    // Synthetic admin session seeded by globalSetup (temp file, deleted at
+    // teardown). auth-smoke overrides this to prove the real UI login.
+    storageState: PHASE5_AUTH_STATE_FILE,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

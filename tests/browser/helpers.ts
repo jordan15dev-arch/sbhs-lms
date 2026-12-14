@@ -16,6 +16,13 @@ export async function loginAs(page: Page, email: string) {
 }
 
 export async function loginAsAdmin(page: Page) {
+  // Fast path: contexts seeded from the globalSetup storageState are already
+  // signed in as the synthetic admin; only fall through to the UI login when
+  // /admin does not answer with the Reviews workspace.
+  await page.goto("/admin");
+  if (await page.getByRole("heading", { name: "Reviews" }).isVisible().catch(() => false)) {
+    return;
+  }
   await loginAs(page, PHASE5_EMAILS.admin);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Reviews" })).toBeVisible();

@@ -15,6 +15,8 @@ export const PHASE5_DB_NAME = "sbhs_phase5";
 export const PHASE5_TMP_ROOT = path.join(os.tmpdir(), "opencode");
 export const PHASE5_CLUSTER_DIR = path.join(PHASE5_TMP_ROOT, "sbhs-phase5-pg18");
 export const PHASE5_RUNTIME_FILE = path.join(PHASE5_TMP_ROOT, "sbhs-phase5-runtime.json");
+/** Playwright storageState with the synthetic admin session (temp only, deleted at teardown). */
+export const PHASE5_AUTH_STATE_FILE = path.join(PHASE5_TMP_ROOT, "sbhs-phase5-auth-state.json");
 
 export const PHASE5_DATABASE_URL =
   `postgresql://postgres@localhost:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`;
