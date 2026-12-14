@@ -43,7 +43,7 @@ A missing role has no academic access. A pending or rejected teacher is treated 
 ### Teacher
 
 1. Request Teacher access at `/onboarding/role`; wait for approval.
-2. Open an owned subject and choose a term.
+2. Open Teaching (`/teacher`) for subject totals, awaiting-grading work, and recent activity; open an owned subject and choose a term.
 3. Author modules (positions 1–18), lessons and assessments; set weights; create the single term exam.
 4. For a designated Junior High subject, map the six component slots in every module, publish and require the intended work, schedule the exam opening, then confirm readiness.
 5. Grade submitted work. Finalize the term when the prerequisites pass.

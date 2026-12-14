@@ -189,6 +189,18 @@ audit, and authorization decisions are untouched.
   reassign-first guards, and Asia/Manila audit display are exactly as
   implemented in Phases 1–5. Sidebar cross-workspace links are shown only
   when the verified roles permit them; no access policy changes.
+- **Teacher adoption (2026-12-15, decisions 1A/2A approved for Teaching):**
+  `/teacher/*` renders the same `DashboardShell` with Teaching / Subjects /
+  contextual Terms sidebar groups; subject and term context resolves on
+  nested module, lesson, and assessment routes from server-built id maps
+  scoped by the existing dashboard authorization (owned subjects; all
+  subjects for admins, whose account label stays “Administrator”). The
+  Teacher home becomes an Overview (subjects, approved-enrollment rows —
+  labelled as enrollments, not unique students — awaiting grading, terms
+  finalized, oldest ungraded submissions, recent activity) fed only by
+  read-only teacher queries. Settings (bare) and the Student shell
+  generalization remain the next two steps; `AcademicShell` is deleted
+  only at that final cutover.
 
 ## Glossary pointers
 
