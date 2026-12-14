@@ -25,7 +25,10 @@ export default async function AdminSubjectsPage() {
         <h1 className="text-xl font-medium">Subjects</h1>
         <p className="text-sm text-muted-foreground">
           Create a subject and assign its teacher. New subjects start as drafts; students can only
-          request published subjects.
+          request published subjects. Publishing makes a subject available in the student catalogue
+          for enrollment requests; unpublishing stops new requests and removes it from the catalogue
+          without affecting existing enrollments. Reassigning a subject transfers its management to
+          the chosen teacher immediately.
         </p>
       </header>
 

@@ -21,6 +21,15 @@ import type { AuditAction } from "@/generated/prisma/client";
 
 export const instant = false;
 
+// Presentation grouping for the action filter (F16): option values and the
+// underlying AUDIT_ACTION_VALUES query list are unchanged.
+const ACTION_GROUPS: { label: string; actions: AuditAction[] }[] = [
+  { label: "Access reviews", actions: ["TEACHER_APPROVED", "TEACHER_REJECTED", "ENROLLMENT_APPROVED", "ENROLLMENT_REJECTED"] },
+  { label: "Roles and users", actions: ["ROLE_CHANGED", "USER_CREATED", "USER_UPDATED", "USER_BANNED", "USER_UNBANNED", "USER_DELETED", "PASSWORD_SET"] },
+  { label: "Sessions and impersonation", actions: ["SESSION_REVOKED", "SESSIONS_REVOKED", "IMPERSONATED", "IMPERSONATION_STOPPED"] },
+  { label: "Subjects", actions: ["SUBJECT_CREATED", "SUBJECT_TEACHER_REASSIGNED", "SUBJECT_PUBLISHED"] },
+];
+
 function actionLabel(action: AuditAction): string {
   return action.toLowerCase().split("_")
     .map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
@@ -66,8 +75,12 @@ export default async function AdminHistoryPage({ searchParams }: {
         <label className="sr-only" htmlFor="history-action">Action</label>
         <select id="history-action" name="action" defaultValue={action ?? ""} className={`${nativeSelectClass} w-auto min-w-44`}>
           <option value="">All actions</option>
-          {AUDIT_ACTION_VALUES.map(value => (
-            <option key={value} value={value}>{actionLabel(value)}</option>
+          {ACTION_GROUPS.map(group => (
+            <optgroup key={group.label} label={group.label}>
+              {group.actions.map(value => (
+                <option key={value} value={value}>{actionLabel(value)}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <Input

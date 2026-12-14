@@ -28,6 +28,6 @@ export function WorkflowForm({ action, fields, label, successMessage, buttonVari
     {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     {children}
     <Button type="submit" variant={buttonVariant} disabled={pending}>{label}</Button>
-    {!result.ok && <span role="alert">{result.error}</span>}
+    {!result.ok && <span role="alert" className="text-xs text-destructive">{result.error}</span>}
   </form>;
 }

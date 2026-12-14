@@ -1,12 +1,16 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { nativeSelectClass } from "@/components/lms/admin/select-class";
 import { WorkflowForm } from "@/components/lms/workflow-form";
 import {
@@ -91,33 +95,104 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
   );
 }
 
-/** Inline teacher reassignment for one subject row (outline: row utility). */
+/**
+ * Teacher reassignment for one subject row (outline: row utility). Choosing
+ * a teacher arms a confirmation dialog because reassignment transfers
+ * subject management immediately (F15/D3). The server action stays the
+ * authority: a selection that went stale while the dialog was open (e.g.
+ * the teacher became ineligible) fails there, the dialog stays open with
+ * the selection and error preserved, duplicate submits are blocked while
+ * pending, and success is toasted only on a server-confirmed commit.
+ */
 export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTitle }: {
   subjectId: string;
   teacherId: string;
   teachers: TeacherOption[];
   subjectTitle: string;
 }) {
+  const [selectedTeacherId, setSelectedTeacherId] = useState(teacherId);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [failedForTeacherId, setFailedForTeacherId] = useState<string | null>(null);
+  const [result, submit, pending] = useActionState<ActionResult, FormData>(
+    async (prev, formData) => {
+      const committed = await reassignSubjectState(prev, formData);
+      if (committed.ok) {
+        toast.success(`Teacher reassigned for ${subjectTitle}.`, { id: `reassign-${subjectId}` });
+        setConfirmOpen(false);
+        setFailedForTeacherId(null);
+      } else {
+        setFailedForTeacherId(String(formData.get("teacherId") ?? ""));
+      }
+      return committed;
+    },
+    { ok: true }
+  );
+  const selectedTeacher = teachers.find(teacher => teacher.id === selectedTeacherId);
+  const currentTeacher = teachers.find(teacher => teacher.id === teacherId);
+  const teacherLabel = (teacher: TeacherOption | undefined) =>
+    teacher ? `${teacher.name} (${teacher.email})` : "the current teacher";
+  const showFailure = !result.ok && failedForTeacherId === selectedTeacherId;
+
   return (
-    <WorkflowForm
-      action={reassignSubjectState}
-      fields={{ subjectId }}
-      label="Reassign"
-      buttonVariant="outline"
-      successMessage={`Teacher reassigned for ${subjectTitle}.`}
-    >
-      <label className="sr-only" htmlFor={`reassign-${subjectId}`}>Teacher for {subjectTitle}</label>
-      <select
-        id={`reassign-${subjectId}`}
-        name="teacherId"
-        defaultValue={teacherId}
-        className={`${nativeSelectClass} w-auto min-w-44`}
+    <>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <label className="sr-only" htmlFor={`reassign-${subjectId}`}>Teacher for {subjectTitle}</label>
+        <select
+          id={`reassign-${subjectId}`}
+          value={selectedTeacherId}
+          onChange={event => setSelectedTeacherId(event.target.value)}
+          className={`${nativeSelectClass} w-auto min-w-44`}
+        >
+          {teachers.map(teacher => (
+            <option key={teacher.id} value={teacher.id}>{teacher.name} ({teacher.email})</option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending || !selectedTeacher || selectedTeacherId === teacherId}
+          onClick={() => setConfirmOpen(true)}
+        >
+          Reassign
+        </Button>
+        {!teachers.length ? (
+          <span className="text-xs text-muted-foreground">No approved teachers available.</span>
+        ) : null}
+      </div>
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (!open && pending) return;
+          setConfirmOpen(open);
+        }}
       >
-        {teachers.map(teacher => (
-          <option key={teacher.id} value={teacher.id}>{teacher.name}</option>
-        ))}
-      </select>
-    </WorkflowForm>
+        <AlertDialogContent>
+          <form action={submit} className="flex flex-col gap-3">
+            <input type="hidden" name="subjectId" value={subjectId} />
+            <input type="hidden" name="teacherId" value={selectedTeacherId} />
+            <AlertDialogHeader>
+              <AlertDialogTitle>Reassign {subjectTitle}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This transfers management of {subjectTitle} from {teacherLabel(currentTeacher)} to{" "}
+                {teacherLabel(selectedTeacher)} immediately. The previous teacher will no longer
+                manage this subject. The change is recorded in History.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {showFailure ? (
+              <p role="alert" className="text-xs text-destructive">{result.error}</p>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel type="button" disabled={pending} onClick={() => setConfirmOpen(false)}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction type="submit" disabled={pending}>
+                {pending ? "Reassigning…" : "Reassign subject"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </form>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
