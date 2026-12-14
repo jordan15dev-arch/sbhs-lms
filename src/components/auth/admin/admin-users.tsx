@@ -44,7 +44,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
-  EllipsisIcon,
   KeyRoundIcon,
   LogInIcon,
   Monitor,
@@ -54,7 +53,7 @@ import {
   UserPlusIcon,
   UserRound
 } from "lucide-react"
-import { type SubmitEvent, useEffect, useMemo, useState } from "react"
+import { type SubmitEvent, useEffect, useMemo, useRef, useState } from "react"
 import { UserAvatar } from "@/components/auth/user/user-avatar"
 import { getDeleteBlockersAction, updateUserProfileAction } from "@/app/(protected)/admin/actions"
 import { singleRole, type AppRole } from "@/lib/roles"
@@ -80,13 +79,6 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu"
 import {
   Field,
   FieldContent,
@@ -210,6 +202,9 @@ export function AdminUsers({
   const config = useAuthPlugin(adminPlugin)
   const { localization } = config
   const [localSelectedUserId, setLocalSelectedUserId] = useState<string>()
+  const manageButtonRefs = useRef(new Map<string, HTMLButtonElement | null>())
+  const usersHeadingRef = useRef<HTMLHeadingElement>(null)
+  const visibleUsersRef = useRef<AdminUser[]>(EMPTY_USERS)
   const tableState = useServerTableState({
     initialSorting: INITIAL_ADMIN_SORTING,
     pageSize: config.pageSize
@@ -281,6 +276,10 @@ export function AdminUsers({
   const total = users.data?.total ?? 0
 
   useEffect(() => {
+    visibleUsersRef.current = users.data?.users ?? EMPTY_USERS
+  }, [users.data])
+
+  useEffect(() => {
     if (!users.isSuccess) return
     const pageIndex = getClampedTablePageIndex(
       pagination.pageIndex,
@@ -313,12 +312,38 @@ export function AdminUsers({
   const from = total ? pagination.pageIndex * pagination.pageSize + 1 : 0
   const to = Math.min(total, (pagination.pageIndex + 1) * pagination.pageSize)
 
+  const handleInspectorOpenChange = (open: boolean) => {
+    if (open) return
+    const closingUserId = selectedUserId
+    setSelectedUserId(undefined)
+    if (!closingUserId) return
+    // Return focus to the closed row's Manage button once the dialog has
+    // finished closing. If that user is no longer visible (deleted, or the
+    // page refetched without them), fall back to the Users heading rather
+    // than dropping focus to <body>.
+    window.setTimeout(() => {
+      const stillVisible = visibleUsersRef.current.some(
+        (user) => user.id === closingUserId
+      )
+      const button = manageButtonRefs.current.get(closingUserId)
+      if (stillVisible && button && document.contains(button)) {
+        button.focus()
+        if (document.activeElement === button) return
+      }
+      usersHeadingRef.current?.focus()
+    }, 150)
+  }
+
   return (
     <section className={className}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold tracking-tight">
+            <h1
+              ref={usersHeadingRef}
+              tabIndex={-1}
+              className="text-xl font-medium focus-visible:outline-none"
+            >
               {localization.users}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -445,7 +470,9 @@ export function AdminUsers({
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-none border" aria-busy={users.isPending}>
+          <div aria-busy={users.isPending}>
+            {/* The Table provides its own overflow-x container; no outer
+                border/overflow here so row focus rings are not clipped. */}
             {users.isPending ? (
               <span role="status" className="sr-only">Loading users…</span>
             ) : null}
@@ -495,6 +522,7 @@ export function AdminUsers({
                       {localization.created}
                     </SortButton>
                   </TableHead>
+                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -504,38 +532,12 @@ export function AdminUsers({
                   table.getRowModel().rows.map((row) => {
                     const user = row.original
                     return (
-                      <TableRow
-                        key={row.id}
-                        aria-selected={selectedUserId === user.id}
-                        className={
-                          canGet.data?.success ? "cursor-pointer" : undefined
-                        }
-                        onClick={
-                          canGet.data?.success
-                            ? () => {
-                                setSelectedUserId(user.id)
-                              }
-                            : undefined
-                        }
-                      >
+                      <TableRow key={row.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <UserAvatar className="size-8" user={user} />
                             <div className="min-w-0">
-                              {canGet.data?.success ? (
-                                <Button
-                                  className="h-auto min-w-0 justify-start p-0 font-medium"
-                                  onClick={(event) => {
-                                    event.stopPropagation()
-                                    setSelectedUserId(user.id)
-                                  }}
-                                  variant="link"
-                                >
-                                  <span className="truncate">{user.name}</span>
-                                </Button>
-                              ) : (
-                                <span className="truncate">{user.name}</span>
-                              )}
+                              <span className="block truncate font-medium">{user.name}</span>
                               <div className="truncate text-xs text-muted-foreground">
                                 {user.email}
                               </div>
@@ -559,12 +561,34 @@ export function AdminUsers({
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {formatDate(user.createdAt)}
                         </TableCell>
+                        <TableCell>
+                          {canGet.data?.success ? (
+                            <Button
+                              ref={(element) => {
+                                if (element) {
+                                  manageButtonRefs.current.set(user.id, element)
+                                } else {
+                                  manageButtonRefs.current.delete(user.id)
+                                }
+                              }}
+                              aria-label={`Manage ${user.name} (${user.email})`}
+                              onClick={() => {
+                                setSelectedUserId(user.id)
+                              }}
+                              size="sm"
+                              type="button"
+                              variant="outline"
+                            >
+                              Manage
+                            </Button>
+                          ) : null}
+                        </TableCell>
                       </TableRow>
                     )
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="h-40 text-center">
+                    <TableCell colSpan={5} className="h-40 text-center">
                       <strong className="block font-medium">
                         {localization.noUsers}
                       </strong>
@@ -617,11 +641,7 @@ export function AdminUsers({
       <UserInspector
         canGetUser={canGet.data?.success === true}
         open={Boolean(selectedUserId) && canGet.data?.success === true}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedUserId(undefined)
-          }
-        }}
+        onOpenChange={handleInspectorOpenChange}
         userId={selectedUserId}
       />
     </section>
@@ -708,13 +728,16 @@ function UserRowsSkeleton() {
       <TableCell className="hidden lg:table-cell">
         <Skeleton className="h-4 w-24" />
       </TableCell>
+      <TableCell>
+        <Skeleton className="h-7 w-16" />
+      </TableCell>
     </TableRow>
   ))
 }
 
 function UserTableSkeleton() {
   return (
-    <div className="overflow-hidden rounded-none border" aria-busy="true">
+    <div aria-busy="true">
       <span role="status" className="sr-only">Loading users…</span>
       <Table>
         <TableBody>
@@ -1287,34 +1310,6 @@ function UserInspector({
                       ? config.localization.banned
                       : config.localization.active}
                   </Badge>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button aria-label={config.localization.moreActions} size="icon-sm" variant="ghost" />}><EllipsisIcon /></DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          disabled={
-                            canImpersonate.isPending ||
-                            !canImpersonate.data?.success ||
-                            (targetIsAdmin &&
-                              (canImpersonateAdmins.isPending ||
-                                !canImpersonateAdmins.data?.success)) ||
-                            isSelf
-                          }
-                          onSelect={() => {
-                            setDangerousAction("impersonate")
-                          }}
-                        >
-                          <LogInIcon />
-                          {config.localization.impersonateUser}
-                        </DropdownMenuItem>
-                        {impersonateHint ? (
-                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                            {impersonateHint}
-                          </p>
-                        ) : null}
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
                 </div>
               </div>
             ) : (
@@ -1581,22 +1576,7 @@ function UserInspector({
                             </dt>
                             <dd>{formatDate(user.createdAt)}</dd>
                           </div>
-                          <div className="flex flex-col gap-1">
-                            <dt className="text-muted-foreground">
-                              {config.localization.status}
-                            </dt>
-                            <dd>
-                              <Badge
-                                variant={
-                                  user.banned ? "destructive" : "secondary"
-                                }
-                              >
-                                {user.banned
-                                  ? config.localization.banned
-                                  : config.localization.active}
-                              </Badge>
-                            </dd>
-                          </div>
+                          {/* Status is shown once, in the inspector header. */}
                           {user.banned && user.banReason ? (
                             <div className="flex flex-col gap-1">
                               <dt className="text-muted-foreground">
@@ -1620,7 +1600,7 @@ function UserInspector({
                         <h3 className="font-medium">
                           {config.localization.security}
                         </h3>
-                        <div>
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             disabled={
                               canSetPassword.isPending ||
@@ -1635,7 +1615,30 @@ function UserInspector({
                             <KeyRoundIcon />
                             {config.localization.setPassword}
                           </Button>
+                          <Button
+                            disabled={
+                              canImpersonate.isPending ||
+                              !canImpersonate.data?.success ||
+                              (targetIsAdmin &&
+                                (canImpersonateAdmins.isPending ||
+                                  !canImpersonateAdmins.data?.success)) ||
+                              isSelf
+                            }
+                            onClick={() => {
+                              setDangerousAction("impersonate")
+                            }}
+                            type="button"
+                            variant="outline"
+                          >
+                            <LogInIcon />
+                            {config.localization.impersonateUser}
+                          </Button>
                         </div>
+                        {impersonateHint ? (
+                          <p className="text-xs text-muted-foreground">
+                            {impersonateHint}
+                          </p>
+                        ) : null}
                       </section>
                       <Separator />
                       <section className="flex flex-col gap-4 p-6">
