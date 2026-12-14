@@ -65,7 +65,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
   return (
     <main className="space-y-4">
       <header className="space-y-1">
-        <h1 className="text-xl font-medium">Reviews</h1>
+        <h1 id="reviews-heading" tabIndex={-1} className="w-fit text-xl font-medium focus-visible:outline-none">Reviews</h1>
         <p className="text-sm text-muted-foreground">
           Decide requests one by one, oldest pending first. Reversing a decision asks for a reason
           kept in the admin record.
@@ -118,7 +118,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
           <ul>
             {queue === "teachers" ? (
               (data.rows as Awaited<ReturnType<typeof teacherQueue>>["rows"]).map(row => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
+                <li key={row.id} data-pending-row={`teacher-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                   <div className="min-w-0">
                     <p className="font-medium">{row.name}</p>
                     <p className="text-sm text-muted-foreground">{row.email}</p>
@@ -139,7 +139,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
               ))
             ) : (
               (data.rows as Awaited<ReturnType<typeof enrollmentQueue>>["rows"]).map(row => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
+                <li key={row.id} data-pending-row={`enrollment-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                   <div className="min-w-0">
                     <p className="font-medium">{row.student.name} — {row.subject.title}</p>
                     <p className="text-sm text-muted-foreground">{row.student.email}</p>

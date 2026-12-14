@@ -35,6 +35,7 @@ import {
   useAdminUsers
 } from "@better-auth-ui/react/plugins/admin"
 import { useDebouncedValue } from "@tanstack/react-pacer"
+import { toast } from "sonner"
 import { keepPreviousData, useMutation } from "@tanstack/react-query"
 import type { SortingState } from "@tanstack/react-table"
 import {
@@ -1089,6 +1090,7 @@ function UserInspector({
           reportSaveError(result.error)
           return
         }
+        toast.success(`Changes saved for ${user.email}.`, { id: `user-save-${user.id}` })
         onOpenChange(false)
       } catch {
         reportSaveError("Could not save changes. Try again.")
@@ -1142,6 +1144,7 @@ function UserInspector({
         },
         {
           onSuccess: () => {
+            toast.success(`Banned ${user.email}.`, { id: `ban-${user.id}` })
             setBanDuration("")
             setBanReason("")
             setDangerousAction(undefined)
@@ -1154,6 +1157,7 @@ function UserInspector({
         { userId: user.id },
         {
           onSuccess: () => {
+            toast.success(`Deleted ${user.email}.`, { id: `delete-${user.id}` })
             setDangerousAction(undefined)
             onOpenChange(false)
           }
@@ -1164,6 +1168,7 @@ function UserInspector({
         { userId: user.id },
         {
           onSuccess: () => {
+            toast.success(`All sessions revoked for ${user.email}.`, { id: `revoke-all-${user.id}` })
             setDangerousAction(undefined)
           }
         }
@@ -1600,7 +1605,15 @@ function UserInspector({
                             }
                             onClick={() => {
                               if (user.banned) {
-                                unban.mutate({ userId: user.id })
+                                unban.mutate(
+                                  { userId: user.id },
+                                  {
+                                    onSuccess: () => toast.success(
+                                      `Unbanned ${user.email}.`,
+                                      { id: `unban-${user.id}` }
+                                    )
+                                  }
+                                )
                               } else {
                                 setDangerousAction("ban")
                               }
@@ -1734,7 +1747,14 @@ function UserInspector({
                               isSelf
                             }
                             onClick={() => {
-                              revokeSession.mutate({ sessionToken: item.token })
+                              revokeSession.mutate(
+                                { sessionToken: item.token },
+                                {
+                                  onSuccess: () => toast.success("Session revoked.", {
+                                    id: `revoke-session-${item.id}`
+                                  })
+                                }
+                              )
                             }}
                             size="icon-sm"
                             variant="ghost"

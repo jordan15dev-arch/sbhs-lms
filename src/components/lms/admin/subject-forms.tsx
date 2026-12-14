@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,20 @@ export type TeacherOption = { id: string; name: string; email: string };
 
 /** Admin subject creation (OPEN-2): draft minimal fields, approved teacher. */
 export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
-  const [result, submit, pending] = useActionState<ActionResult, FormData>(createSubjectState, { ok: true });
+  const [result, submit, pending] = useActionState<ActionResult, FormData>(
+    async (prev, formData) => {
+      const committed = await createSubjectState(prev, formData);
+      if (committed.ok) {
+        const title = String(formData.get("title") ?? "").trim();
+        toast.success(
+          title ? `Draft subject "${title}" created.` : "Draft subject created.",
+          { id: "subject-created" }
+        );
+      }
+      return committed;
+    },
+    { ok: true }
+  );
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -87,6 +101,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
       action={reassignSubjectState}
       fields={{ subjectId }}
       label="Reassign"
+      successMessage={`Teacher reassigned for ${subjectTitle}.`}
     >
       <label className="sr-only" htmlFor={`reassign-${subjectId}`}>Teacher for {subjectTitle}</label>
       <select
@@ -104,15 +119,19 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
 }
 
 /** Publish/unpublish one subject row. */
-export function PublishSubjectForm({ subjectId, published }: {
+export function PublishSubjectForm({ subjectId, published, subjectTitle }: {
   subjectId: string;
   published: boolean;
+  subjectTitle: string;
 }) {
   return (
     <WorkflowForm
       action={setPublishedState}
       fields={{ subjectId, published: String(!published) }}
       label={published ? "Unpublish" : "Publish"}
+      successMessage={published
+        ? `${subjectTitle} unpublished.`
+        : `${subjectTitle} published. Students can now request enrollment.`}
     />
   );
 }

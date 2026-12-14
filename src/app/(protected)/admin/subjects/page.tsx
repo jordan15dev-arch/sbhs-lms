@@ -60,7 +60,7 @@ export default async function AdminSubjectsPage() {
                     teachers={teachers}
                     subjectTitle={subject.title}
                   />
-                  <PublishSubjectForm subjectId={subject.id} published={subject.published} />
+                  <PublishSubjectForm subjectId={subject.id} published={subject.published} subjectTitle={subject.title} />
                 </div>
               </li>
             ))}
