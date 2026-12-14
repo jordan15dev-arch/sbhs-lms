@@ -106,13 +106,7 @@ function ShellNavItem({ item, pathname }: { item: DashboardNavItem; pathname: st
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        render={
-          <Link
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            aria-label={pending ? `${item.label}, ${pending} pending` : undefined}
-          />
-        }
+        render={<Link href={item.href} aria-current={active ? "page" : undefined} />}
         isActive={active}
         tooltip={pending ? `${item.label} (${pending} pending)` : item.label}
       >

@@ -15,7 +15,8 @@ test("admin sign-in reaches the Overview workspace", async ({ page }) => {
     page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /Users/ }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Reviews.*pending/i }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Reviews$/ }).first()).toBeVisible();
+  await expect(page.getByText(/^\d+$/, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/pending/i).first()).toBeVisible();
   // Sidebar branding and theme toggle are part of the shared shell.
   await expect(page.getByRole("link", { name: "SBHS home" }).first()).toBeVisible();
