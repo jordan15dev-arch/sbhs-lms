@@ -49,6 +49,10 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
 
     await studentPage.setViewportSize({ width: 412, height: 915 });
     await studentPage.goto("/student");
+    await expect(
+      studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible({ timeout: 15_000 });
+    await studentPage.waitForLoadState("networkidle").catch(() => undefined);
     await studentPage.screenshot({
       path: path.join(shotDir, "shell-student-mobile.png"),
     });
