@@ -32,8 +32,9 @@ test("teacher overview: stats, subjects nav, and term navigation", async ({ brow
     await expect(page.getByRole("heading", { name: "Phase5 Science 10" })).toBeVisible();
     await expect(page.getByText("Grading weights")).toBeVisible();
 
-    // Contextual Terms group in the sidebar, switching real term routes.
-    await page.getByRole("link", { name: /^Midterm$/ }).click();
+    // Contextual Terms group in the sidebar (first match — the sidebar
+    // precedes the in-page TermNav, which links the same term routes).
+    await page.getByRole("link", { name: /^Midterm$/ }).first().click();
     await expect(page).toHaveURL(/\/terms\/MIDTERM$/);
     await expect(page.getByRole("heading", { name: "Phase5 Science 10" })).toBeVisible();
   } finally {

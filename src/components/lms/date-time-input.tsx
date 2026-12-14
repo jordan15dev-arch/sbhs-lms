@@ -12,11 +12,13 @@ import { deadlineInputToUtc, toDateTimeLocalValue } from "@/lib/lms/format";
 export function DateTimeInput({
   name,
   value,
-  disabled
+  disabled,
+  id
 }: {
   name: string;
   value: Date | null;
   disabled?: boolean;
+  id?: string;
 }) {
   const [local, setLocal] = useState(() => toDateTimeLocalValue(value));
 
@@ -26,6 +28,7 @@ export function DateTimeInput({
     <>
       <input type="hidden" name={name} value={iso} />
       <input
+        id={id}
         type="datetime-local"
         step="0.001"
         value={local}

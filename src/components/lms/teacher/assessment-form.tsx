@@ -102,7 +102,7 @@ export function AssessmentForm({
             Type
           </Label>
           {isTerm ? (
-            <Input value="Exam" readOnly disabled />
+            <Input id={`assessment-type-${assessmentId ?? "new"}`} value="Exam" readOnly disabled />
           ) : (
             <select
               id={`assessment-type-${assessmentId ?? "new"}`}
@@ -136,8 +136,11 @@ export function AssessmentForm({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label>Due date (Philippine Standard Time, optional)</Label>
+          <Label htmlFor={`assessment-due-${assessmentId ?? "new"}`}>
+            Due date (Philippine Standard Time, optional)
+          </Label>
           <DateTimeInput
+            id={`assessment-due-${assessmentId ?? "new"}`}
             name="dueAt"
             value={defaults?.dueAt ?? null}
           />
@@ -161,8 +164,11 @@ export function AssessmentForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label>Accept until (Philippine Standard Time, optional hard cutoff)</Label>
+        <Label htmlFor={`assessment-accept-${assessmentId ?? "new"}`}>
+          Accept until (Philippine Standard Time, optional hard cutoff)
+        </Label>
         <DateTimeInput
+          id={`assessment-accept-${assessmentId ?? "new"}`}
           name="acceptUntil"
           value={defaults?.acceptUntil ?? null}
         />
