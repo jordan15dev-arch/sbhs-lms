@@ -20,7 +20,6 @@ import {
   revokeAdminUserSessionsOptions,
   setAdminUserPasswordOptions,
   unbanAdminUserOptions,
-  updateAdminUserOptions,
   adminPlugin
 } from "@better-auth-ui/core/plugins/admin"
 import {
@@ -56,7 +55,7 @@ import {
 } from "lucide-react"
 import { type SubmitEvent, useEffect, useMemo, useState } from "react"
 import { UserAvatar } from "@/components/auth/user/user-avatar"
-import { changeRoleAction } from "@/app/(protected)/admin/actions"
+import { updateUserProfileAction } from "@/app/(protected)/admin/actions"
 import { singleRole, type AppRole } from "@/lib/roles"
 import {
   AlertDialog,
@@ -1057,24 +1056,17 @@ function UserInspector({
   }, [open, userId, resetUserIdCopy])
 
   const [banReason, setBanReason] = useState("")
-  const [roleError, setRoleError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [banDuration, setBanDuration] = useState("")
   const banDurationSeconds = getBanDurationSeconds(banDuration)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [dangerousAction, setDangerousAction] = useState<DangerousAction>()
   const isSelf = user?.id === actor?.user.id
 
-  const updateUser = useMutation(
-    updateAdminUserOptions(auth.authClient, actor?.user.id)
-  )
-
   useEffect(() => {
-    if (user?.id) updateUser.reset()
-  }, [user?.id, updateUser.reset])
-
-  useEffect(() => {
-    if (!open) updateUser.reset()
-  }, [open, updateUser.reset])
+    setSaveError(null)
+  }, [user?.id])
 
   const ban = useMutation(banAdminUserOptions(auth.authClient, actor?.user.id))
   const unban = useMutation(
@@ -1106,12 +1098,10 @@ function UserInspector({
     },
     onSubmit: async ({ value }) => {
       if (!user) return
-      setRoleError(null)
+      setSaveError(null)
 
-      // Role changes go through the audited domain action (ADR 0001 §3);
-      // the bare set-role endpoint is disabled server-side. Runs first so a
-      // guard failure (last administrator, reassign subjects first) stops
-      // the save with its message intact instead of half-applying.
+      // One audited domain transaction for profile + role (ADR 0001 §3):
+      // either everything commits with its audit records or nothing does.
       const desiredRole = asAdminRoles(value.roles)[0] as AppRole | undefined
       const currentRole = singleRole(
         user.role,
@@ -1120,43 +1110,37 @@ function UserInspector({
       const roleChanged =
         canSetRole.data?.success && !isSelf && desiredRole && desiredRole !== currentRole
 
-      const mutations: Promise<unknown>[] = []
-      if (canUpdate.data?.success) {
-        mutations.push(
-          updateUser.mutateAsync({
-            userId: user.id,
-            data: {
-              ...getAdditionalFieldSubmitValues(
-                configuredUserFields,
-                value.additionalFields
-              ),
-              name: value.name.trim(),
-              ...(canSetEmail.data?.success
-                ? {
-                    email: value.email.trim(),
-                    emailVerified: value.emailVerified
-                  }
-                : {})
-            }
-          })
-        )
-      }
+      setSaving(true)
       try {
-        if (roleChanged) {
-          const result = await changeRoleAction({
-            targetId: user.id,
-            role: desiredRole,
-            expectedRole: currentRole
-          })
-          if (!result.ok) {
-            setRoleError(result.error)
-            return
-          }
+        const result = await updateUserProfileAction({
+          targetId: user.id,
+          expectedRole: currentRole,
+          ...(roleChanged ? { desiredRole } : {}),
+          ...(canUpdate.data?.success
+            ? {
+                name: value.name.trim(),
+                ...(canSetEmail.data?.success
+                  ? {
+                      email: value.email.trim(),
+                      emailVerified: value.emailVerified
+                    }
+                  : {}),
+                additionalFields: getAdditionalFieldSubmitValues(
+                  configuredUserFields,
+                  value.additionalFields
+                ) as Record<string, unknown>
+              }
+            : {})
+        })
+        if (!result.ok) {
+          setSaveError(result.error)
+          return
         }
-        await Promise.all(mutations)
         onOpenChange(false)
       } catch {
-        // Mutation errors are rendered next to the form.
+        setSaveError("Could not save changes. Try again.")
+      } finally {
+        setSaving(false)
       }
     }
   })
@@ -1525,7 +1509,7 @@ function UserInspector({
                                 <field.AuthFormAdditionalField
                                   field={configuredField}
                                   isPending={
-                                    updateUser.isPending ||
+                                    saving ||
                                     !canUpdate.data?.success
                                   }
                                 />
@@ -1533,10 +1517,7 @@ function UserInspector({
                             </profileForm.AppField>
                           ))}
                         </FieldGroup>
-                        <FieldError>
-                          {roleError ??
-                        getAdminErrorMessage(updateUser.error)}
-                        </FieldError>
+                        {saveError ? <FieldError>{saveError}</FieldError> : null}
                       </section>
                       <Separator />
                       <section className="flex flex-col gap-4 p-6">
@@ -1700,7 +1681,7 @@ function UserInspector({
                             disabled={
                               !name.trim() ||
                               !email.trim() ||
-                              updateUser.isPending ||
+                              saving ||
                               canUpdate.isPending ||
                               canSetRole.isPending ||
                               (!canUpdate.data?.success &&

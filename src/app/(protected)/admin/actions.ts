@@ -5,8 +5,11 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/server/db/prisma";
 import { requireSession } from "@/lib/lms/access";
 import { parseReview, reviewAccess } from "@/lib/lms/access-review";
+import { Prisma } from "@/generated/prisma/client";
 import {
-  changeUserRole, createAdminSubject, reassignSubjectTeacher, setSubjectPublished,
+  changeUserRole, createAdminSubject, PROFILE_ADDITIONAL_FIELDS, reassignSubjectTeacher,
+  setSubjectPublished, updateAdminUserProfile,
+  type AdminUserProfileInput,
 } from "@/lib/lms/admin-domain";
 import { failure, optionalText, requiredText, OK, type ActionResult } from "@/lib/lms/action-result";
 import { isGradeLevelValue } from "@/lib/lms/grade-level";
@@ -70,6 +73,89 @@ export async function changeRoleAction(input: {
     });
   } catch (error) {
     return failure(error instanceof Error ? error.message : "Could not change the role.");
+  }
+  revalidateAdmin();
+  return OK;
+}
+
+/**
+ * Combined profile (+ optional role) save for the Users inspector. One
+ * domain transaction owns profile fields, the role transition, and their
+ * audit records together — either everything commits or nothing does.
+ */
+export async function updateUserProfileAction(input: {
+  targetId: string;
+  expectedRole: string | null;
+  desiredRole?: string;
+  name?: string;
+  email?: string;
+  emailVerified?: boolean;
+  additionalFields?: Record<string, unknown>;
+  reason?: string | null;
+}): Promise<ActionResult> {
+  const auth = await requireSession(["admin"]);
+  if (!auth.ok) return failure("Administrator access required.");
+  if (typeof input.targetId !== "string" || !input.targetId.trim()) {
+    return failure("Unknown account.");
+  }
+  if (input.desiredRole !== undefined
+    && input.desiredRole !== "teacher" && input.desiredRole !== "student" && input.desiredRole !== "admin") {
+    return failure("Unknown role.");
+  }
+  if (input.desiredRole !== undefined && input.expectedRole !== null && typeof input.expectedRole !== "string") {
+    return failure("Unknown role.");
+  }
+  if (input.name !== undefined
+    && (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 200)) {
+    return failure("Enter a name.");
+  }
+  let email: string | undefined;
+  if (input.email !== undefined) {
+    if (typeof input.email !== "string") return failure("Enter a valid email address.");
+    email = input.email.trim().toLowerCase();
+    if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return failure("Enter a valid email address.");
+    }
+  }
+  if (input.emailVerified !== undefined && typeof input.emailVerified !== "boolean") {
+    return failure("Invalid verification setting.");
+  }
+  let additionalFields: AdminUserProfileInput["additionalFields"];
+  if (input.additionalFields !== undefined) {
+    if (typeof input.additionalFields !== "object" || input.additionalFields === null
+      || Array.isArray(input.additionalFields)) {
+      return failure("Invalid profile fields.");
+    }
+    additionalFields = {};
+    for (const [key, raw] of Object.entries(input.additionalFields)) {
+      if (!(PROFILE_ADDITIONAL_FIELDS as readonly string[]).includes(key)) {
+        return failure("Unknown profile field.");
+      }
+      if (raw !== null && typeof raw !== "string") return failure("Invalid profile field value.");
+      const normalized = raw?.trim() ? raw.trim() : null;
+      if (normalized && normalized.length > 100) return failure("Profile field is too long.");
+      additionalFields[key as (typeof PROFILE_ADDITIONAL_FIELDS)[number]] = normalized;
+    }
+  }
+  if (input.reason !== undefined && input.reason !== null && typeof input.reason !== "string") {
+    return failure("Invalid reason.");
+  }
+  try {
+    await updateAdminUserProfile(prisma, auth.data.user.id, {
+      targetId: input.targetId,
+      expectedRole: input.expectedRole,
+      ...(input.desiredRole !== undefined ? { desiredRole: input.desiredRole as AppRole } : {}),
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(email !== undefined ? { email } : {}),
+      ...(input.emailVerified !== undefined ? { emailVerified: input.emailVerified } : {}),
+      ...(additionalFields ? { additionalFields } : {}),
+      reason: input.reason ?? null,
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return failure("That email or username is already in use.");
+    }
+    return failure(error instanceof Error ? error.message : "Could not save changes.");
   }
   revalidateAdmin();
   return OK;

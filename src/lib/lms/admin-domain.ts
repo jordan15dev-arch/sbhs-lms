@@ -93,6 +93,42 @@ async function requireEffectiveTeacher(tx: Tx, teacherId: string) {
   return teacher;
 }
 
+type LockedUser = Awaited<ReturnType<typeof lockUser>>;
+
+/**
+ * Shared role transition inside an already-locked transaction. Caller must
+ * hold the admin-guard advisory lock and the target row lock, and must have
+ * resolved the actor first — lock order is load-bearing (ADR 0001 §6).
+ * Granting `teacher` approves the review; any other role clears it.
+ */
+async function applyRoleTransition(
+  tx: Tx,
+  actor: Awaited<ReturnType<typeof requireAdminActor>>,
+  target: LockedUser,
+  input: { role: AppRole; expectedRole: string | null; reason: string | null }
+) {
+  const activeAdmins = await lockActiveAdmins(tx);
+  if (academicRoles(target).includes("admin") && input.role !== "admin" && activeAdmins <= 1) {
+    throw new Error("Cannot demote the last active administrator.");
+  }
+  if (academicRoles(target).includes("teacher") && input.role !== "teacher") {
+    await assertTeacherReassignable(tx, target.id);
+  }
+  const teacherReview = input.role === "teacher" ? "APPROVED" : null;
+  const changed = await tx.user.updateMany({
+    where: { id: target.id, role: input.expectedRole },
+    data: { role: input.role, teacherReview }
+  });
+  if (!changed.count) throw new Error("This account changed. Refresh before changing its role again.");
+  await writeAuditEvent(tx, {
+    actorId: actor.id, actorEmail: actor.email, action: "ROLE_CHANGED",
+    targetId: target.id, targetEmail: target.email, reason: input.reason,
+    before: { role: target.role, teacherReview: target.teacherReview },
+    after: { role: input.role, teacherReview }
+  });
+  return teacherReview;
+}
+
 /**
  * The one audited path for role grants/changes (ADR 0001 §3), used by both
  * the Users screen and any future caller. Granting `teacher` also approves
@@ -109,25 +145,90 @@ export async function changeUserRole(
     await lockAdminGuard(tx);
     const actor = await requireAdminActor(tx, actorId);
     const target = await lockUser(tx, input.targetId);
-    const activeAdmins = await lockActiveAdmins(tx);
-    if (academicRoles(target).includes("admin") && input.role !== "admin" && activeAdmins <= 1) {
-      throw new Error("Cannot demote the last active administrator.");
+    await applyRoleTransition(tx, actor, target, { ...input, reason });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/** Additional user fields an administrator may set through the combined save. */
+export const PROFILE_ADDITIONAL_FIELDS = ["username", "displayUsername"] as const;
+
+export type AdminUserProfileInput = {
+  targetId: string;
+  /** Stored role snapshot for the optimistic stale-form guard (role changes only). */
+  expectedRole: string | null;
+  /** Omit for a profile-only save; when present, routed through applyRoleTransition. */
+  desiredRole?: AppRole;
+  name?: string;
+  email?: string;
+  emailVerified?: boolean;
+  additionalFields?: Partial<Record<(typeof PROFILE_ADDITIONAL_FIELDS)[number], string | null>>;
+  reason?: string | null;
+};
+
+/**
+ * Atomic profile (+ optional role) save for the Users inspector. Profile
+ * fields, the role transition (same guards as changeUserRole), and their
+ * audit records commit together or not at all — a refused role change can
+ * no longer half-apply profile edits, and a failing profile write (e.g.
+ * duplicate email) rolls the role change back too. A save that changes
+ * nothing writes no audit event.
+ */
+export async function updateAdminUserProfile(
+  db: PrismaClient,
+  actorId: string,
+  input: AdminUserProfileInput
+) {
+  const reason = input.reason?.trim() || null;
+  if (reason && reason.length > MAX_AUDIT_REASON_LENGTH) throw new Error("Reason is too long.");
+  for (const key of Object.keys(input.additionalFields ?? {})) {
+    if (!(PROFILE_ADDITIONAL_FIELDS as readonly string[]).includes(key)) {
+      throw new Error("Unknown profile field.");
     }
-    if (academicRoles(target).includes("teacher") && input.role !== "teacher") {
-      await assertTeacherReassignable(tx, target.id);
+  }
+  return db.$transaction(async tx => {
+    await lockAdminGuard(tx);
+    const actor = await requireAdminActor(tx, actorId);
+    const target = await lockUser(tx, input.targetId);
+
+    let roleChanged = false;
+    if (input.desiredRole !== undefined) {
+      await applyRoleTransition(tx, actor, target, {
+        role: input.desiredRole, expectedRole: input.expectedRole, reason,
+      });
+      roleChanged = true;
     }
-    const teacherReview = input.role === "teacher" ? "APPROVED" : null;
-    const changed = await tx.user.updateMany({
-      where: { id: target.id, role: input.expectedRole },
-      data: { role: input.role, teacherReview }
-    });
-    if (!changed.count) throw new Error("This account changed. Refresh before changing its role again.");
-    await writeAuditEvent(tx, {
-      actorId, actorEmail: actor.email, action: "ROLE_CHANGED",
-      targetId: target.id, targetEmail: target.email, reason,
-      before: { role: target.role, teacherReview: target.teacherReview },
-      after: { role: input.role, teacherReview }
-    });
+
+    const data: Prisma.UserUpdateInput = {};
+    const before: Record<string, string | boolean | null> = {};
+    const after: Record<string, string | boolean | null> = {};
+    const email = input.email?.trim().toLowerCase();
+    if (input.name !== undefined && input.name !== target.name) {
+      data.name = input.name; before.name = target.name; after.name = input.name;
+    }
+    if (email !== undefined && email !== target.email) {
+      data.email = email; before.email = target.email; after.email = email;
+    }
+    if (input.emailVerified !== undefined && input.emailVerified !== target.emailVerified) {
+      data.emailVerified = input.emailVerified;
+      before.emailVerified = target.emailVerified; after.emailVerified = input.emailVerified;
+    }
+    for (const [key, value] of Object.entries(input.additionalFields ?? {})) {
+      const field = key as (typeof PROFILE_ADDITIONAL_FIELDS)[number];
+      const current = target[field] ?? null;
+      if (value !== current) {
+        data[field] = value; before[field] = current; after[field] = value;
+      }
+    }
+    const profileChanged = Object.keys(before).length > 0;
+    if (profileChanged) {
+      await tx.user.update({ where: { id: target.id }, data });
+      await writeAuditEvent(tx, {
+        actorId, actorEmail: actor.email, action: "USER_UPDATED",
+        targetId: target.id, targetEmail: email ?? target.email,
+        ...(reason ? { reason } : {}), before, after,
+      });
+    }
+    return { profileChanged, roleChanged };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 

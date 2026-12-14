@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import {
   assertDeletable, changeUserRole, createAdminSubject, deleteBlockers,
-  reassignSubjectTeacher, setSubjectPublished,
+  reassignSubjectTeacher, setSubjectPublished, updateAdminUserProfile,
 } from "@/lib/lms/admin-domain";
 import { reviewAccess } from "@/lib/lms/access-review";
 
@@ -135,9 +135,139 @@ test("audited admin domain: role guards, subjects, guarded delete", async () => 
         kind: "teacher", id: "sole2", expected: "PENDING", decision: "APPROVED", reason: null,
       }),
       /last active administrator/);
+
+    // Combined profile+role save is atomic (F1). Actor sole2 is the only
+    // active administrator at this point (a1 banned above, a2 demoted).
+    const totalAudits = () => prisma.auditEvent.count();
+    const auditsFor = (action: string, targetId: string) =>
+      prisma.auditEvent.count({ where: { action: action as never, targetId } });
+    let before = await totalAudits();
+
+    // Success: profile + role + both audits commit together.
+    const saved = await updateAdminUserProfile(prisma, "sole2", {
+      targetId: "s4", expectedRole: "student", desiredRole: "teacher",
+      name: "Renamed Four", email: "renamed4@example.org",
+      additionalFields: { displayUsername: "Renamed Four" },
+    });
+    assert.deepEqual(saved, { profileChanged: true, roleChanged: true });
+    const s4 = await prisma.user.findUniqueOrThrow({ where: { id: "s4" } });
+    assert.equal(s4.role, "teacher");
+    assert.equal(s4.teacherReview, "APPROVED");
+    assert.equal(s4.name, "Renamed Four");
+    assert.equal(s4.email, "renamed4@example.org");
+    assert.equal(s4.displayUsername, "Renamed Four");
+    assert.equal(await auditsFor("ROLE_CHANGED", "s4"), 1);
+    const upd = await prisma.auditEvent.findFirstOrThrow({ where: { action: "USER_UPDATED", targetId: "s4" } });
+    assert.deepEqual(upd.before, { name: "s4", email: "s4@example.org", displayUsername: null });
+    assert.deepEqual(upd.after, { name: "Renamed Four", email: "renamed4@example.org", displayUsername: "Renamed Four" });
+
+    // Role guard failure (reassign-first) rolls back the profile change.
+    before = await totalAudits();
+    await assert.rejects(
+      updateAdminUserProfile(prisma, "sole2", {
+        targetId: "t2", expectedRole: "teacher", desiredRole: "student", name: "Should Not Stick",
+      }),
+      /Reassign subjects first/);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: "t2" } })).name, "t2");
+    assert.equal(await totalAudits(), before);
+
+    // Last-admin guard rolls back the profile change too.
+    await assert.rejects(
+      updateAdminUserProfile(prisma, "sole2", {
+        targetId: "sole2", expectedRole: "admin", desiredRole: "student", name: "Should Not Stick",
+      }),
+      /last active administrator/);
+    const sole2After = await prisma.user.findUniqueOrThrow({ where: { id: "sole2" } });
+    assert.equal(sole2After.name, "sole2");
+    assert.equal(sole2After.role, "admin");
+    assert.equal(await totalAudits(), before);
+
+    // Profile failure (duplicate email) rolls back the role change + audits.
+    await assert.rejects(
+      updateAdminUserProfile(prisma, "sole2", {
+        targetId: "s3", expectedRole: "student", desiredRole: "teacher", email: "t2@example.org",
+      }));
+    const s3AfterDup = await prisma.user.findUniqueOrThrow({ where: { id: "s3" } });
+    assert.equal(s3AfterDup.role, "student");
+    assert.equal(s3AfterDup.teacherReview, null);
+    assert.equal(await totalAudits(), before);
+
+    // No-op save writes no audit events.
+    const noop = await updateAdminUserProfile(prisma, "sole2", {
+      targetId: "s3", expectedRole: "student", name: "s3", email: "s3@example.org",
+    });
+    assert.deepEqual(noop, { profileChanged: false, roleChanged: false });
+    assert.equal(await totalAudits(), before);
+
+    // Stale expected-role rejects the whole save, profile included.
+    await assert.rejects(
+      updateAdminUserProfile(prisma, "sole2", {
+        targetId: "s3", expectedRole: "admin", desiredRole: "teacher", name: "Stale Name",
+      }),
+      /changed/);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: "s3" } })).name, "s3");
+    assert.equal(await totalAudits(), before);
+
+    // Non-admin actor cannot save through the combined path either.
+    await assert.rejects(
+      updateAdminUserProfile(prisma, "s3", {
+        targetId: "s3", expectedRole: "student", desiredRole: "teacher", name: "Self Promote",
+      }),
+      /Administrator/);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: "s3" } })).role, "student");
+
+    // Audit-write failure rolls back the complete operation.
+    const failingDb = new Proxy(prisma, {
+      get(t, p) {
+        if (p === "$transaction") {
+          return (fn: (tx: never) => Promise<unknown>, opts?: unknown) =>
+            t.$transaction(async tx => fn(new Proxy(tx, {
+              get(t2, p2) {
+                if (p2 === "auditEvent") {
+                  return { create: async () => { throw new Error("audit boom"); } };
+                }
+                const v = (t2 as unknown as Record<string, unknown>)[p2 as string];
+                return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t2) : v;
+              },
+            }) as never), opts as never);
+        }
+        const v = (t as unknown as Record<string, unknown>)[p as string];
+        return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    });
+    await assert.rejects(
+      updateAdminUserProfile(failingDb as never, "sole2", {
+        targetId: "s3", expectedRole: "student", desiredRole: "teacher", name: "Audit Boom",
+      }),
+      /audit boom/);
+    const s3AfterAuditFail = await prisma.user.findUniqueOrThrow({ where: { id: "s3" } });
+    assert.equal(s3AfterAuditFail.role, "student");
+    assert.equal(s3AfterAuditFail.name, "s3");
+    assert.equal(await totalAudits(), before);
+
+    // Concurrent combined saves must not tear profile/role/audit (PGlite
+    // multiplexes connections, so this asserts consistency of the final
+    // state rather than a winner count; lock contention on real Postgres
+    // is covered by the PostgreSQL concurrency suite patterns).
+    const results = await Promise.allSettled([
+      updateAdminUserProfile(prisma, "sole2", {
+        targetId: "s3", expectedRole: "student", desiredRole: "teacher", name: "Concurrent A",
+      }),
+      updateAdminUserProfile(prisma, "sole2", {
+        targetId: "s3", expectedRole: "student", desiredRole: "teacher", name: "Concurrent B",
+      }),
+    ]);
+    assert.ok(results.some(r => r.status === "fulfilled"));
+    const s3Final = await prisma.user.findUniqueOrThrow({ where: { id: "s3" } });
+    assert.equal(s3Final.role, "teacher");
+    assert.equal(s3Final.teacherReview, "APPROVED");
+    assert.ok(["Concurrent A", "Concurrent B"].includes(s3Final.name), s3Final.name);
+    const roleAudits = await auditsFor("ROLE_CHANGED", "s3");
+    assert.ok(roleAudits >= 1 && roleAudits <= 2, `role audits: ${roleAudits}`);
   } finally {
     await prisma.$disconnect();
     await server.stop();
     await db.close();
   }
 });
+
