@@ -56,7 +56,7 @@ export default async function TeacherAssessmentPage({
     <section className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-medium">{assessment.title}</h2>
+          <h1 className="text-lg font-medium">{assessment.title}</h1>
           <Badge variant="outline">{assessmentTypeLabel(assessment.type)}</Badge>
           <Badge variant="outline">
             {assessmentScopeLabel(assessment.scope)}

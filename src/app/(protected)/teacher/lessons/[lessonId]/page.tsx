@@ -51,7 +51,7 @@ export default async function TeacherLessonPage({
     <section className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-medium">{lesson.title}</h2>
+          <h1 className="text-lg font-medium">{lesson.title}</h1>
           <Badge variant="outline">{termLabel(module.term)}</Badge>
           {finalized ? <Badge variant="secondary">finalized</Badge> : null}
         </div>

@@ -29,7 +29,7 @@ export default async function DashboardLayout({
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl">Hello, {session.user.email}</h1>
+            <p className="text-2xl">Hello, {session.user.email}</p>
             {roles.map((role) => (
               <Badge key={role} variant="outline">
                 {role}

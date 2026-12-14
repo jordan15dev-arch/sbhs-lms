@@ -1021,6 +1021,13 @@ function UserInspector({
   const deletePreflightError =
     currentPreflight && "error" in currentPreflight ? currentPreflight.error : null
   const isSelf = user?.id === actor?.user.id
+  const impersonateHint = isSelf
+    ? "You cannot impersonate yourself."
+    : targetIsAdmin && !canImpersonateAdmins.isPending && !canImpersonateAdmins.data?.success
+      ? "Administrators cannot be impersonated without the impersonate-admins permission."
+      : !canImpersonate.isPending && !canImpersonate.data?.success
+        ? "You do not have permission to impersonate users."
+        : null
 
   const ban = useMutation(banAdminUserOptions(auth.authClient, actor?.user.id))
   const unban = useMutation(
@@ -1276,6 +1283,11 @@ function UserInspector({
                           <LogInIcon />
                           {config.localization.impersonateUser}
                         </DropdownMenuItem>
+                        {impersonateHint ? (
+                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                            {impersonateHint}
+                          </p>
+                        ) : null}
                       </DropdownMenuGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -1475,6 +1487,15 @@ function UserInspector({
                                 )
                               }
                             </profileForm.Field>
+                            {isSelf ? (
+                              <p className="text-xs text-muted-foreground">
+                                You cannot change your own role.
+                              </p>
+                            ) : !canSetRole.isPending && !canSetRole.data?.success ? (
+                              <p className="text-xs text-muted-foreground">
+                                You do not have permission to change roles.
+                              </p>
+                            ) : null}
                           </FieldSet>
                           {configuredUserFields.map((configuredField) => (
                             <profileForm.AppField
@@ -1651,6 +1672,12 @@ function UserInspector({
                       </section>
                     </div>
                     <div className="flex flex-col-reverse gap-2 border-t bg-muted/50 px-6 py-4 sm:flex-row sm:justify-end">
+                      {!canUpdate.data?.success && !canUpdate.isPending &&
+                      (!canSetRole.data?.success || isSelf) ? (
+                        <p className="me-auto text-xs text-muted-foreground">
+                          You do not have permission to save changes here.
+                        </p>
+                      ) : null}
                       <Button
                         onClick={() => {
                           onOpenChange(false)

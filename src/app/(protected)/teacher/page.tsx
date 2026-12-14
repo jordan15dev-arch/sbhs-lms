@@ -23,7 +23,7 @@ export default async function TeacherDashboardPage() {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h2 className="text-lg font-medium">Your subjects</h2>
+        <h1 className="text-lg font-medium">Your subjects</h1>
         <p className="text-sm text-muted-foreground">
           Pick a subject to manage its modules, lessons, assessments and
           grades.

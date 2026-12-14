@@ -86,7 +86,7 @@ export default async function TeacherTermPage({
     <section className="flex flex-col gap-5">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-medium">{data.subject.title}</h2>
+          <h1 className="text-lg font-medium">{data.subject.title}</h1>
           <Badge variant={finalized ? "secondary" : "outline"}>
             {termLabel(term)}
             {finalized ? " · finalized" : " · provisional"}

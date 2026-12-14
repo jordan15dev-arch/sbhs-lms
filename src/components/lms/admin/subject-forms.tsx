@@ -69,7 +69,11 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
         <Textarea id="subject-description" name="description" rows={2} />
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button type="submit" disabled={pending || !teachers.length}>
+        <Button
+          type="submit"
+          disabled={pending || !teachers.length}
+          aria-describedby={!teachers.length ? "subject-no-teachers" : undefined}
+        >
           {pending ? "Creating…" : "Create draft subject"}
         </Button>
         <p className="text-xs text-muted-foreground">
@@ -81,7 +85,7 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
         <p role="alert" className="text-xs text-destructive sm:col-span-2">{result.error}</p>
       )}
       {!teachers.length && (
-        <p className="text-xs text-muted-foreground sm:col-span-2">
+        <p id="subject-no-teachers" className="text-xs text-muted-foreground sm:col-span-2">
           No approved teachers yet. Approve a teacher request first; subjects can only be assigned to them.
         </p>
       )}

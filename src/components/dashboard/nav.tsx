@@ -29,7 +29,7 @@ export function DashboardNav({ showTeaching, showAdmin = false }: {
   }
 
   return (
-    <nav className="flex flex-wrap items-center gap-4">
+    <nav aria-label="Dashboard" className="flex flex-wrap items-center gap-4">
       {links.map((link) => {
         const active =
           link.href === "/home"
@@ -39,6 +39,7 @@ export function DashboardNav({ showTeaching, showAdmin = false }: {
         return (
           <Link
             key={link.href}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "text-sm underline-offset-4 hover:underline",
               active && "font-medium text-foreground underline"
