@@ -133,7 +133,9 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                       <EnrollButton />
                     </form>
                   ) : (
-                    <Badge variant="outline">Sign in as a student</Badge>
+                    <span className="text-xs text-muted-foreground">
+                      Students can request enrollment
+                    </span>
                   )}
                 </CardFooter>
               </Card>
