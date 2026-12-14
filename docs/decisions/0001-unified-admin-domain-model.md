@@ -1,6 +1,7 @@
 # ADR 0001 — One audited admin: unified scope, single role, unified audit event
 
 - **Status:** Accepted (grilling session, 2026-12-10). Implemented 2026-12-10 on the working branch; migrations applied to the configured database 2026-12-10 after a verified backup (application code not yet deployed). Plan: `docs/superpowers/plans/2026-12-10-unified-admin.md`; surface brief: `.impeccable/surfaces/src-app-protected-admin-page-tsx.md`.
+- **Amended 2026-12-14** (owner-approved decisions 1A/2A/3A): presentation and routing only — see the amendment at the end. Domain decisions §§2–7 are unchanged.
 - **Deciders:** Product owner, via grill-with-docs interview (4 rounds, 16 decisions).
 - **Amends:** `ACC-02`, `ACC-03`, `ACC-04` in
   [academic-workflows.md](../specifications/academic-workflows.md#acc--academic-access-and-authorization)
@@ -159,6 +160,35 @@ Recorded in the surface brief §7; builder must not re-decide:
 - **OPEN-4** Block delete on any academic history: subjects, submissions
   (as student or grader), TermGrades, finalized terms, and enrollments with
   learning progress block; bare PENDING/REJECTED enrollments do not.
+
+## Amendment — 2026-12-14: shared dashboard shell, Overview landing
+
+Approved by the product owner (1A/2A/3A). This amendment supersedes only the
+presentation/routing parts of §1 (landing and section-nav form); the domain,
+audit, and authorization decisions are untouched.
+
+- **One shell.** Admin adopts the extracted shared `DashboardShell`
+  (collapsible sidebar, SBHS branding, top bar with theme toggle, account
+  footer) originating in the student workspace — the same application shell
+  across roles, styled through the existing square token system
+  (`DESIGN.md`, decision 1A). The legacy academic column remains for
+  not-yet-migrated surfaces. Rollout is Admin first, then Teacher, then
+  Student (3A); only the Admin step is in this change.
+- **Routing (2A).** `/admin` becomes the **Overview** landing (real counts:
+  pending teacher requests, pending enrollments, published/draft subjects,
+  oldest waiting requests, recent audit activity — all via authorized
+  read-only queries). The Reviews queue moves to **`/admin/reviews`**;
+  legacy `/admin?queue=…&status=…&q=…&page=…` URLs redirect there with the
+  query preserved. Section navigation (Overview | Reviews | Users |
+  Subjects | History) lives in the sidebar with the combined pending count
+  on Reviews, replacing the chip row and the duplicate `DashboardNav` row
+  on Admin pages. `/admin/users`, `/admin/subjects`, and `/admin/history`
+  are unchanged as routes.
+- **Safeguards unchanged.** Server-side role gates, the audited domain
+  transactions, reversal-with-reason, guarded delete, last-admin and
+  reassign-first guards, and Asia/Manila audit display are exactly as
+  implemented in Phases 1–5. Sidebar cross-workspace links are shown only
+  when the verified roles permit them; no access policy changes.
 
 ## Glossary pointers
 

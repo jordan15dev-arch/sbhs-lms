@@ -133,7 +133,7 @@ components:
 
 SBHS LMS is the learning system for San Bartolome High School's Junior High (Grades 7–10), and it behaves like a class register: ordered terms, eighteen numbered modules, named components, approvals, and grades kept in their proper columns. It is an Operate surface, not a marketing one — a student on a phone checking what is due, a teacher on a desktop authoring modules and grading submissions — so every screen earns its place through scanability, consistency, and quiet precision rather than expression. The personality is calm, exact, and restrained: nothing decorates, nothing shouts, and the single vivid indigo is spent only where action or state genuinely lives.
 
-The canonical visual system is the semantic token set in `src/app/globals.css` (`:root` and `.dark`, shadcn `base-lyra` on Base UI, Tailwind CSS v4) driving the shared primitives in `src/components/ui`. Those primitives are square-cornered, small-typed (12px controls), flat at rest, and defined by a hairline "ghost ring" rather than shadow. One incumbent dialect sits outside that system: the student workspace shell and its dashboard cards (`StudentWorkspace`, `SubjectCard`, `StatCard`, `ContinueCard`) use rounded corners and a blue/pink palette. This document canonizes the token system for all new shared work and records the student shell as a signature exception where it already exists — it is not a license to restyle shared primitives in its image.
+The canonical visual system is the semantic token set in `src/app/globals.css` (`:root` and `.dark`, shadcn `base-lyra` on Base UI, Tailwind CSS v4) driving the shared primitives in `src/components/ui`. Those primitives are square-cornered, small-typed (12px controls), flat at rest, and defined by a hairline "ghost ring" rather than shadow. The application shell is shared: `DashboardShell` (`src/components/layouts/dashboard-shell.tsx`), extracted from the student workspace shell, provides the collapsible sidebar, school branding, top bar, theme toggle, and account footer for every workspace. Student migrated first; Admin adopted it on 2026-12-14 (decision 1A/2A/3A, ADR 0001 amendment); Teacher follows. Earlier revisions of this document described a pink, rounded student dialect — that styling no longer exists in code (the student cards were squared in the `critique/student-pages` work) and must not be reintroduced.
 
 Accessibility is a visual constraint, not a garnish: the target is WCAG 2.2 AA on both phone and desktop surfaces, and the incumbent patterns — semantic landmarks and labels, `aria-current` on active navigation, and a visible focus ring on every shared control — must be preserved and extended by any new surface.
 
@@ -143,7 +143,7 @@ Accessibility is a visual constraint, not a garnish: the target is WCAG 2.2 AA o
 - Square ledger primitives: shared buttons, inputs, cards, badges, and dialogs use 0px corners.
 - Flat by default: depth comes from tonal layering and a 1px ghost ring; shadows are reserved for floating surfaces.
 - Compact density: 12px medium controls at 24–36px heights, 14px page body text, tabular numerals for grades and counts.
-- Two first-class contexts: a phone-first stacked student workspace and a desktop teacher/admin shell.
+- Two first-class contexts on one shell: phone-first student workspace (sidebar becomes a sheet) and desktop staff workspaces (sidebar expanded or icon-collapsed).
 - Visible focus everywhere: `focus-visible` border plus ring on every interactive primitive.
 
 ## Colors
@@ -180,9 +180,9 @@ There is no tertiary accent. If a screen needs a second hue, it is either the st
 
 Dark mode is a remap of the same semantic tokens under the `.dark` class, not a second palette: background becomes oklch(0.148 0.004 228.8), card oklch(0.218 0.008 223.9), primary softens to oklch(0.424 0.199 265.638), muted-foreground rises to oklch(0.723 0.014 214.4), destructive to oklch(0.704 0.191 22.216), and Hairline becomes white at 10% (12% for inputs). New work themes through the semantic tokens in both modes; it does not branch on mode to pick raw colors.
 
-The student workspace is the one incumbent exception to the neutral ground: its canvas is a literal `#f7f9fa` (slate-950 in dark), its active-nav and icon-tile wash is Tailwind `pink-100` (oklch(94.8% 0.028 342.258)), and its text on that canvas is slate-950. Keep that dialect inside the student shell and its cards; do not import pink into shared primitives or teacher/admin surfaces.
+The shared shell's one tonal exception is its canvas: the content ground is the `muted` token against a `card` top bar and sidebar, in both modes. There is no pink wash in current code; do not reintroduce one (or any second accent) into the shell, shared primitives, or workspace surfaces.
 
-The `sidebar-*` and `chart-*` tokens defined in `globals.css` have no references anywhere in `src/` and are deliberately excluded from the frontmatter. Do not build new surfaces on them.
+The `sidebar-*` color tokens in `globals.css` are consumed by the shared `Sidebar` primitive (`src/components/ui/sidebar.tsx`) and are excluded from the frontmatter palette above; the shell sets only the `--sidebar-width` / `--sidebar-width-mobile` layout variables. Do not invent additional sidebar hues. The `chart-*` tokens remain unreferenced and must not be built on.
 
 ## Typography
 
@@ -210,7 +210,7 @@ Two observed refinements sit outside the five frontmatter roles. Shared primitiv
 
 ## Layout
 
-The spatial model is a centered column with two shell variants. The academic shell (teacher, admin, and general protected pages) is a single column: `mx-auto max-w-5xl` (64rem), `p-4` rising to `md:p-6`, sections separated by `gap-6`, headed by the shell's greeting row with outline role badges and the underline nav. The student workspace is a two-zone shell at `lg` and up — a sticky sidebar `clamp(220px, 15vw, 278px)` beside the main column — collapsing below `lg` to a stacked brand bar with the nav wrapping horizontally underneath. Its content column is wider: `mx-auto max-w-[1328px] px-4 sm:px-8 py-6`, under a `min-h-[70px]` header whose search field is capped at `max-w-sm`.
+The spatial model is one two-zone shell (`DashboardShell`) with workspace-specific navigation. At `lg` and up: a sticky sidebar `clamp(220px, 15vw, 278px)` (collapsible to icons, with rail) beside the main column; below `lg` the sidebar becomes a sheet opened from the top-bar trigger, and a compact brand mark sits in the top bar. The shell provides school branding (official seal + SBHS / Learning Management), a `min-h-[70px]` top bar (`bg-card`, hairline bottom border) carrying the trigger, an optional workspace search slot (capped `max-w-sm` where present), and the theme toggle; the sidebar footer carries cross-workspace links (role-gated), Sign out, and the account button. Content sits on the `muted` canvas at `mx-auto max-w-[1328px] px-4 sm:px-8 py-6`. The legacy academic column (`max-w-5xl`, greeting row, underline nav) remains only for not-yet-migrated surfaces (Teacher, Settings) and is retired workspace by workspace. Admin routing on this shell: `/admin` Overview, `/admin/reviews` queue (legacy `/admin?queue=…` redirects preserve the query), `/admin/users`, `/admin/subjects`, `/admin/history`.
 
 Inside pages the rhythm is consistent: stacks `space-y-6`, card grids `gap-4`, and summary/subject grids that step `grid-cols-1 → min-[420px]:grid-cols-2 → xl:grid-cols-4` (student summary) and `sm:grid-cols-2 → xl:grid-cols-4` (subjects). Auth surfaces center a `w-full max-w-sm` card (24rem). Dialogs float at `max-w-[calc(100%-2rem)]`, capped at `sm:max-w-sm` (24rem). Spacing follows Tailwind's 4px-based scale (`--spacing`): controls breathe at 6–10px, cards pad at 16px (12px in their `sm` size), shells pad at 16px mobile and 24–32px desktop.
 
@@ -229,8 +229,7 @@ Flat by default, tonal in layering, and ringed rather than shadowed. Resting sur
 - **Ghost Ring** (`box-shadow: 0 0 0 1px oklch(0.148 0.004 228.8 / 10%)`): The resting edge of every card, dialog, popover, and menu. This — not shadow — is the system's default depth cue.
 - **Floating Medium** (`box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`): Popovers, dropdown/select/combobox menus — surfaces anchored to a trigger.
 - **Floating Large** (`box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): Submenus, one step above Floating Medium.
-- **Card Soft** (`box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`): The student subject card only — the incumbent exception that proves the flat default.
-- **Card Whisper** (`box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): The student stat card only, the lightest shadow in the system.
+- **Card Soft / Card Whisper** (retired 2026-12-14): formerly the student subject/stat cards' whisper shadows. Those cards are now square, bordered, and shadowless like every resting surface; the vocabulary is kept here only so old references resolve. Do not reintroduce them.
 
 ### Named Rules
 
@@ -242,11 +241,11 @@ Motion matches the restraint: controls `transition-all`/`transition-colors`, ove
 
 The shared system is square. Nearly every primitive in `src/components/ui` — buttons, inputs, textareas, cards, badges, dialogs, tabs, alerts, selects, menus, checkboxes, sliders, skeletons, tooltips — is pinned to `rounded-none` (0px), the `base-lyra` signature: a ledger entry with sharp corners and a hairline edge. The only curved primitives are the ones whose object is inherently round: avatars and the switch track/thumb are fully round (9999px).
 
-Beneath the square primitives sits a derived radius scale from the single `--radius: 0.625rem` (10px) token in `globals.css`: `sm` 6px (0.6×), `md` 8px (0.8×), `lg` 10px (1×), `xl` 14px (1.4×), `2xl` 18px (1.8×), `3xl` 22px (2.2×), and `4xl` 26px (2.6×). That scale is what the custom shells actually spend: `lg` (10px) on student nav pills and the Continue-card call-to-action, `xl` (14px) on the brand mark and icon tiles, `2xl` (18px) on subject, stat, and continue cards, `md` (8px) on the subject-card term chip, and `full` on progress tracks, avatars, and the theme toggle. Borders are uniformly 1px in Hairline (or `border-input` on fields); list separation is a hairline bottom border, not spacing alone.
+Beneath the square primitives sits a derived radius scale from the single `--radius: 0.625rem` (10px) token in `globals.css`: `sm` 6px (0.6×), `md` 8px (0.8×), `lg` 10px (1×), `xl` 14px (1.4×), `2xl` 18px (1.8×), `3xl` 22px (2.2×), and `4xl` 26px (2.6×). The shared shell and signature cards spend none of it: brand mark, nav rows, icon tiles, cards, chips, progress tracks, and calls-to-action are all `rounded-none` (0px) in current code. The derived scale remains available to primitives that genuinely need roundness (avatars, switch track/thumb); it is not a licence to round shell surfaces. Borders are uniformly 1px in Hairline (or `border-input` on fields); list separation is a hairline bottom border, not spacing alone.
 
 ### Named Rules
 
-**The Square-on-the-Primitive Rule.** New shared primitives are square (0px). The derived radius scale belongs to custom shells and signature cards; rounds are spent on avatars, switches, progress pills, and the student shell — never mixed into a shared component's silhouette.
+**The Square-on-the-Primitive Rule.** New shared primitives are square (0px). The derived radius scale belongs to custom shells and signature cards; rounds are spent only on avatars and switches — never mixed into a shared component's silhouette.
 
 ## Components
 
@@ -263,18 +262,18 @@ The feel is quiet, exact, and confident: small square controls that answer insta
 ### Badges (Chips)
 
 - **Style:** 20px tall, 12px medium, padding 2px 8px, sharp corners. Default is a solid indigo chip; Secondary is Pale Secondary; Outline is transparent with a Hairline border (the shell uses it for role labels); Destructive and Ghost mirror the button accents.
-- **State:** Badges are labels, not controls — focus ring (3px at 50%) appears only when a badge renders as a link. The student shell's one chip exception is a fully-round indigo pill ("Continue learning") on the continue card.
+- **State:** Badges are labels, not controls — focus ring (3px at 50%) appears only when a badge renders as a link. The Continue card's square primary chip ("Continue learning") follows the same square grammar.
 - **Admin status mapping:** In the Admin workspace, badge variants carry a fixed mapping (implemented in `src/components/lms/admin/status-badge.tsx`): `outline` for classification and review-status facts (role, grade level, PENDING/APPROVED/REJECTED), `secondary` for ordinary lifecycle state (Active account, Draft subject), and the `destructive` tint for a Banned account only. The text label always carries the meaning; color never stands alone, and no additional status hues are introduced.
 
 ### Cards / Containers
 
-- **Corner Style:** Sharp (0px) for the shared Card; the student signature cards are pillowy (18px) — see below.
-- **Background:** Paper White (`card`) on Paper White ground; the ghost ring, not a tint or shadow, separates them.
-- **Shadow Strategy:** None at rest (see Elevation & Depth); the student subject/stat cards keep their incumbent whisper shadows.
-- **Border:** No resting border — the 1px ghost ring stands in. Card footers take a real hairline top border.
+- **Corner Style:** Sharp (0px) for the shared Card and for the signature dashboard cards — see below.
+- **Background:** Paper White (`card`) on the shell's `muted` canvas (pages) or on Paper White ground (shared Card); the ghost ring or a 1px hairline border — not a tint or shadow — separates them.
+- **Shadow Strategy:** None at rest (see Elevation & Depth).
+- **Border:** Shared Card: no resting border — the 1px ghost ring stands in, card footers take a real hairline top border. Signature dashboard cards: a real 1px `border` (`StatCard`, `SubjectCard`, `ContinueCard`).
 - **Internal Padding:** 16px on all sides via the `--card-spacing` token, 12px at `size="sm"`; header, content, and footer all spend the same token, with the title at 14px medium and descriptions at 12px relaxed in Muted Slate.
 
-Signature student cards (incumbent dialect, documented so it is extended rather than copied blindly): **SubjectCard** is a rounded-2xl (18px) bordered white card with a whisper shadow, an 84px header band cycling four literal fills by index — `#6044e8`, `#068573`, `#bc6206`, `#c31757` — a term chip (8px radius, black at 15%), white iconography, and a 6px fully-round progress pill in the band's color over a Mist Fill track; hover swaps the border to `blue-400`. **StatCard** is the same 18px shell with a 20px pad, a pink-100 icon tile (10px radius, indigo icon in a 38px box with 8px padding), and a 30px bold tabular numeral. **ContinueCard** is a pink-to-white horizontal gradient surface (the system's only gradient) with a 56px indigo icon tile (14px radius), a round indigo pill label, a 6px indigo progress pill, and a 10px-radius indigo call-to-action at 14px bold, padding 12px 16px, deepening to 80% blue on hover.
+Signature dashboard cards (shared grammar, extended by Admin Overview): all are square (`rounded-none`), 1px-bordered `card` surfaces with no shadow. **SubjectCard** is a bordered white card with an 84px `muted` header band, a square bordered term chip, muted iconography, and a 6px square progress bar (primary fill over a Mist Fill track); hover swaps the border to the ring color. **StatCard** is the same square shell, `min-h-[140px]`, 20px pad, a 38px `muted` icon tile (square, foreground icon), a 12px muted label, a 30px bold tabular numeral, and a 12px muted hint; it may render as a link to its worklist. **ContinueCard** is a bordered `card` surface (no gradient) with a 56px square primary icon tile, a square primary label chip, a square primary progress bar, and a square primary call-to-action at 14px bold, deepening on hover.
 
 ### Inputs / Fields
 
@@ -284,7 +283,7 @@ Signature student cards (incumbent dialect, documented so it is extended rather 
 
 ### Navigation
 
-Two incumbent navs, both text-led and underline-free at rest until active. The academic shell's `DashboardNav` is a wrapping row of 14px links at 16px gaps; the active route gains medium weight and a 4px-offset underline, inactive links underline on hover. The student workspace sidebar sets 14px icon-plus-label rows (18px Lucide glyphs, 12px vertical padding) whose active item fills with pink-100 and indigo semibold text at 10px radius, marked `aria-current="page"`; below `lg` the same items wrap into a horizontal strip under the brand bar, and whenever a user also holds teacher/admin roles, text links to those workspaces appear. Tabs follow the same restraint: a Mist Fill list padded 3px, square triggers at 12px medium, the active trigger lifting to Paper White (or the `line` variant's 2px ink underline bar).
+One shell nav, workspace-configured. The `DashboardShell` sidebar sets 14px-class icon-plus-label rows (18px Lucide glyphs) whose active item is marked `aria-current="page"` and carries the single indigo voice via the Sidebar primitive's active state; pending-count badges are tabular text, never color alone. Below `lg` the same nav moves into the sidebar sheet. Cross-workspace links appear in the sidebar footer only when the signed-in user's verified roles permit them — never expose a workspace link the server would refuse. The legacy academic `DashboardNav` (wrapping 14px underline links) survives only on not-yet-migrated surfaces (Teacher, Settings). Admin section navigation is the sidebar group (Overview | Reviews | Users | Subjects | History), replacing the former chip row — in-page filter chips (queue status) keep the neutral mist selection grammar. Tabs follow the same restraint: a Mist Fill list padded 3px, square triggers at 12px medium, the active trigger lifting to Paper White (or the `line` variant's 2px ink underline bar).
 
 ### Overlays (Dialog, Popover, Menu, Tooltip)
 
@@ -292,27 +291,27 @@ Dialogs center a square Paper White surface (`bg-popover`) at `max-w-[calc(100%-
 
 ### Progress
 
-The shared Progress is a square 4px Mist Fill track with a sharp indigo indicator — the ledger rule applied to a bar. The student cards soften it into a 6px fully-round pill (Mist Fill track, indigo or per-subject fill). Either way the bar is a statement of completion, kept visually separate from grades: progress shows learning done, never a score.
+The shared Progress is a square 4px Mist Fill track with a sharp indigo indicator — the ledger rule applied to a bar. The signature cards use the same square bar at 6px (Mist Fill track, indigo fill). Either way the bar is a statement of completion, kept visually separate from grades: progress shows learning done, never a score.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** theme through the semantic tokens (`primary`, `card`, `muted-foreground`, `border`, `ring`) so light and dark remap for free; reach for the literal value only inside the documented student-shell exceptions.
-- **Do** keep every new shared primitive square (0px) with a 1px hairline or ghost-ring edge, and save the derived radius scale (6–26px) for custom shells and signature cards.
+- **Do** theme through the semantic tokens (`primary`, `card`, `muted-foreground`, `border`, `ring`) so light and dark remap for free; do not branch on mode to pick raw colors.
+- **Do** keep every new shared primitive square (0px) with a 1px hairline or ghost-ring edge, and save the derived radius scale (6–26px) for the rare primitive whose object is inherently round.
 - **Do** reserve Register Indigo for the single most important action or active state per screen (The One Voice Rule), and Grade Red for errors and destructive acts only.
 - **Do** put a visible `focus-visible` treatment — ring-colored border plus 1px ring at 50% — on every interactive element; never remove it.
 - **Do** set controls at 12px medium and page body at 14px, headings in Inter at medium/semibold steps, and compare-able numerals in `tabular-nums`.
 - **Do** define resting cards and dialogs with the 1px ghost ring and reserve shadows for floating popovers and menus (Floating Medium/Large).
-- **Do** check every surface at phone width (stacked student context) and desktop width (teacher/admin column), with Lucide icons at 16px in controls and 18px in navigation.
+- **Do** compose inside the shared `DashboardShell` (sidebar + branding + top bar + theme toggle + account footer) and check every surface at phone width (sidebar sheet) and desktop width, with Lucide icons at 16px in controls and 18px in navigation. Expose cross-workspace links only when the user's verified roles permit them.
 - **Do** use the official school seal (`src/images/san-bartolome-highschool-logo.webp`) as the identity asset where a logo is needed, per the brand commitment in PRODUCT.md.
 
 ### Don't:
 
 - **Don't** invent school colors, a second accent, or a display face — none are confirmed brand commitments; the token palette above is the whole palette.
-- **Don't** copy the student shell's pink-100 wash, 18px card radius, whisper shadows, subject-band hex cycle (`#6044e8`/`#068573`/`#bc6206`/`#c31757`), or gradient surface into shared primitives or teacher/admin work.
+- **Don't** reintroduce the retired student dialect (pink-100 wash, 18px card radius, whisper shadows, subject-band hex cycle `#6044e8`/`#068573`/`#bc6206`/`#c31757`, gradient surface) anywhere — it no longer exists in code and is not a brand commitment.
 - **Don't** add drop shadows to resting cards, inputs, or buttons, and don't stack a border, a ring, and a shadow on the same edge.
-- **Don't** build on the unreferenced `sidebar-*` or `chart-*` tokens, and don't hardcode raw hex in components that have a semantic token.
+- **Don't** invent new `sidebar-*` hues beyond the tokens the Sidebar primitive already consumes, don't build on the unreferenced `chart-*` tokens, and don't hardcode raw hex in components that have a semantic token.
 - **Don't** use indigo or red as decoration — no indigo fills behind body copy, no red badges for emphasis, no new hues to mean "important."
 - **Don't** hide, thin, or replace the focus ring with a background tint alone; keyboard focus must stay findable at a glance.
 - **Don't** introduce rounded corners, new breakpoints, or custom easing curves into the shared system — 0px corners, the four Tailwind breakpoints (plus the one incumbent `min-[420px]` step), and 100ms state transitions are the incumbent grammar.
