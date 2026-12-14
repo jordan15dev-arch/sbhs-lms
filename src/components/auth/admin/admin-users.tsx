@@ -55,7 +55,7 @@ import {
 } from "lucide-react"
 import { type SubmitEvent, useEffect, useMemo, useState } from "react"
 import { UserAvatar } from "@/components/auth/user/user-avatar"
-import { updateUserProfileAction } from "@/app/(protected)/admin/actions"
+import { getDeleteBlockersAction, updateUserProfileAction } from "@/app/(protected)/admin/actions"
 import { singleRole, type AppRole } from "@/lib/roles"
 import {
   AlertDialog,
@@ -1008,6 +1008,17 @@ function UserInspector({
   const banDurationSeconds = getBanDurationSeconds(banDuration)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [dangerousAction, setDangerousAction] = useState<DangerousAction>()
+  const [deletePreflight, setDeletePreflight] = useState<
+    { key: string; blockers: string[] } | { key: string; error: string } | null
+  >(null)
+  const [preflightNonce, setPreflightNonce] = useState(0)
+  const preflightKey = `${user?.id ?? ""}:${preflightNonce}`
+  const currentPreflight =
+    deletePreflight && deletePreflight.key === preflightKey ? deletePreflight : null
+  const deleteBlockers =
+    currentPreflight && "blockers" in currentPreflight ? currentPreflight.blockers : null
+  const deletePreflightError =
+    currentPreflight && "error" in currentPreflight ? currentPreflight.error : null
   const isSelf = user?.id === actor?.user.id
 
   const ban = useMutation(banAdminUserOptions(auth.authClient, actor?.user.id))
@@ -1195,6 +1206,28 @@ function UserInspector({
         : dangerousAction === "revokeAll"
           ? config.localization.revokeAllSessions
           : config.localization.impersonateUser
+
+  // Deletion preflight: fetch blockers when the delete confirmation opens.
+  // Results are keyed by user+nonce, so a stale or previous user's result
+  // reads as "checking" and can never enable the destructive confirm.
+  useEffect(() => {
+    if (dangerousAction !== "delete" || !user?.id) return
+    let cancelled = false
+    const key = preflightKey
+    getDeleteBlockersAction(user.id)
+      .then(result => {
+        if (cancelled) return
+        setDeletePreflight(result.ok
+          ? { key, blockers: result.blockers }
+          : { key, error: result.error })
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDeletePreflight({ key, error: "Could not check deletion blockers. Try again." })
+        }
+      })
+    return () => { cancelled = true }
+  }, [dangerousAction, user?.id, preflightKey])
 
   return (
     <>
@@ -1587,6 +1620,7 @@ function UserInspector({
                               isSelf
                             }
                             onClick={() => {
+                              setPreflightNonce(n => n + 1)
                               setDangerousAction("delete")
                             }}
                             type="button"
@@ -1757,6 +1791,44 @@ function UserInspector({
             <AlertDialogTitle>{dangerLabel}</AlertDialogTitle>
             <AlertDialogDescription>{user?.email}</AlertDialogDescription>
           </AlertDialogHeader>
+          {dangerousAction === "delete" ? (
+            deleteBlockers === null && !deletePreflightError ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Checking whether this account can be deleted…
+              </p>
+            ) : deletePreflightError ? (
+              <div className="flex flex-col gap-2">
+                <p role="alert" className="text-sm text-destructive">
+                  {deletePreflightError}
+                </p>
+                <Button
+                  className="self-start"
+                  onClick={() => setPreflightNonce(n => n + 1)}
+                  type="button"
+                  variant="outline"
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : deleteBlockers && deleteBlockers.length > 0 ? (
+              <div className="flex flex-col gap-2 text-sm">
+                <p className="font-medium">This account cannot be deleted yet:</p>
+                <ul className="list-disc ps-5">
+                  {deleteBlockers.map(blocker => (
+                    <li key={blocker}>{blocker}</li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground">
+                  Ban the account instead to cut access while preserving history.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No academic history blocks deletion. This permanently deletes
+                the account and cannot be undone.
+              </p>
+            )
+          ) : null}
           {dangerousAction === "ban" ? (
             <FieldGroup>
               <Field>
@@ -1798,20 +1870,35 @@ function UserInspector({
           {dangerousError ? <FieldError>{dangerousError}</FieldError> : null}
           <AlertDialogFooter>
             <AlertDialogCancel>{config.localization.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={
-                isSelf ||
-                dangerousMutation.isPending ||
-                (dangerousAction === "ban" && banDurationSeconds === null)
-              }
-              onClick={(event) => {
-                event.preventDefault()
-                confirm()
-              }}
-              variant={dangerousAction === "delete" ? "destructive" : "default"}
-            >
-              {dangerLabel}
-            </AlertDialogAction>
+            {dangerousAction === "delete" &&
+            ((deleteBlockers && deleteBlockers.length > 0) || Boolean(dangerousError)) ? (
+              <Button
+                onClick={() => {
+                  remove.reset()
+                  setDangerousAction("ban")
+                }}
+                type="button"
+              >
+                Ban instead
+              </Button>
+            ) : (
+              <AlertDialogAction
+                disabled={
+                  isSelf ||
+                  dangerousMutation.isPending ||
+                  (dangerousAction === "ban" && banDurationSeconds === null) ||
+                  (dangerousAction === "delete" &&
+                    (deleteBlockers === null || deleteBlockers.length > 0 || Boolean(deletePreflightError)))
+                }
+                onClick={(event) => {
+                  event.preventDefault()
+                  confirm()
+                }}
+                variant={dangerousAction === "delete" ? "destructive" : "default"}
+              >
+                {dangerLabel}
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

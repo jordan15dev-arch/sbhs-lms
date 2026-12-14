@@ -7,8 +7,8 @@ import { requireSession } from "@/lib/lms/access";
 import { parseReview, reviewAccess } from "@/lib/lms/access-review";
 import { Prisma } from "@/generated/prisma/client";
 import {
-  changeUserRole, createAdminSubject, PROFILE_ADDITIONAL_FIELDS, reassignSubjectTeacher,
-  setSubjectPublished, updateAdminUserProfile,
+  changeUserRole, createAdminSubject, deleteBlockers, PROFILE_ADDITIONAL_FIELDS,
+  reassignSubjectTeacher, setSubjectPublished, updateAdminUserProfile,
   type AdminUserProfileInput,
 } from "@/lib/lms/admin-domain";
 import { failure, optionalText, requiredText, OK, type ActionResult } from "@/lib/lms/action-result";
@@ -159,6 +159,26 @@ export async function updateUserProfileAction(input: {
   }
   revalidateAdmin();
   return OK;
+}
+
+/**
+ * Read-only deletion preflight for the Users danger zone. The delete
+ * endpoint revalidates blockers server-side at confirmation time; this
+ * only drives the dialog's disabled/blocked states and Ban steering.
+ */
+export async function getDeleteBlockersAction(
+  targetId: string
+): Promise<{ ok: true; blockers: string[] } | { ok: false; error: string }> {
+  const auth = await requireSession(["admin"]);
+  if (!auth.ok) return { ok: false, error: "Administrator access required." };
+  if (typeof targetId !== "string" || !targetId.trim()) {
+    return { ok: false, error: "Unknown account." };
+  }
+  try {
+    return { ok: true, blockers: await deleteBlockers(prisma, targetId) };
+  } catch {
+    return { ok: false, error: "Could not check deletion blockers. Try again." };
+  }
 }
 
 export async function createSubjectState(_prev: ActionResult, form: FormData): Promise<ActionResult> {
