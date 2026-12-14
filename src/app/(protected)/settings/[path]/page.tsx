@@ -1,14 +1,19 @@
 import { viewPaths } from "@better-auth-ui/core";
 import { ensureSessionServer } from "@better-auth-ui/core/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Settings } from "@/components/auth/settings/settings";
-import { Button } from "@/components/ui/button";
+import { DashboardShell } from "@/components/layouts/dashboard-shell";
+import {
+  STUDENT_NAV_ITEMS,
+  adminNavItems,
+  effectiveRole,
+  effectiveRoleLabel,
+  workspaceLinksForRoles,
+} from "@/components/layouts/workspace-config";
 import { requireSession } from "@/lib/lms/access";
 import { parseRoles } from "@/lib/roles";
 import { auth } from "@/server/auth/auth";
@@ -56,32 +61,38 @@ export default async function SettingsPage({
 
   const academic = await requireSession();
   const roles = academic.ok ? parseRoles(academic.data.user.role) : [];
-  const back = roles.includes("student")
-    ? { href: "/student", label: "Back to your student overview" }
-    : roles.includes("teacher")
-      ? { href: "/teacher", label: "Back to your teaching dashboard" }
-      : roles.includes("admin")
-        ? { href: "/admin", label: "Back to admin" }
-        : { href: "/", label: "Back" };
+  const role = effectiveRole(roles);
+  const accountUser = academic.ok ? academic.data.user : session.user;
+
+  // Settings live inside the active authorized workspace's shell (1A):
+  // static per-role navigation only — no dashboard/counts queries here.
+  // The brand mark is the way back; footer links switch workspaces.
+  const navGroups =
+    role === "student"
+      ? [{ label: "Workspace", items: STUDENT_NAV_ITEMS }]
+      : role === "teacher"
+        ? [{ label: "Teaching", items: [{ href: "/teacher", label: "Overview", icon: "teaching" as const, exact: true }] }]
+        : role === "admin"
+          ? [{ label: "Administration", items: adminNavItems() }]
+          : [];
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <main id="main-content" className="w-full max-w-3xl mx-auto p-4 md:p-6">
-        <div className="flex items-center justify-between gap-2 pb-3">
-          <h1 className="text-lg font-medium">Settings</h1>
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            className="pointer-coarse:h-11"
-            render={<Link href={back.href} aria-label={back.label} />}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            Back
-          </Button>
-        </div>
-        <Settings path={path} />
-      </main>
+      <DashboardShell
+        brandHref={role === "teacher" ? "/teacher" : role === "admin" ? "/admin" : "/student"}
+        navGroups={navGroups}
+        workspaceLinks={workspaceLinksForRoles(roles)}
+        user={{
+          name: accountUser.name || accountUser.email,
+          image: accountUser.image ?? null,
+          roleLabel: effectiveRoleLabel(roles),
+        }}
+      >
+        <main id="main-content" className="mx-auto w-full max-w-3xl">
+          <h1 className="pb-3 text-lg font-medium">Settings</h1>
+          <Settings path={path} />
+        </main>
+      </DashboardShell>
     </HydrationBoundary>
   );
 }
