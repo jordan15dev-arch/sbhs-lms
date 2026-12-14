@@ -209,17 +209,46 @@ test("admin endpoints are audited and guarded end to end", async () => {
   assert.equal(delAudits[0].targetId, clean1.id);
   assert.equal(await prisma.user.findUnique({ where: { id: clean1.id } }), null);
 
-  // Create-user with role teacher: audited grant also approves the review.
+  // Create-user cannot mint authority (ADR 0001 §3): teacher/admin roles —
+  // scalar, array, or smuggled nested — are rejected before creation, and
+  // no account or audit record is left behind. The database-hook backstop
+  // rejects the same shapes below the HTTP layer.
+  for (const [i, role] of ["teacher", "admin", ["teacher"], ["student", "admin"], "superadmin"]
+    .entries()) {
+    const rejected = await post("/admin/create-user", adminCookie, {
+      email: `rejected-${i}@example.org`, name: "Rejected", password: PASSWORD, role,
+    });
+    assert.equal(rejected.status, 400, `role ${JSON.stringify(role)} must be rejected`);
+    assert.equal(await prisma.user.findUnique({ where: { email: `rejected-${i}@example.org` } }), null);
+  }
+  const nested = await post("/admin/create-user", adminCookie, {
+    email: "nested@example.org", name: "Nested", password: PASSWORD,
+    role: "student", data: { role: "admin" },
+  });
+  assert.equal(nested.status, 400);
+  assert.equal(await prisma.user.findUnique({ where: { email: "nested@example.org" } }), null);
+  await assert.rejects(
+    databaseHooks.user.create.before(
+      { role: "teacher" },
+      { path: "/admin/create-user" },
+    ),
+    /created as Student/);
+
+  // Student creation still works (explicit or defaulted) and is audited as
+  // a plain account — no auto-approved teacher review.
   const created = await post("/admin/create-user", adminCookie, {
-    email: "newteacher@example.org", name: "New Teacher", password: PASSWORD, role: "teacher",
+    email: "newstudent@example.org", name: "New Student", password: PASSWORD, role: "student",
   });
   assert.equal(created.status, 200);
-  const newTeacher = await prisma.user.findUniqueOrThrow({ where: { email: "newteacher@example.org" } });
-  assert.equal(newTeacher.role, "teacher");
-  assert.equal(newTeacher.teacherReview, "APPROVED");
-  const createAudits = await audits("USER_CREATED");
-  assert.equal(createAudits.length, 1);
-  assert.equal((createAudits[0].after as { teacherReview?: unknown })?.teacherReview, "APPROVED");
+  const newStudent = await prisma.user.findUniqueOrThrow({ where: { email: "newstudent@example.org" } });
+  assert.equal(newStudent.role, "student");
+  assert.equal(newStudent.teacherReview, null);
+  const defaulted = await post("/admin/create-user", adminCookie, {
+    email: "defaulted@example.org", name: "Defaulted", password: PASSWORD,
+  });
+  assert.equal(defaulted.status, 200);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: "defaulted@example.org" } })).role, "student");
+  assert.equal((await audits("USER_CREATED")).length, 2);
 
   // Impersonate + stop: both audited, actor stays the admin.
   const impersonated = await post("/admin/impersonate-user", adminCookie, { userId: student1.id });

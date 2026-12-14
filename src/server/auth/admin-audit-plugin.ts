@@ -151,6 +151,18 @@ export const adminAuditPlugin: BetterAuthPlugin = {
             message: "Role changes must go through Administration → Users.",
           });
         }
+        // Account creation is Student-only (ADR 0001 §3): teacher/admin
+        // authority is granted afterward through the audited domain path
+        // or Reviews approval — never minted silently at creation.
+        if (path === "/admin/create-user") {
+          const offered = body.role === undefined ? []
+            : Array.isArray(body.role) ? body.role : [body.role];
+          if (offered.some(role => typeof role !== "string" || role !== "student")) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Accounts are created as Student. Grant Teacher or Administrator access from Administration → Users.",
+            });
+          }
+        }
         const targetId = await resolveTargetId(path, body);
         const stash: Snapshot = { targetId, before: null, guardClient: null };
         snapshots.set(ctx.context, stash);
@@ -208,12 +220,6 @@ export const adminAuditPlugin: BetterAuthPlugin = {
           targetEmail = returnedUser && typeof returnedUser.email === "string"
             ? returnedUser.email : null;
           after = returnedUser;
-          // A teacher created with a role is an audited direct grant (ADR
-          // 0001 §3): approve the teacher review now, in the same breath.
-          if (targetId && body.role === "teacher" && after) {
-            await prisma.user.update({ where: { id: targetId }, data: { teacherReview: "APPROVED" } });
-            after = { ...after, teacherReview: "APPROVED" };
-          }
         } else if (path === "/admin/revoke-user-session" || path === "/admin/revoke-user-sessions") {
           after = { success: true };
           if (!targetEmail && targetId) {
@@ -258,10 +264,19 @@ export const sbhsDatabaseHooks = {
   user: {
     create: {
       before: async (user: Record<string, unknown>, ctx: { path?: string } | null) => {
-        // The admin plugin stamps new users with `defaultRole`. Keep that only
-        // for users created through the admin API — clear it for sign-ups so
-        // onboarding can ask for the role.
-        if (ctx?.path === "/admin/create-user") return;
+        if (ctx?.path === "/admin/create-user") {
+          // Backstop behind the plugin before-hook: admin-API creation is
+          // Student-only; authority is granted afterward via the domain path.
+          const role = typeof user.role === "string" ? user.role : null;
+          if (role !== null && role !== "student") {
+            throw new APIError("BAD_REQUEST", {
+              message: "Accounts are created as Student. Grant Teacher or Administrator access from Administration → Users.",
+            });
+          }
+          return role === "student" ? undefined : { data: { role: "student" } };
+        }
+        // The admin plugin stamps new users with `defaultRole`. Clear it for
+        // sign-ups so onboarding can ask for the role.
         return { data: { role: null } };
       },
     },

@@ -714,9 +714,6 @@ function CreateUserDialog({
   const createUser = useMutation(
     createAdminUserOptions(auth.authClient, session?.user.id)
   )
-  const canSetRole = useAdminPermission(auth.authClient, {
-    user: ["set-role"]
-  })
   const additionalFields = auth.additionalFields ?? []
   const form = useAuthForm({
     defaultValues: {
@@ -740,10 +737,9 @@ function CreateUserDialog({
             },
             email: value.email,
             name: value.name,
-            password: value.password,
-            ...(canSetRole.data?.success
-              ? { role: asAdminRoles(value.roles) }
-              : {})
+            password: value.password
+            // No role is sent: the server creates Student accounts only
+            // (ADR 0001 §3); authority is granted afterward audited.
           },
           { onSuccess: close }
         )
@@ -752,11 +748,6 @@ function CreateUserDialog({
       }
     }
   })
-
-  useEffect(() => {
-    if (!config.allowMultipleRoles)
-      form.setFieldValue("roles", (current) => current.slice(0, 1))
-  }, [config.allowMultipleRoles, form.setFieldValue])
 
   const close = () => {
     form.reset()
@@ -849,61 +840,11 @@ function CreateUserDialog({
                   </Field>
                 )}
               </form.Field>
-              {canSetRole.isPending ? (
-                <Skeleton className="h-16 w-full" />
-              ) : canSetRole.data?.success ? (
-                <FieldSet>
-                  <FieldLegend variant="label">
-                    {config.localization.role}
-                  </FieldLegend>
-                  <form.Field name="roles">
-                    {(field) =>
-                      config.allowMultipleRoles ? (
-                        <FieldGroup data-slot="checkbox-group">
-                          {config.roles.map((role) => (
-                            <Field key={role} orientation="horizontal">
-                              <Checkbox
-                                checked={field.state.value.includes(role)}
-                                id={`admin-create-role-${role}`}
-                                onCheckedChange={(checked) => {
-                                  const next = checked
-                                    ? [...field.state.value, role]
-                                    : field.state.value.filter(
-                                        (item) => item !== role
-                                      )
-                                  if (next.length > 0) field.handleChange(next)
-                                }}
-                              />
-                              <FieldLabel htmlFor={`admin-create-role-${role}`}>
-                                {role}
-                              </FieldLabel>
-                            </Field>
-                          ))}
-                        </FieldGroup>
-                      ) : (
-                        <RadioGroup
-                          onValueChange={(role) => {
-                            field.handleChange([role])
-                          }}
-                          value={field.state.value[0] ?? ""}
-                        >
-                          {config.roles.map((role) => (
-                            <Field key={role} orientation="horizontal">
-                              <RadioGroupItem
-                                id={`admin-create-role-${role}`}
-                                value={role}
-                              />
-                              <FieldLabel htmlFor={`admin-create-role-${role}`}>
-                                {role}
-                              </FieldLabel>
-                            </Field>
-                          ))}
-                        </RadioGroup>
-                      )
-                    }
-                  </form.Field>
-                </FieldSet>
-              ) : null}
+              <p className="text-sm text-muted-foreground">
+                New accounts start as Student. Teacher and Administrator
+                access is granted afterward from the account profile or
+                through Reviews, and every grant is recorded in History.
+              </p>
               <form.Field name="emailVerified">
                 {(field) => (
                   <Field orientation="horizontal">
@@ -1056,17 +997,18 @@ function UserInspector({
   }, [open, userId, resetUserIdCopy])
 
   const [banReason, setBanReason] = useState("")
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveState, setSaveState] = useState<{ userId: string | null; message: string | null }>({
+    userId: null, message: null
+  })
+  const saveError = user && saveState.userId === user.id ? saveState.message : null
+  const reportSaveError = (message: string | null) =>
+    setSaveState({ userId: user?.id ?? null, message })
   const [saving, setSaving] = useState(false)
   const [banDuration, setBanDuration] = useState("")
   const banDurationSeconds = getBanDurationSeconds(banDuration)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [dangerousAction, setDangerousAction] = useState<DangerousAction>()
   const isSelf = user?.id === actor?.user.id
-
-  useEffect(() => {
-    setSaveError(null)
-  }, [user?.id])
 
   const ban = useMutation(banAdminUserOptions(auth.authClient, actor?.user.id))
   const unban = useMutation(
@@ -1098,7 +1040,7 @@ function UserInspector({
     },
     onSubmit: async ({ value }) => {
       if (!user) return
-      setSaveError(null)
+      reportSaveError(null)
 
       // One audited domain transaction for profile + role (ADR 0001 §3):
       // either everything commits with its audit records or nothing does.
@@ -1133,12 +1075,12 @@ function UserInspector({
             : {})
         })
         if (!result.ok) {
-          setSaveError(result.error)
+          reportSaveError(result.error)
           return
         }
         onOpenChange(false)
       } catch {
-        setSaveError("Could not save changes. Try again.")
+        reportSaveError("Could not save changes. Try again.")
       } finally {
         setSaving(false)
       }
