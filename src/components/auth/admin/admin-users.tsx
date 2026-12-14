@@ -58,6 +58,7 @@ import { type SubmitEvent, useEffect, useMemo, useState } from "react"
 import { UserAvatar } from "@/components/auth/user/user-avatar"
 import { getDeleteBlockersAction, updateUserProfileAction } from "@/app/(protected)/admin/actions"
 import { singleRole, type AppRole } from "@/lib/roles"
+import { banDurationError, getBanDurationSeconds } from "@/lib/lms/admin-ban"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -162,13 +163,7 @@ const parseAdminRoles = (
   return allowMultipleRoles ? resolved : resolved.slice(0, 1)
 }
 
-const getBanDurationSeconds = (value: string) => {
-  if (!value) return undefined
-  const days = Number(value)
-  if (!Number.isSafeInteger(days) || days <= 0) return null
-  const seconds = days * 86_400
-  return Number.isSafeInteger(seconds) ? seconds : null
-}
+{}
 
 const getAdminErrorMessage = (error: Error | null) => {
   const details: unknown = error && "error" in error ? error.error : undefined
@@ -450,7 +445,10 @@ export function AdminUsers({
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-none border">
+          <div className="overflow-hidden rounded-none border" aria-busy={users.isPending}>
+            {users.isPending ? (
+              <span role="status" className="sr-only">Loading users…</span>
+            ) : null}
             <Table>
               <TableHeader>
                 <TableRow>
@@ -692,7 +690,8 @@ function UserRowsSkeleton() {
 
 function UserTableSkeleton() {
   return (
-    <div className="overflow-hidden rounded-none border">
+    <div className="overflow-hidden rounded-none border" aria-busy="true">
+      <span role="status" className="sr-only">Loading users…</span>
       <Table>
         <TableBody>
           <UserRowsSkeleton />
@@ -1007,6 +1006,7 @@ function UserInspector({
   const [saving, setSaving] = useState(false)
   const [banDuration, setBanDuration] = useState("")
   const banDurationSeconds = getBanDurationSeconds(banDuration)
+  const banDurationMessage = banDurationError(banDuration)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [dangerousAction, setDangerousAction] = useState<DangerousAction>()
   const [deletePreflight, setDeletePreflight] = useState<
@@ -1303,7 +1303,8 @@ function UserInspector({
             )}
           </DialogHeader>
           {detail.isPending ? (
-            <div className="flex flex-col gap-3 p-6">
+            <div className="flex flex-col gap-3 p-6" aria-busy="true">
+              <span role="status" className="sr-only">Loading user…</span>
               <Skeleton className="size-14 rounded-full" />
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-4 w-64" />
@@ -1906,9 +1907,20 @@ function UserInspector({
                     step="1"
                     type="number"
                     value={banDuration}
+                    aria-invalid={banDurationMessage ? true : undefined}
+                    aria-describedby={
+                      banDurationMessage
+                        ? "admin-ban-duration-hint admin-ban-duration-error"
+                        : "admin-ban-duration-hint"
+                    }
                   />
                 </InputGroup>
-                <p className="text-xs text-muted-foreground">
+                {banDurationMessage ? (
+                  <p id="admin-ban-duration-error" role="alert" className="text-xs text-destructive">
+                    {banDurationMessage}
+                  </p>
+                ) : null}
+                <p id="admin-ban-duration-hint" className="text-xs text-muted-foreground">
                   {config.localization.banDurationDescription}
                 </p>
               </Field>

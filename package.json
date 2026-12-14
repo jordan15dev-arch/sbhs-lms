@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:postgres": "tsx --test tests/concurrency/finalization.postgres.test.ts",
-    "test": "tsx --test tests/unit/terms.test.ts tests/unit/assessment-status.test.ts tests/unit/grades.test.ts tests/unit/roles.test.ts tests/integration/reset-password.test.ts tests/integration/access-review.test.ts tests/integration/admin-domain.test.ts tests/integration/admin-audit-hooks.test.ts tests/integration/submission-integrity.test.ts"
+    "test": "tsx --test tests/unit/terms.test.ts tests/unit/assessment-status.test.ts tests/unit/grades.test.ts tests/unit/roles.test.ts tests/unit/admin-ban.test.ts tests/integration/reset-password.test.ts tests/integration/access-review.test.ts tests/integration/admin-domain.test.ts tests/integration/admin-audit-hooks.test.ts tests/integration/submission-integrity.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
