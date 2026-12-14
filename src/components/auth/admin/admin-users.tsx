@@ -69,6 +69,7 @@ import {
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
+import { AccountStatusBadge } from "@/components/lms/admin/status-badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -550,13 +551,11 @@ export function AdminUsers({
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant={user.banned ? "destructive" : "secondary"}
-                          >
+                          <AccountStatusBadge banned={user.banned}>
                             {user.banned
                               ? localization.banned
                               : localization.active}
-                          </Badge>
+                          </AccountStatusBadge>
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {formatDate(user.createdAt)}
@@ -659,7 +658,7 @@ function SortButton({
 }) {
   return (
     <button
-      className="inline-flex items-center gap-1 hover:text-foreground"
+      className="inline-flex items-center gap-1 rounded-none border border-transparent hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       onClick={onClick}
       type="button"
     >
@@ -1305,11 +1304,11 @@ function UserInspector({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Badge variant={user.banned ? "destructive" : "secondary"}>
+                  <AccountStatusBadge banned={user.banned}>
                     {user.banned
                       ? config.localization.banned
                       : config.localization.active}
-                  </Badge>
+                  </AccountStatusBadge>
                 </div>
               </div>
             ) : (

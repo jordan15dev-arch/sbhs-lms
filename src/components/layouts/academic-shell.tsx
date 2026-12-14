@@ -44,7 +44,7 @@ export default async function DashboardLayout({
             />
 
             <Link
-              className="text-sm underline underline-offset-4"
+              className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
               href="/auth/sign-out"
             >
               Sign Out

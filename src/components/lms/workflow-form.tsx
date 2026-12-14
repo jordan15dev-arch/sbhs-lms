@@ -4,9 +4,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { ActionResult, FormAction } from "@/lib/lms/action-result";
 
-export function WorkflowForm({ action, fields, label, successMessage, children }: {
+type ButtonVariant = "default" | "outline" | "secondary" | "ghost" | "destructive" | "link";
+
+export function WorkflowForm({ action, fields, label, successMessage, buttonVariant, children }: {
   action: FormAction; fields: Record<string, string>; label: string;
-  successMessage?: string; children?: ReactNode;
+  successMessage?: string;
+  // Optional so existing callers (teacher curriculum panel) render exactly
+  // as before; Admin row utilities pass "outline" (Phase 3, D1).
+  buttonVariant?: ButtonVariant;
+  children?: ReactNode;
 }) {
   const [result, dispatch, pending] = useActionState<ActionResult, FormData>(
     async (prev, formData) => {
@@ -21,7 +27,7 @@ export function WorkflowForm({ action, fields, label, successMessage, children }
   return <form action={dispatch} className="flex flex-wrap items-center gap-3 text-sm">
     {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     {children}
-    <Button type="submit" disabled={pending}>{label}</Button>
+    <Button type="submit" variant={buttonVariant} disabled={pending}>{label}</Button>
     {!result.ok && <span role="alert">{result.error}</span>}
   </form>;
 }

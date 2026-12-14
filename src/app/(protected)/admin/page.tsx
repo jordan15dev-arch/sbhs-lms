@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { connection } from "next/server";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty, EmptyDescription, EmptyHeader, EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { adminNavChipClass } from "@/components/lms/admin/nav-chip";
+import { ReviewStatusBadge } from "@/components/lms/admin/status-badge";
 import { Pager } from "@/components/lms/admin/pager";
 import { ReviewDecision } from "@/components/lms/admin/review-decision";
 import { formatDateTime } from "@/lib/lms/format";
@@ -135,7 +135,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant="outline">{row.teacherReview ?? "PENDING"}</Badge>
+                    <ReviewStatusBadge>{row.teacherReview ?? "PENDING"}</ReviewStatusBadge>
                     <ReviewDecision
                       kind="teacher"
                       id={row.id}
@@ -156,7 +156,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant="outline">{row.reviewStatus}</Badge>
+                    <ReviewStatusBadge>{row.reviewStatus}</ReviewStatusBadge>
                     <ReviewDecision
                       kind="enrollment"
                       id={row.id}

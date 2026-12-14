@@ -41,7 +41,7 @@ export function DashboardNav({ showTeaching, showAdmin = false }: {
             key={link.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "text-sm underline-offset-4 hover:underline",
+              "text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4",
               active && "font-medium text-foreground underline"
             )}
             href={link.href}

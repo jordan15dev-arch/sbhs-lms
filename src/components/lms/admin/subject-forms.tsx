@@ -7,15 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { nativeSelectClass } from "@/components/lms/admin/select-class";
 import { WorkflowForm } from "@/components/lms/workflow-form";
 import {
   createSubjectState, reassignSubjectState, setPublishedState,
 } from "@/app/(protected)/admin/actions";
 import type { ActionResult } from "@/lib/lms/action-result";
 import { GRADE_LEVELS, gradeLevelLabel } from "@/lib/lms/grade-level";
-
-const selectClass =
-  "h-8 min-w-0 rounded-none border border-input bg-transparent px-2.5 py-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
 
 export type TeacherOption = { id: string; name: string; email: string };
 
@@ -49,7 +47,7 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="subject-grade">Grade level</Label>
-        <select id="subject-grade" name="gradeLevel" defaultValue="GRADE_10" className={`${selectClass} w-full`}>
+        <select id="subject-grade" name="gradeLevel" defaultValue="GRADE_10" className={`${nativeSelectClass} w-full`}>
           {GRADE_LEVELS.map(level => (
             <option key={level} value={level}>{gradeLevelLabel(level)}</option>
           ))}
@@ -57,7 +55,7 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="subject-teacher">Teacher</Label>
-        <select id="subject-teacher" name="teacherId" required defaultValue="" className={`${selectClass} w-full`}>
+        <select id="subject-teacher" name="teacherId" required defaultValue="" className={`${nativeSelectClass} w-full`}>
           <option value="" disabled>Choose an approved teacher</option>
           {teachers.map(teacher => (
             <option key={teacher.id} value={teacher.id}>{teacher.name} ({teacher.email})</option>
@@ -93,7 +91,7 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
   );
 }
 
-/** Inline teacher reassignment for one subject row. */
+/** Inline teacher reassignment for one subject row (outline: row utility). */
 export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTitle }: {
   subjectId: string;
   teacherId: string;
@@ -105,6 +103,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
       action={reassignSubjectState}
       fields={{ subjectId }}
       label="Reassign"
+      buttonVariant="outline"
       successMessage={`Teacher reassigned for ${subjectTitle}.`}
     >
       <label className="sr-only" htmlFor={`reassign-${subjectId}`}>Teacher for {subjectTitle}</label>
@@ -112,7 +111,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
         id={`reassign-${subjectId}`}
         name="teacherId"
         defaultValue={teacherId}
-        className={`${selectClass} w-auto min-w-44`}
+        className={`${nativeSelectClass} w-auto min-w-44`}
       >
         {teachers.map(teacher => (
           <option key={teacher.id} value={teacher.id}>{teacher.name}</option>
@@ -122,7 +121,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
   );
 }
 
-/** Publish/unpublish one subject row. */
+/** Publish/unpublish one subject row (outline: row utility). */
 export function PublishSubjectForm({ subjectId, published, subjectTitle }: {
   subjectId: string;
   published: boolean;
@@ -133,6 +132,7 @@ export function PublishSubjectForm({ subjectId, published, subjectTitle }: {
       action={setPublishedState}
       fields={{ subjectId, published: String(!published) }}
       label={published ? "Unpublish" : "Publish"}
+      buttonVariant="outline"
       successMessage={published
         ? `${subjectTitle} unpublished.`
         : `${subjectTitle} published. Students can now request enrollment.`}

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { nativeSelectClass } from "@/components/lms/admin/select-class";
 import { Pager } from "@/components/lms/admin/pager";
 import { formatDateTime } from "@/lib/lms/format";
 import { academicPageSession } from "@/lib/lms/access";
@@ -16,9 +17,6 @@ import { AUDIT_ACTION_VALUES, auditHistory, parsePage } from "@/lib/lms/admin-qu
 import type { AuditAction } from "@/generated/prisma/client";
 
 export const instant = false;
-
-const selectClass =
-  "h-8 min-w-0 rounded-none border border-input bg-transparent px-2.5 py-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
 
 function actionLabel(action: AuditAction): string {
   return action.toLowerCase().split("_")
@@ -72,7 +70,7 @@ export default async function AdminHistoryPage({ searchParams }: {
 
       <form action="/admin/history" className="flex flex-wrap items-center gap-2" role="search">
         <label className="sr-only" htmlFor="history-action">Action</label>
-        <select id="history-action" name="action" defaultValue={action ?? ""} className={`${selectClass} w-auto min-w-44`}>
+        <select id="history-action" name="action" defaultValue={action ?? ""} className={`${nativeSelectClass} w-auto min-w-44`}>
           <option value="">All actions</option>
           {AUDIT_ACTION_VALUES.map(value => (
             <option key={value} value={value}>{actionLabel(value)}</option>
@@ -87,7 +85,7 @@ export default async function AdminHistoryPage({ searchParams }: {
         />
         <Button type="submit" variant="outline">Search</Button>
         {(q || action) ? (
-          <Link href="/admin/history" className="text-sm underline underline-offset-4">Clear</Link>
+          <Link href="/admin/history" className="text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">Clear</Link>
         ) : null}
       </form>
 

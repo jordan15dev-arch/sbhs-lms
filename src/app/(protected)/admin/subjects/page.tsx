@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { SubjectStateBadge } from "@/components/lms/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import {
   Empty, EmptyDescription, EmptyHeader, EmptyTitle,
@@ -42,7 +43,7 @@ export default async function AdminSubjectsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium">{subject.title}</p>
                   <Badge variant="outline">{gradeLevelLabel(subject.gradeLevel)}</Badge>
-                  {!subject.published && <Badge variant="secondary">Draft</Badge>}
+                  <SubjectStateBadge published={subject.published}>Draft</SubjectStateBadge>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {subject.enrollmentCount} enrollment{subject.enrollmentCount === 1 ? "" : "s"}
                   </span>
