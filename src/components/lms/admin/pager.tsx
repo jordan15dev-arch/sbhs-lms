@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PAGE_SIZE } from "@/lib/lms/admin-queries";
 import { cn } from "@/lib/utils";
 import { adminChromeFocusClass } from "./nav-chip";
+import { PagerRange } from "./pager-range";
 
 const pagerLink = cn(
   "inline-flex h-8 items-center border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted",
@@ -26,9 +27,7 @@ export function Pager({ page, pageCount, total, label, makeHref }: {
   const to = Math.min(page * PAGE_SIZE, total);
   return (
     <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-2">
-      <p aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
-        Showing {from}–{to} of {total}
-      </p>
+      <PagerRange from={from} to={to} total={total} />
       <div className="flex gap-2">
         {page > 1 ? (
           <Link className={pagerLink} href={makeHref(page - 1)}>Previous</Link>

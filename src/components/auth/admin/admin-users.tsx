@@ -41,8 +41,6 @@ import type { SortingState } from "@tanstack/react-table"
 import {
   BanIcon,
   CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   CopyIcon,
   KeyRoundIcon,
   LogInIcon,
@@ -70,6 +68,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { AccountStatusBadge } from "@/components/lms/admin/status-badge"
+import { adminChromeFocusClass } from "@/components/lms/admin/nav-chip"
+import { PagerRange } from "@/components/lms/admin/pager-range"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -313,6 +313,11 @@ export function AdminUsers({
   const from = total ? pagination.pageIndex * pagination.pageSize + 1 : 0
   const to = Math.min(total, (pagination.pageIndex + 1) * pagination.pageSize)
 
+  const clearUserSearch = () => {
+    table.setGlobalFilter("")
+    table.setPageIndex(0)
+  }
+
   const handleInspectorOpenChange = (open: boolean) => {
     if (open) return
     const closingUserId = selectedUserId
@@ -406,10 +411,11 @@ export function AdminUsers({
               <SelectItem value="ends_with">{localization.endsWith}</SelectItem>
             </SelectContent>
           </Select>
-          <InputGroup>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
+          <div className="flex gap-2">
+            <InputGroup className="flex-1">
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
             <InputGroupInput
               aria-label={
                 searchField === "email"
@@ -426,13 +432,25 @@ export function AdminUsers({
               }
               value={globalFilter}
             />
-          </InputGroup>
+            </InputGroup>
+            {globalFilter ? (
+              <Button
+                aria-label="Clear search"
+                onClick={clearUserSearch}
+                type="button"
+                variant="outline"
+              >
+                Clear
+              </Button>
+            ) : null}
+          </div>
           <Select
             value={status}
             onValueChange={(value) => {
               table
                 .getColumn("status")
                 ?.setFilterValue(value === "all" ? undefined : value)
+              table.setPageIndex(0)
             }}
           >
             <SelectTrigger
@@ -450,6 +468,9 @@ export function AdminUsers({
             </SelectContent>
           </Select>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Search results update automatically as you type.
+        </p>
 
         {permission.isPending ? (
           <UserTableSkeleton />
@@ -602,35 +623,28 @@ export function AdminUsers({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>
-            {localization.usersPaginationRange
-              .replace("{{from}}", String(from))
-              .replace("{{to}}", String(to))
-              .replace("{{total}}", String(total))}
-          </span>
-          <div className="flex gap-1">
+        <div className="flex items-center justify-between gap-3">
+          <PagerRange from={from} to={to} total={total} />
+          <div className="flex gap-2">
             <Button
-              aria-label={localization.previousPage}
+              className={adminChromeFocusClass}
               disabled={!table.getCanPreviousPage() || users.isFetching}
               onClick={() => {
                 table.previousPage()
               }}
-              size="icon-sm"
               variant="outline"
             >
-              <ChevronLeftIcon />
+              Previous
             </Button>
             <Button
-              aria-label={localization.nextPage}
+              className={adminChromeFocusClass}
               disabled={!table.getCanNextPage() || users.isFetching}
               onClick={() => {
                 table.nextPage()
               }}
-              size="icon-sm"
               variant="outline"
             >
-              <ChevronRightIcon />
+              Next
             </Button>
           </div>
         </div>

@@ -57,6 +57,9 @@ export function Providers({ children }: { children: ReactNode }) {
             adminRoles: ["admin"],
             allowMultipleRoles: false,
             defaultRole: "student",
+            // Explicitly matches the server pages' PAGE_SIZE (admin-queries)
+            // instead of relying on the library default (Phase 4, F10).
+            pageSize: 20,
             roles: ["teacher", "student", "admin"]
           }),
           organizationPlugin({
