@@ -63,7 +63,7 @@ test("PostgreSQL finalization", async t => {
   const lessons = await import("@/app/(protected)/teacher/lessons/[lessonId]/actions");
   const grading = await import("@/app/(protected)/teacher/assessments/[assessmentId]/actions");
   const { reviewAccess } = await import("@/lib/lms/access-review");
-  const { reassignSubjectTeacher } = await import("@/lib/lms/admin-domain");
+  const { changeUserRole, reassignSubjectTeacher } = await import("@/lib/lms/admin-domain");
   const { recordLessonRead } = await import("@/lib/lms/term-write");
   const { confirmSubmission, saveSubmissionDraft } = await import("@/lib/lms/submission-write");
   const students = ["alice", "bob", "zero", "missing", "applicant"];
@@ -108,7 +108,7 @@ test("PostgreSQL finalization", async t => {
   }
 
   type Op = () => Promise<ActionResult>;
-  async function race(table: "SubjectTerm" | "Subject", id: string, first: Op, second: Op) {
+  async function race(table: "SubjectTerm" | "Subject" | "User", id: string, first: Op, second: Op) {
     await gate.query("BEGIN");
     try {
       await gate.query(`SELECT id FROM "${table}" WHERE id=$1 FOR UPDATE`, [id]);
@@ -290,6 +290,92 @@ test("PostgreSQL finalization", async t => {
     const again = await grading.gradeSubmission(null, form({ submissionId: alice.id, score: "1" }));
     assert.equal(again.ok, false);
   });
+  // Phase 1A requirement 3: a teacher ban and a permitted role transition
+  // racing academic mutations, in both commit orders. The ban commits with
+  // the same row lock the mutation's authorization re-read waits on; the
+  // loser must observe the winner's committed state (READ COMMITTED re-read).
+  async function banTeacher(): Promise<ActionResult> {
+    const client = new Client({ connectionString: url.href });
+    await client.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT id FROM "User" WHERE id = 'teacher' FOR UPDATE`);
+      await client.query(`UPDATE "User" SET banned = true WHERE id = 'teacher'`);
+      await client.query("COMMIT");
+      return { ok: true };
+    } finally {
+      await client.end();
+    }
+  }
+  for (const banFirst of [true, false]) {
+    await t.test(`teacher ban vs grading: ${banFirst ? "ban" : "grading"} commits first`, async () => {
+      try {
+        const { exam } = await fixture();
+        const alice = await prisma.submission.findUniqueOrThrow({
+          where: { assessmentId_studentId: { assessmentId: exam, studentId: "alice" } },
+        });
+        const grade = () => grading.gradeSubmission(null, form({ submissionId: alice.id, score: "75" }));
+        const [first, second] = banFirst
+          ? await race("User", "teacher", banTeacher, grade)
+          : await race("User", "teacher", grade, banTeacher);
+        const gradeResult = banFirst ? second : first;
+        const banResult = banFirst ? first : second;
+        assert.deepEqual(banResult, { ok: true });
+        assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: "teacher" } })).banned, true);
+        const after = await prisma.submission.findUniqueOrThrow({ where: { id: alice.id } });
+        if (gradeResult.ok) {
+          // Grading held the authorization SHARE first; the ban landed after.
+          assert.equal(Number(after.score), 75);
+          assert.equal(after.gradedById, "teacher");
+        } else {
+          // The ban committed first; grading re-read the banned actor and stopped.
+          assert.match(gradeResult.ok === false ? gradeResult.error : "", /access/);
+          assert.equal(Number(after.score), 90);
+          assert.notEqual(after.gradedById, "teacher");
+        }
+      } finally {
+        await prisma.user.update({ where: { id: "teacher" }, data: { banned: false, teacherReview: "APPROVED" } });
+      }
+    });
+  }
+  for (const roleFirst of [true, false]) {
+    await t.test(`permitted role transition vs submission: ${roleFirst ? "role change" : "submission"} commits first`, async () => {
+      try {
+        const { term, exam } = await fixture();
+        const input = { assessmentId: exam, subjectTermId: term, studentId: "missing", content: "answer", linkUrl: null };
+        const confirm = async (): Promise<ActionResult> => {
+          try { await confirmSubmission(input); return { ok: true }; }
+          catch (error) { return { ok: false, error: String(error) }; }
+        };
+        const transition = async (): Promise<ActionResult> => {
+          try {
+            await changeUserRole(prisma, "admin", { targetId: "missing", role: "teacher", expectedRole: "student" });
+            return { ok: true };
+          } catch (error) { return { ok: false, error: String(error) }; }
+        };
+        const [first, second] = roleFirst
+          ? await race("User", "missing", transition, confirm)
+          : await race("User", "missing", confirm, transition);
+        const confirmResult = roleFirst ? second : first;
+        const transitionResult = roleFirst ? first : second;
+        assert.deepEqual(transitionResult, { ok: true });
+        const user = await prisma.user.findUniqueOrThrow({ where: { id: "missing" } });
+        assert.equal(user.role, "teacher");
+        assert.equal(user.teacherReview, "APPROVED");
+        const submission = await prisma.submission.findUnique({
+          where: { assessmentId_studentId: { assessmentId: exam, studentId: "missing" } },
+        });
+        if (confirmResult.ok) {
+          assert.equal(submission?.status, "SUBMITTED");
+        } else {
+          assert.match(confirmResult.ok === false ? confirmResult.error : "", /access/);
+          assert.equal(submission, null);
+        }
+      } finally {
+        await prisma.user.update({ where: { id: "missing" }, data: { role: "student", teacherReview: null } });
+      }
+    });
+  }
   await t.test("serialization failure during snapshot insert retries the entire finalization", async () => {
     const { term } = await fixture();
     // PostgreSQL sequences survive rollback. The first insert really aborts
