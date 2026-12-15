@@ -64,7 +64,7 @@ export async function reviewAccess(db: PrismaClient, reviewerId: string, review:
           throw new Error("Cannot approve a teacher request for the last active administrator.");
         }
       }
-      if (decision === "REJECTED" && expected === "APPROVED" && academicRoles(target).includes("teacher")) {
+      if (decision === "REJECTED" && expected === "APPROVED") {
         const owned = await tx.subject.count({ where: { teacherId: target.id } });
         if (owned) {
           throw new Error(

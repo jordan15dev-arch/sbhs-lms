@@ -309,8 +309,9 @@ export const sbhsDatabaseHooks = {
           }
         }
 
-        if ("role" in normalized && normalized.role !== "teacher"
-            && academicRoles(current).includes("teacher")) {
+        // Stored-state check (finding #3): banned/unverified teachers have no
+        // effective roles but must still not be role-changed away with subjects.
+        if ("role" in normalized && normalized.role !== "teacher") {
           const owned = await prisma.subject.count({ where: { teacherId: targetId } });
           if (owned) {
             throw new APIError("BAD_REQUEST", {

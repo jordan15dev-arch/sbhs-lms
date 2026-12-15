@@ -86,6 +86,9 @@ async function assertTeacherReassignable(tx: Tx, teacherId: string) {
 }
 
 async function requireEffectiveTeacher(tx: Tx, teacherId: string) {
+  // FOR SHARE serializes against a concurrent demotion/ban of this teacher
+  // (finding #10): the eligibility read below then sees the committed state.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${teacherId} FOR SHARE`;
   const teacher = await tx.user.findUnique({ where: { id: teacherId } });
   if (!teacher || !academicRoles(teacher).includes("teacher")) {
     throw new Error("Subject teacher must be an approved teacher.");
@@ -111,7 +114,9 @@ async function applyRoleTransition(
   if (academicRoles(target).includes("admin") && input.role !== "admin" && activeAdmins <= 1) {
     throw new Error("Cannot demote the last active administrator.");
   }
-  if (academicRoles(target).includes("teacher") && input.role !== "teacher") {
+  // Stored-state check (finding #3): academicRoles() is [] for banned/unverified
+  // teachers, which must not skip the reassign-first block.
+  if (input.role !== "teacher") {
     await assertTeacherReassignable(tx, target.id);
   }
   const teacherReview = input.role === "teacher" ? "APPROVED" : null;
@@ -294,6 +299,9 @@ export async function setSubjectPublished(
     await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${input.subjectId} FOR UPDATE`;
     const subject = await tx.subject.findUniqueOrThrow({ where: { id: input.subjectId } });
     if (subject.published === input.published) return subject;
+    // Publishing revalidates the assigned teacher is still effective (#11);
+    // unpublishing is always allowed so a subject can be pulled from the catalogue.
+    if (input.published) await requireEffectiveTeacher(tx, subject.teacherId);
     const updated = await tx.subject.update({
       where: { id: subject.id }, data: { published: input.published }
     });
