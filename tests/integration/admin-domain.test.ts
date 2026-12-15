@@ -49,6 +49,16 @@ test("audited admin domain: role guards, subjects, guarded delete", async () => 
     await user("s1", "student");
     await user("s2", "student");
     await user("s3", "student");
+    const applicant = await user("verification-applicant", "student");
+    await prisma.user.update({ where: { id: applicant.id }, data: { emailVerified: false, teacherReview: "PENDING" } });
+    await updateAdminUserProfile(prisma, "a1", { targetId: applicant.id, expectedRole: "student", emailVerified: true });
+    const verified = await prisma.user.findUniqueOrThrow({ where: { id: applicant.id } });
+    assert.equal(verified.emailVerified, true);
+    assert.equal(verified.role, "student");
+    assert.equal(verified.teacherReview, "PENDING");
+    const verification = await prisma.auditEvent.findFirstOrThrow({ where: { targetId: applicant.id, action: "USER_UPDATED" } });
+    assert.deepEqual(verification.before, { emailVerified: false });
+    assert.deepEqual(verification.after, { emailVerified: true });
     await user("s4", "student");
     await prisma.subject.create({ data: { id: "sub1", title: "Math", teacherId: "t1", published: true } });
     const term = await prisma.subjectTerm.create({ data: { id: "pre1", subjectId: "sub1", term: "PRELIM" } });
