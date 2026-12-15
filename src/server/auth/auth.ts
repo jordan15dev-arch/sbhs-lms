@@ -169,6 +169,9 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
+    // Real adapter transactions (Phase 1B): admin endpoints replaced by
+    // admin-audit-plugin run their writes + audit insert in one transaction.
+    transaction: true,
   }),
   emailAndPassword,
   emailVerification: {

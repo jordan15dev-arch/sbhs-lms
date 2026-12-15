@@ -36,7 +36,7 @@ function buildTestAuth(
   return betterAuth({
     baseURL: ORIGIN,
     secret: "test-secret-for-admin-audit-hooks-0123456789",
-    database: prismaAdapter(prismaClient, { provider: "postgresql" }),
+    database: prismaAdapter(prismaClient, { provider: "postgresql", transaction: true }),
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     disabledPaths: ["/admin/set-role"],
     databaseHooks: hooks,
@@ -287,4 +287,132 @@ test("admin endpoints are audited and guarded end to end", async () => {
   );
   const admins = await prisma.user.findMany({ where: { role: "admin" } });
   assert.equal(admins.filter(u => u.emailVerified && !u.banned).length, 1);
+});
+
+test("phase 1B: audit/business failures roll back together; revoke attribution is exact and deduplicated", async () => {
+  const victim = await signUp("phase1b-victim@example.org");
+  await prisma.user.update({ where: { id: victim.id }, data: { role: "student", emailVerified: true } });
+  const victimCookie = await cookieFor("phase1b-victim@example.org");
+  assert.ok(victimCookie.includes("better-auth.session_token="));
+  const sessionsOf = (userId: string) => prisma.session.findMany({ where: { userId } });
+
+  const failAuditFor = async (targetId: string) => {
+    await prisma.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION fail_audit_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN IF NEW."targetId" = '${targetId}' THEN RAISE EXCEPTION 'injected audit failure'; END IF; RETURN NEW; END $$`,
+    );
+    await prisma.$executeRawUnsafe(
+      `DROP TRIGGER IF EXISTS fail_audit ON "AuditEvent";
+       CREATE TRIGGER fail_audit BEFORE INSERT ON "AuditEvent"
+       FOR EACH ROW EXECUTE FUNCTION fail_audit_insert()`,
+    );
+  };
+  const clearAuditFailure = async () => {
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS fail_audit ON "AuditEvent"`);
+  };
+
+  try {
+    // (a) Audit-insert failure rolls the ban AND its session wipe back.
+    const sessionsBeforeBan = (await sessionsOf(victim.id)).length;
+    assert.ok(sessionsBeforeBan >= 1);
+    await failAuditFor(victim.id);
+    const failedBan = await post("/admin/ban-user", adminCookie, { userId: victim.id, banReason: "Phase1B" });
+    assert.notEqual(failedBan.status, 200, await failedBan.text());
+    const afterFailedBan = await prisma.user.findUniqueOrThrow({ where: { id: victim.id } });
+    assert.equal(afterFailedBan.banned, false);
+    assert.equal((await sessionsOf(victim.id)).length, sessionsBeforeBan, "victim sessions must survive the rolled-back ban");
+    assert.equal((await audits("USER_BANNED")).filter(a => a.targetId === victim.id).length, 0);
+
+    // Guard lock was released on the failure path: retrying (trigger still
+    // present would fail again, so clear it) succeeds promptly.
+    await clearAuditFailure();
+    const retriedBan = await post("/admin/ban-user", adminCookie, { userId: victim.id, banReason: "Phase1B" });
+    assert.equal(retriedBan.status, 200, await retriedBan.text());
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: victim.id } })).banned, true);
+    assert.equal((await sessionsOf(victim.id)).length, 0);
+    assert.equal((await audits("USER_BANNED")).filter(a => a.targetId === victim.id).length, 1);
+    assert.equal((await post("/admin/unban-user", adminCookie, { userId: victim.id })).status, 200);
+
+    // (b) Business-write failure rolls the audit record back: no orphan event.
+    await prisma.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION fail_business_update() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN IF NEW.id = '${victim.id}' AND NEW.banned AND NOT OLD.banned THEN RAISE EXCEPTION 'injected business failure'; END IF; RETURN NEW; END $$`,
+    );
+    await prisma.$executeRawUnsafe(
+      `DROP TRIGGER IF EXISTS fail_business ON "User";
+       CREATE TRIGGER fail_business BEFORE UPDATE ON "User"
+       FOR EACH ROW EXECUTE FUNCTION fail_business_update()`,
+    );
+    const failedBusiness = await post("/admin/ban-user", adminCookie, { userId: victim.id });
+    assert.notEqual(failedBusiness.status, 200, await failedBusiness.text());
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: victim.id } })).banned, false);
+    assert.equal((await audits("USER_BANNED")).filter(a => a.targetId === victim.id).length, 1, "only the earlier committed ban is audited");
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS fail_business ON "User"`);
+    // Guard released again: a normal mutation succeeds immediately after.
+    assert.equal((await post("/admin/unban-user", adminCookie, { userId: victim.id })).status, 200);
+
+    // (c) Set-password with failing audit keeps the OLD password working.
+    await failAuditFor(victim.id);
+    const failedPw = await post("/admin/set-user-password", adminCookie, { userId: victim.id, newPassword: "N3wPassword789!" });
+    assert.notEqual(failedPw.status, 200, await failedPw.text());
+    await clearAuditFailure();
+    const oldPwLogin = await instance.handler(new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email: "phase1b-victim@example.org", password: PASSWORD }),
+    }));
+    assert.equal(oldPwLogin.status, 200, "old password must still work after rolled-back set-password");
+    assert.equal((await audits("PASSWORD_SET")).filter(a => a.targetId === victim.id).length, 0);
+    const okPw = await post("/admin/set-user-password", adminCookie, { userId: victim.id, newPassword: "N3wPassword789!" });
+    assert.equal(okPw.status, 200, await okPw.text());
+    assert.equal((await audits("PASSWORD_SET")).filter(a => a.targetId === victim.id).length, 1);
+    assert.ok(!(await audits("PASSWORD_SET")).some(a => JSON.stringify(a).includes("N3wPassword789!")));
+
+    // (e) Single-session revoke: attribution from sessionToken, no token in
+    // the audit row, repeat revoke writes no second success event. (Runs
+    // before (d): the PGlite socket harness resets multiplexed connections
+    // after a trigger-aborted transaction, which would mask this check.)
+    const relogin2 = await instance.handler(new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email: "phase1b-victim@example.org", password: "N3wPassword789!" }),
+    }));
+    assert.equal(relogin2.status, 200, "victim sign-in with the committed new password");
+    const victimSessions = await sessionsOf(victim.id);
+    assert.ok(victimSessions.length >= 2, "expected at least two victim sessions");
+    const [firstSession, secondSession] = victimSessions;
+    const revoked = await post("/admin/revoke-user-session", adminCookie, { sessionToken: firstSession.token });
+    assert.equal(revoked.status, 200, await revoked.text());
+    assert.equal(await prisma.session.findUnique({ where: { token: firstSession.token } }), null);
+    assert.ok(await prisma.session.findUnique({ where: { token: secondSession.token } }), "other session untouched");
+    const revokeAudits = () => audits("SESSION_REVOKED").then(rows => rows.filter(a => a.targetId === victim.id));
+    const mine = await revokeAudits();
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].actorId, admin1.id);
+    assert.ok(!JSON.stringify(mine[0]).includes(firstSession.token), "audit row must not contain the session token");
+    const repeated = await post("/admin/revoke-user-session", adminCookie, { sessionToken: firstSession.token });
+    assert.equal(repeated.status, 200, await repeated.text());
+    assert.equal((await revokeAudits()).length, 1, "repeat revoke must not duplicate the success event");
+
+    // (d) Impersonate with failing audit creates no session row.
+    const relogin = await instance.handler(new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email: "phase1b-victim@example.org", password: "N3wPassword789!" }),
+    }));
+    assert.equal(relogin.status, 200, "victim sign-in with the committed new password");
+    const sessionsBefore = (await sessionsOf(victim.id)).length;
+    const impAuditsBefore = (await audits("IMPERSONATED")).filter(a => a.targetId === victim.id).length;
+    await failAuditFor(victim.id);
+    const failedImp = await post("/admin/impersonate-user", adminCookie, { userId: victim.id });
+    assert.notEqual(failedImp.status, 200, await failedImp.text());
+    await clearAuditFailure();
+    assert.equal((await sessionsOf(victim.id)).length, sessionsBefore);
+    assert.equal((await audits("IMPERSONATED")).filter(a => a.targetId === victim.id).length, impAuditsBefore);
+
+  } finally {
+    await clearAuditFailure();
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS fail_business ON "User"`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS fail_audit_insert(); DROP FUNCTION IF EXISTS fail_business_update()`);
+  }
 });
