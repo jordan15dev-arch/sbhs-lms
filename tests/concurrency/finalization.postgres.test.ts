@@ -52,7 +52,9 @@ test("PostgreSQL finalization", async t => {
     await gate.query(await readFile(`prisma/migrations/${entry}/migration.sql`, "utf8"));
   }
   substitute("@/lib/lms/access", {
-    requireSubjectManager: async () => ({ ok: true, data: { session: { user: { id: "teacher" } } } })
+    requireSubjectManager: async () => ({ ok: true, data: { session: { user: { id: "teacher" } } } }),
+    requireSubjectTeacher: async () => ({ ok: true, data: { session: { user: { id: "teacher" } } } }),
+    isImpersonatedSession: () => false
   });
   substitute("next/cache", { revalidatePath() {} });
   const { prisma } = await import("@/server/db/prisma");
@@ -61,12 +63,14 @@ test("PostgreSQL finalization", async t => {
   const lessons = await import("@/app/(protected)/teacher/lessons/[lessonId]/actions");
   const grading = await import("@/app/(protected)/teacher/assessments/[assessmentId]/actions");
   const { reviewAccess } = await import("@/lib/lms/access-review");
+  const { reassignSubjectTeacher } = await import("@/lib/lms/admin-domain");
   const { recordLessonRead } = await import("@/lib/lms/term-write");
   const { confirmSubmission, saveSubmissionDraft } = await import("@/lib/lms/submission-write");
   const students = ["alice", "bob", "zero", "missing", "applicant"];
-  await prisma.user.createMany({ data: ["teacher", "admin", ...students].map(id => ({
+  await prisma.user.createMany({ data: ["teacher", "teacher2", "admin", ...students].map(id => ({
     id, name: id, email: `${id}@example.org`, emailVerified: true,
-    role: students.includes(id) ? "student" : id, teacherReview: id === "teacher" ? "APPROVED" : null
+    role: students.includes(id) ? "student" : id === "admin" ? "admin" : "teacher",
+    teacherReview: id === "teacher" || id === "teacher2" ? "APPROVED" : null
   })) });
   async function fixture() {
     const { id: subjectId } = await prisma.subject.create({ data: { title: "Math", teacherId: "teacher" } });
@@ -257,6 +261,35 @@ test("PostgreSQL finalization", async t => {
       }
     });
   }
+  await t.test("reassignment racing grading commits in one consistent order (Option C locks)", async () => {
+    const { subjectId, exam } = await fixture();
+    const alice = await prisma.submission.findUniqueOrThrow({
+      where: { assessmentId_studentId: { assessmentId: exam, studentId: "alice" } }
+    });
+    const grade = () => grading.gradeSubmission(null, form({ submissionId: alice.id, score: "75" }));
+    const reassign = async (): Promise<ActionResult> => {
+      try {
+        await reassignSubjectTeacher(prisma, "admin", { subjectId, teacherId: "teacher2" });
+        return { ok: true };
+      } catch (error) { return { ok: false, error: String(error) }; }
+    };
+    const [graded, reassigned] = await race("Subject", subjectId, grade, reassign);
+    assert.ok(reassigned.ok, JSON.stringify(reassigned));
+    assert.equal((await prisma.subject.findUniqueOrThrow({ where: { id: subjectId } })).teacherId, "teacher2");
+    const after = await prisma.submission.findUniqueOrThrow({ where: { id: alice.id } });
+    if (graded.ok) {
+      // Grading won the lock queue while "teacher" still owned the subject.
+      assert.equal(Number(after.score), 75);
+      assert.equal(after.gradedById, "teacher");
+    } else {
+      // Reassignment committed first; the former owner is denied on re-read.
+      assert.equal(Number(after.score), 90);
+      assert.notEqual(after.gradedById, "teacher");
+    }
+    // Either way the former owner can no longer write to the subject.
+    const again = await grading.gradeSubmission(null, form({ submissionId: alice.id, score: "1" }));
+    assert.equal(again.ok, false);
+  });
   await t.test("serialization failure during snapshot insert retries the entire finalization", async () => {
     const { term } = await fixture();
     // PostgreSQL sequences survive rollback. The first insert really aborts
