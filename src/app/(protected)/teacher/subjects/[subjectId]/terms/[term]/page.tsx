@@ -148,7 +148,12 @@ export default async function TeacherTermPage({
         </Card>
       </div>
 
-      <CurriculumPanel termId={subjectTerm.id} readOnly={isAdminViewer} />
+      <CurriculumPanel
+        termId={subjectTerm.id}
+        subjectId={subjectId}
+        termValue={term}
+        readOnly={isAdminViewer}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Term examination</CardTitle>
