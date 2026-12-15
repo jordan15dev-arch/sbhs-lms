@@ -22,6 +22,16 @@ async function readSession() {
 
 type SessionData = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 
+/**
+ * True while an administrator is impersonating this session's user. Academic
+ * writes are blocked during impersonation (owner decision, Option C): support
+ * stays read-only and teaching attribution is never masked behind the target.
+ */
+export function isImpersonatedSession(session: SessionData): boolean {
+  const record = session.session as unknown as Record<string, unknown> | undefined;
+  return typeof record?.impersonatedBy === "string" && record.impersonatedBy.length > 0;
+}
+
 /** One session read per call; ids from form data are never trusted. */
 export async function requireSession(roles?: AppRole[]): Promise<AccessResult<SessionData>> {
   const session = await readSession();
@@ -49,7 +59,10 @@ export async function academicPageSession(roles?: AppRole[]) {
   return result.data;
 }
 
-/** The owner teacher or any admin may manage a subject. */
+/**
+ * Viewer gate (Option C read-only oversight): the owner teacher or any admin
+ * may VIEW a subject. Writes must use requireSubjectTeacher instead.
+ */
 export async function requireSubjectManager(
   subjectId: string
 ): Promise<AccessResult<{ session: SessionData; subject: Subject }>> {
@@ -73,6 +86,24 @@ export async function requireSubjectManager(
     return { ok: false, reason: "FORBIDDEN" };
   }
 
+  return { ok: true, data: { session, subject } };
+}
+
+/**
+ * Writer gate (Option C): only the assigned teacher may mutate a subject.
+ * Administrators are read-only overseers and never pass, even though they
+ * pass the viewer gate above; impersonated sessions never pass either.
+ */
+export async function requireSubjectTeacher(
+  subjectId: string
+): Promise<AccessResult<{ session: SessionData; subject: Subject }>> {
+  const access = await requireSession(["teacher"]);
+  if (!access.ok) return access;
+  const session = access.data;
+  if (isImpersonatedSession(session)) return { ok: false, reason: "FORBIDDEN" };
+  const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
+  if (!subject) return { ok: false, reason: "NOT_FOUND" };
+  if (subject.teacherId !== session.user.id) return { ok: false, reason: "FORBIDDEN" };
   return { ok: true, data: { session, subject } };
 }
 

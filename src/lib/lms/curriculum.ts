@@ -114,7 +114,7 @@ export type CurriculumChange =
   | { action: "schedule"; opensAt: Date | null }
   | { action: "map"; moduleId: string; kind: ComponentKind; target: string; required: boolean; published: boolean };
 
-export async function changeCurriculum(termId: string, managerId: string, revision: number, change: CurriculumChange) {
+export async function changeCurriculum(termId: string, managerId: string, revision: number, change: CurriculumChange, impersonated = false) {
   return withWritableTerm(termId, managerId, async tx => {
     const term = await tx.subjectTerm.findUniqueOrThrow({ where: { id: termId }, include: { subject: true } });
     if (change.action === "designate") {
@@ -171,5 +171,5 @@ export async function changeCurriculum(termId: string, managerId: string, revisi
       await tx.subjectTerm.update({ where: { id: termId }, data: { examOpensAt: change.opensAt } });
     }
     await invalidateReadiness(tx, termId);
-  });
+  }, impersonated);
 }

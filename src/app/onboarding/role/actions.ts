@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/server/auth/auth";
 import { prisma } from "@/server/db/prisma";
+import { isImpersonatedSession } from "@/lib/lms/access";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -15,6 +16,10 @@ export async function chooseRole(formData: FormData): Promise<void> {
 
   if (!session) {
     redirect("/auth/sign-in?redirectTo=/onboarding/role");
+  }
+
+  if (isImpersonatedSession(session)) {
+    redirect("/onboarding/role");
   }
 
   const choice = formData.get("role");

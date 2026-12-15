@@ -19,10 +19,15 @@ export class NotFoundError extends Error {
 }
 
 type Tx = Prisma.TransactionClient;
-type Actor = { id: string; kind: "manager" | "student" };
+type Actor = { id: string; kind: "manager" | "student"; impersonated?: boolean };
 export class SubjectAccessError extends Error {}
 
 export async function lockSubjectAccess(tx: Tx, subjectId: string, actor: Actor) {
+  // Academic writes are blocked during impersonation on both actor kinds
+  // (Option C); read callers simply do not set the flag.
+  if (actor.impersonated) {
+    throw new SubjectAccessError("Academic writes are disabled while impersonating another account.");
+  }
   const [subject] = await tx.$queryRaw<{ teacherId: string }[]>`
     SELECT "teacherId" FROM "Subject" WHERE id = ${subjectId} FOR SHARE`;
   const [user] = await tx.$queryRaw<Parameters<typeof academicRoles>[0][]>`
@@ -30,7 +35,7 @@ export async function lockSubjectAccess(tx: Tx, subjectId: string, actor: Actor)
     FROM "User" WHERE id = ${actor.id} FOR SHARE`;
   const roles = user ? academicRoles(user) : [];
   if (!subject || !(actor.kind === "student" ? roles.includes("student") :
-    roles.includes("admin") || (subject.teacherId === actor.id && roles.includes("teacher")))) {
+    subject.teacherId === actor.id && roles.includes("teacher"))) {
     throw new SubjectAccessError("You do not have access to this subject.");
   }
 }
@@ -44,10 +49,10 @@ export async function lockApprovedEnrollment(tx: Tx, studentId: string, subjectI
 
 /** Legacy lessons may predate their SubjectTerm. Lock the subject instead of
  * creating a term from a student action; finalization holds FOR SHARE on it. */
-export async function recordLessonRead(studentId: string, lessonId: string, subjectId: string) {
+export async function recordLessonRead(studentId: string, lessonId: string, subjectId: string, impersonated = false) {
   await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${subjectId} FOR NO KEY UPDATE`;
-    await lockSubjectAccess(tx, subjectId, { id: studentId, kind: "student" });
+    await lockSubjectAccess(tx, subjectId, { id: studentId, kind: "student", impersonated });
     const enrollment = await lockApprovedEnrollment(tx, studentId, subjectId);
     if (!enrollment) return;
     const lesson = await tx.lesson.findFirst({
@@ -66,10 +71,10 @@ export async function recordLessonRead(studentId: string, lessonId: string, subj
 }
 
 /** Undo a mistaken "Mark as read" under the same locks and finalization guard. */
-export async function removeLessonRead(studentId: string, lessonId: string, subjectId: string) {
+export async function removeLessonRead(studentId: string, lessonId: string, subjectId: string, impersonated = false) {
   await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${subjectId} FOR NO KEY UPDATE`;
-    await lockSubjectAccess(tx, subjectId, { id: studentId, kind: "student" });
+    await lockSubjectAccess(tx, subjectId, { id: studentId, kind: "student", impersonated });
     const enrollment = await lockApprovedEnrollment(tx, studentId, subjectId);
     if (!enrollment) return;
     const lesson = await tx.lesson.findFirst({
@@ -89,9 +94,10 @@ export async function removeLessonRead(studentId: string, lessonId: string, subj
 export async function withWritableTerm<T>(
   subjectTermId: string,
   managerId: string,
-  fn: (tx: Prisma.TransactionClient) => Promise<T>
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  impersonated = false
 ): Promise<T> {
-  return withTermTransaction(subjectTermId, { id: managerId, kind: "manager" }, (tx, finalized) => {
+  return withTermTransaction(subjectTermId, { id: managerId, kind: "manager", impersonated }, (tx, finalized) => {
     if (finalized) throw new TermFinalizedError();
     return fn(tx);
   });

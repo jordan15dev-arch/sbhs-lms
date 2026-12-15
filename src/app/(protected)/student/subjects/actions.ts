@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
-import { academicPageSession } from "@/lib/lms/access";
+import { academicPageSession, isImpersonatedSession } from "@/lib/lms/access";
 import { prisma } from "@/server/db/prisma";
 
 /**
@@ -16,6 +16,10 @@ import { prisma } from "@/server/db/prisma";
  */
 export async function enrollInSubject(formData: FormData): Promise<void> {
   const session = await academicPageSession(["student"]);
+
+  if (isImpersonatedSession(session)) {
+    redirect("/student/subjects?notice=unavailable");
+  }
 
   const subjectId = formData.get("subjectId");
 

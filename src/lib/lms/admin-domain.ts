@@ -253,6 +253,11 @@ export async function createAdminSubject(
     const subject = await tx.subject.create({
       data: { title, description, gradeLevel: input.gradeLevel as GradeLevel, teacherId: teacher.id }
     });
+    // Seed all three terms transactionally (owner Option C decision) so
+    // oversight reads never need lazy backfill writes.
+    await tx.subjectTerm.createMany({
+      data: (["PRELIM", "MIDTERM", "FINALS"] as const).map(term => ({ subjectId: subject.id, term }))
+    });
     await writeAuditEvent(tx, {
       actorId, actorEmail: actor.email, action: "SUBJECT_CREATED",
       targetId: teacher.id, targetEmail: teacher.email,
