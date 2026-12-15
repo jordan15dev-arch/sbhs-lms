@@ -89,6 +89,9 @@ test("users: live search, filters, pagination, sort, manage focus return, ban, d
   await banDialog.getByLabel(/Ban reason/).fill("Phase5 synthetic ban");
   await banDialog.getByRole("button", { name: /ban user/i }).click();
   await expect(page.getByText(/Banned phase5-student1@phase5.test/).first()).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // The success toast can overlay the footer. Dismiss the inspector with
+  // its keyboard interaction before checking the committed row state.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.locator("tr", { hasText: PHASE5_EMAILS.student1 }).getByText("Banned")).toBeVisible();
 });
