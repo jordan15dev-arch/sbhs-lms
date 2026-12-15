@@ -5,19 +5,21 @@ import { formatDateTime } from "@/lib/lms/format";
 import { WorkflowForm } from "@/components/lms/workflow-form";
 import { DateTimeInput } from "@/components/lms/date-time-input";
 
-/** The parent teacher term route has authorized the subject manager. */
-export async function CurriculumPanel({ termId }: { termId: string }) {
+/** The parent teacher term route has authorized the subject viewer. */
+export async function CurriculumPanel({ termId, readOnly = false }: { termId: string; readOnly?: boolean }) {
   const term = await prisma.subjectTerm.findUniqueOrThrow({ where: { id: termId },
     include: { subject: { select: { juniorHighWorkflow: true } } } });
   const fields = { termId, revision: String(term.curriculumRevision) };
-  if (!term.subject.juniorHighWorkflow) return term.finalizedAt ? null :
+  if (!term.subject.juniorHighWorkflow) return readOnly
+    ? <p className="text-sm text-muted-foreground">This subject is not designated for the Junior High workflow.</p>
+    : term.finalizedAt ? null :
     <WorkflowForm action={configureCurriculum} label="Designate subject for Junior High workflow" fields={{ ...fields, action: "designate" }}>
       Enable curriculum checks for this subject’s active and future term exams.
     </WorkflowForm>;
   const modules = await prisma.module.findMany({ where: { subjectId: term.subjectId, term: term.term },
     include: { components: true, lessons: { select: { id: true, title: true } },
       assessments: { where: { subjectTermId: termId }, select: { id: true, title: true, type: true } } } });
-  const frozen = !!term.finalizedAt || !!term.examStartedAt ||
+  const frozen = readOnly || !!term.finalizedAt || !!term.examStartedAt ||
     !!await prisma.submission.count({ where: { assessment: { subjectTermId: termId, scope: "TERM" } } });
   return <section className="grid gap-3 rounded border p-4">
     <h3>Junior High curriculum · {term.curriculumReadyAt ? "Confirmed ready" : "Not confirmed"}</h3>

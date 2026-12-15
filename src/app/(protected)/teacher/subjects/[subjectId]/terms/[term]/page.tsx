@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
+import { hasAnyRole } from "@/lib/roles";
 import { requireSubjectManager } from "@/lib/lms/access";
 import { categoryLabel, formatDateTime } from "@/lib/lms/format";
 import { getTeacherTermPage } from "@/lib/lms/teacher-queries";
@@ -64,6 +65,8 @@ export default async function TeacherTermPage({
   }
 
   const { subjectTerm, weights, finalized } = data;
+  const isAdminViewer = hasAnyRole(access.data.session.user.role, ["admin"]);
+  const readOnly = finalized || isAdminViewer;
 
   const missingCategories = (
     ["activities", "quizzes", "assignments", "exam"] as const
@@ -113,7 +116,7 @@ export default async function TeacherTermPage({
               action={updateWeights}
               subjectTermId={subjectTerm.id}
               weights={weights}
-              disabled={finalized}
+              disabled={readOnly}
             />
           </CardContent>
         </Card>
@@ -127,19 +130,25 @@ export default async function TeacherTermPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <FinalizeForm
-              action={finalizeTerm}
-              subjectTermId={subjectTerm.id}
-              pendingGrading={data.pendingGrading}
-              missingCategories={missingCategories}
-              futureDueCount={data.futureDueCount}
-              finalized={finalized}
-            />
+            {isAdminViewer ? (
+              <p className="text-muted-foreground text-sm">
+                Finalization is limited to the assigned teacher. Academic Oversight is read-only.
+              </p>
+            ) : (
+              <FinalizeForm
+                action={finalizeTerm}
+                subjectTermId={subjectTerm.id}
+                pendingGrading={data.pendingGrading}
+                missingCategories={missingCategories}
+                futureDueCount={data.futureDueCount}
+                finalized={finalized}
+              />
+            )}
           </CardContent>
         </Card>
       </div>
 
-      <CurriculumPanel termId={subjectTerm.id} />
+      <CurriculumPanel termId={subjectTerm.id} readOnly={isAdminViewer} />
       <Card>
         <CardHeader>
           <CardTitle>Term examination</CardTitle>
@@ -165,7 +174,7 @@ export default async function TeacherTermPage({
                   Manage submissions
                 </a>
               </div>
-              {!finalized ? (
+              {!readOnly ? (
                 <AssessmentForm
                   action={updateAssessment}
                   subjectTermId={subjectTerm.id}
@@ -186,13 +195,19 @@ export default async function TeacherTermPage({
                 />
               ) : (
                 <p className="text-muted-foreground text-sm">
-                  This term is finalized; the exam is read-only.
+                  {finalized
+                    ? "This term is finalized; the exam is read-only."
+                    : "The term exam is read-only in Academic Oversight."}
                 </p>
               )}
             </div>
           ) : finalized ? (
             <p className="text-muted-foreground text-sm">
               No term exam was created before finalization.
+            </p>
+          ) : isAdminViewer ? (
+            <p className="text-muted-foreground text-sm">
+              No term exam has been created yet.
             </p>
           ) : (
             <AssessmentForm
@@ -217,7 +232,7 @@ export default async function TeacherTermPage({
         <CardContent className="flex flex-col gap-4">
           {data.modules.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              No modules yet. Create the first one below.
+              {readOnly ? "No modules yet." : "No modules yet. Create the first one below."}
             </p>
           ) : (
             <>
@@ -268,7 +283,7 @@ export default async function TeacherTermPage({
             </>
           )}
 
-          {!finalized ? (
+          {!readOnly ? (
             <div className="max-w-md">
               <ModuleForm
                 action={createModule}

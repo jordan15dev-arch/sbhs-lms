@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
+import { hasAnyRole } from "@/lib/roles";
 import { requireSubjectManager } from "@/lib/lms/access";
 import { assessmentTypeLabel, formatDateTime } from "@/lib/lms/format";
 import { getTeacherModulePage } from "@/lib/lms/teacher-queries";
@@ -51,6 +52,8 @@ export default async function TeacherModulePage({
   }
 
   const { module, subjectTerm, finalized } = data;
+  const isAdminViewer = hasAnyRole(access.data.session.user.role, ["admin"]);
+  const readOnly = finalized || isAdminViewer;
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
@@ -76,12 +79,16 @@ export default async function TeacherModulePage({
             <CardTitle>Module details</CardTitle>
           </CardHeader>
           <CardContent>
-            <ModuleForm
-              action={updateModule}
-              moduleId={module.id}
-              defaultTitle={module.title}
-              submitLabel="Save module"
-            />
+            {isAdminViewer ? (
+              <p className="text-sm font-medium">{module.title}</p>
+            ) : (
+              <ModuleForm
+                action={updateModule}
+                moduleId={module.id}
+                defaultTitle={module.title}
+                submitLabel="Save module"
+              />
+            )}
           </CardContent>
         </Card>
 
@@ -93,11 +100,17 @@ export default async function TeacherModulePage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <LessonForm
-              action={createLesson}
-              moduleId={module.id}
-              submitLabel="Create lesson"
-            />
+            {isAdminViewer ? (
+              <p className="text-muted-foreground text-sm">
+                Lessons are created by the assigned teacher.
+              </p>
+            ) : (
+              <LessonForm
+                action={createLesson}
+                moduleId={module.id}
+                submitLabel="Create lesson"
+              />
+            )}
           </CardContent>
         </Card>
       </div>
@@ -126,7 +139,7 @@ export default async function TeacherModulePage({
                     {lesson.position}. {lesson.title}
                   </a>
                   <span className="text-muted-foreground text-xs">
-                    {finalized ? "read-only" : "open to edit"}
+                    {readOnly ? "read-only" : "open to edit"}
                   </span>
                 </li>
               ))}
@@ -175,7 +188,7 @@ export default async function TeacherModulePage({
             </ul>
           )}
 
-          {!finalized ? (
+          {!readOnly ? (
             <div className="max-w-xl border-t pt-4">
               <h3 className="mb-2 text-sm font-medium">
                 Add a module assessment

@@ -11,12 +11,15 @@ export function SubmissionsTable({
   submissions,
   maxScore,
   action,
-  finalized
+  finalized,
+  readOnly = false
 }: {
   submissions: TeacherSubmissionRow[];
   maxScore: number;
   action: FormAction;
   finalized: boolean;
+  /** Academic Oversight: show grades as text, never grading controls. */
+  readOnly?: boolean;
 }) {
   if (submissions.length === 0) {
     return (
@@ -75,7 +78,7 @@ export function SubmissionsTable({
                 : "—"}
             </TableCell>
             <TableCell>
-              {finalized ? (
+              {finalized || readOnly ? (
                 submission.feedback ? (
                   <p className="max-w-56 whitespace-pre-wrap">
                     {submission.feedback}
