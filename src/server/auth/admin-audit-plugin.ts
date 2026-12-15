@@ -325,7 +325,18 @@ export const sbhsDatabaseHooks = {
     },
     delete: {
       before: async (entity: { id: string }, ctx: { path?: string } | null) => {
+        // Self-service deletion is disabled in auth.ts (deleteUser.enabled:
+        // false); the only remaining delete path is the guarded admin one.
         if (ctx?.path !== "/admin/remove-user") return;
+        const target = await prisma.user.findUnique({ where: { id: entity.id } });
+        if (target && academicRoles(target).includes("admin")) {
+          const active = await prisma.$transaction(tx => lockActiveAdmins(tx));
+          if (active <= 1) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Cannot delete the last active administrator.",
+            });
+          }
+        }
         const blockers = await deleteBlockers(prisma, entity.id);
         if (blockers.length) {
           throw new APIError("BAD_REQUEST", {

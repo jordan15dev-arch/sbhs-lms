@@ -183,8 +183,11 @@ export const auth = betterAuth({
     },
   },
   user: {
+    // Self-service account deletion is disabled entirely (owner decision):
+    // it bypassed guarded delete, the last-admin guard, and audit. Account
+    // closure goes through an administrator's guarded delete instead.
     deleteUser: {
-      enabled: true,
+      enabled: false,
     },
   },
   // Self-registered users start with no role; `app/onboarding/role` asks for
