@@ -34,15 +34,15 @@ export async function loginAsAdmin(page: Page) {
   // Fast path: contexts seeded from the globalSetup storageState are already
   // signed in as the synthetic admin; only fall through to the UI login when
   // /admin does not answer with the Overview workspace (greeting heading).
+  // Wait for the greeting instead of a one-shot visibility probe, which
+  // races slow page loads and burns rate-limited UI sign-ins (Phase 1A).
   await page.goto("/admin");
-  if (
-    await page
-      .getByRole("heading", { name: /Good (morning|afternoon|evening)/ })
-      .isVisible()
-      .catch(() => false)
-  ) {
+  try {
+    await expect(
+      page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
+    ).toBeVisible({ timeout: 10_000 });
     return;
-  }
+  } catch { /* storageState session absent — fall through to the UI login */ }
   await loginAs(page, PHASE5_EMAILS.admin);
   await page.goto("/admin");
   await expect(
