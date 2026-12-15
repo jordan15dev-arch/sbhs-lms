@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (grilling session, 2026-12-10). Implemented 2026-12-10 on the working branch; migrations applied to the configured database 2026-12-10 after a verified backup (application code not yet deployed). Plan: `docs/superpowers/plans/2026-12-10-unified-admin.md`; surface brief: `.impeccable/surfaces/src-app-protected-admin-page-tsx.md`.
 - **Amended 2026-12-14** (owner-approved decisions 1A/2A/3A): presentation and routing only — see the amendment at the end. Domain decisions §§2–7 are unchanged.
+- **Amended 2026-12-16** (owner-approved Option C): read-only Academic Oversight for administrators; teaching writes are assigned-teacher-only and blocked during impersonation; self-service deletion disabled — see the second amendment at the end.
 - **Deciders:** Product owner, via grill-with-docs interview (4 rounds, 16 decisions).
 - **Amends:** `ACC-02`, `ACC-03`, `ACC-04` in
   [academic-workflows.md](../specifications/academic-workflows.md#acc--academic-access-and-authorization)
@@ -212,6 +213,36 @@ audit, and authorization decisions are untouched.
   `AcademicShell` and `DashboardNav` are deleted. Every authenticated
   workspace surface now shares the one shell; onboarding/auth remain the
   intentional bare exceptions.
+
+## Amendment — 2026-12-16: read-only Academic Oversight (Option C)
+
+Owner-approved. Strict separation of administrative and teaching responsibilities,
+preserving the single-role architecture and the unified `DashboardShell`:
+
+- **Administrators have read-only Academic Oversight** of every subject: progress,
+  assessments, grading queues, examination configurations, and finalized results
+  are visible school-wide. Administrators must not author curriculum, create
+  assessments, grade submissions, configure examinations, change grading weights,
+  or finalize terms — enforced server-side at the viewer/writer authorization
+  split (`requireSubjectTeacher`) **and** inside the term transaction
+  (`lockSubjectAccess` manager branch is teacher-owner only), not by navigation
+  visibility alone. This supersedes only the write scope of the teacher-adoption
+  paragraph above ("all subjects for admins" now means all subjects *readable*);
+  §§2–7 domain decisions are otherwise unchanged, and ACC-05 is amended to match.
+- **Academic writes are blocked during impersonation** (teacher and student
+  sessions alike), at the action gates and inside the transaction
+  (`Actor.impersonated`); read-only support while impersonating remains permitted.
+  Impersonation is not a routine workaround for teaching restrictions.
+- **Oversight reads never write:** subjects seed all three `SubjectTerm` rows
+  transactionally at creation; legacy missing-term oversight reads synthesize
+  defaults without persisting.
+- **Self-service account deletion is disabled entirely** (server endpoint and
+  settings UI); closure goes through the guarded Administrator delete, which now
+  also refuses to delete the last active administrator under the shared guard lock.
+- Prerequisite hardening landed with this amendment: stored-state
+  reassign-first checks (banned/unverified teachers included), teacher-row
+  `FOR SHARE` eligibility locking on subject create/reassign, publish-time
+  teacher revalidation, and the reassign form's ineligible-current-teacher option.
 
 ## Glossary pointers
 

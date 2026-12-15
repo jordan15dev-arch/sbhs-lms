@@ -11,8 +11,9 @@ import { parseRoles } from "@/lib/roles";
 export const instant = false;
 
 /**
- * Session + role gate for every /teacher/* route — unchanged. Teachers and
- * admins work here; everyone else is sent back to their own dashboard.
+ * Session + role gate for every /teacher/* route — unchanged. Teachers work
+ * here; admins enter read-only as Academic Oversight (Option C); everyone
+ * else is sent back to their own dashboard.
  * The shell's subject navigation is built from the same authorized query
  * the dashboard page uses (owned subjects; all subjects for admins), plus
  * a read-only id map for nested-route context. No term-page query runs
