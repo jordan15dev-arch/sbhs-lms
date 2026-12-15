@@ -502,7 +502,7 @@ export function AdminUsers({
             {users.isPending ? (
               <span role="status" className="sr-only">Loading users…</span>
             ) : null}
-            <Table>
+            <Table className="bg-muted">
               <TableHeader>
                 <TableRow>
                   <TableHead
@@ -548,7 +548,7 @@ export function AdminUsers({
                       {localization.created}
                     </SortButton>
                   </TableHead>
-                  <TableHead className="sticky right-0 z-10 bg-background">Actions</TableHead>
+                  <TableHead className="sticky right-0 z-10 bg-muted">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -590,9 +590,10 @@ export function AdminUsers({
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {formatAdminDate(user.createdAt)}
                         </TableCell>
-                        <TableCell className="sticky right-0 bg-background">
+                        <TableCell className="sticky right-0 bg-muted">
                           {canGet.data?.success ? (
                             <Button
+                              className="hover:border-ring"
                               ref={(element) => {
                                 if (element) {
                                   manageButtonRefs.current.set(user.id, element)
@@ -764,7 +765,7 @@ function UserRowsSkeleton() {
       <TableCell className="hidden lg:table-cell">
         <Skeleton className="h-4 w-24" />
       </TableCell>
-      <TableCell className="sticky right-0 bg-background">
+      <TableCell className="sticky right-0 bg-muted">
         <Skeleton className="h-7 w-16" />
       </TableCell>
     </TableRow>
@@ -775,7 +776,7 @@ function UserTableSkeleton() {
   return (
     <div aria-busy="true">
       <span role="status" className="sr-only">Loading users…</span>
-      <Table>
+      <Table className="bg-muted">
         <TableBody>
           <UserRowsSkeleton />
         </TableBody>
