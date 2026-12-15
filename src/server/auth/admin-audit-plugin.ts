@@ -21,13 +21,13 @@ import {
 import { academicRoles, singleRole } from "@/lib/roles";
 
 /**
- * Atomic administrative mutations + audit (ADR 0001 §3–§5, Phase 1B).
+ * Atomic administrative mutations + audit (ADR 0001 Â§3â€“Â§5, Phase 1B).
  *
  * Strategy (Better Auth 1.7.28, empirically verified): this plugin is listed
- * AFTER the library `admin()` plugin, so its endpoints — same keys, same
- * paths — override the library's by the plugin endpoint merge. Each override
+ * AFTER the library `admin()` plugin, so its endpoints â€” same keys, same
+ * paths â€” override the library's by the plugin endpoint merge. Each override
  * replicates the library endpoint's authorization checks and response shape,
- * then runs its writes through `runWithTransaction(adapter, …)` (real,
+ * then runs its writes through `runWithTransaction(adapter, â€¦)` (real,
  * because the Prisma adapter is configured `transaction: true` in auth.ts).
  * Inside that transaction the internal adapter resolves to the
  * transaction-bound adapter (AsyncLocalStorage), and the `AuditEvent` insert
@@ -125,7 +125,7 @@ function afterSnapshot(beforeRow: Record<string, unknown> | null, updated: Recor
   return sanitizeUser({ ...(beforeRow ?? {}), ...updated });
 }
 
-/** Allow-listed user shape for audit rows — credentials/tokens never pass. */
+/** Allow-listed user shape for audit rows â€” credentials/tokens never pass. */
 function sanitizeUser(source: unknown): Record<string, unknown> | null {
   if (!source || typeof source !== "object") return null;
   const record = source as Record<string, unknown>;
@@ -145,7 +145,7 @@ function bodyRecord(ctx: { body?: unknown }): Record<string, unknown> {
 
 // ---------------------------------------------------------------------------
 // Endpoint plumbing (mirrors of the library's internal helpers, rebuilt on
-// its public exports so behaviour — status codes, error codes, payloads —
+// its public exports so behaviour â€” status codes, error codes, payloads â€”
 // matches the endpoints being replaced).
 // ---------------------------------------------------------------------------
 
@@ -257,7 +257,7 @@ type AuditFields = {
  * business write. The `auditEvent` model is registered in the plugin schema
  * below; `before`/`after` are declared string-typed because the Prisma
  * adapter reports supportsJSON=false (json-typed values would be
- * stringified) — untyped pass-through stores real JSON objects.
+ * stringified) â€” untyped pass-through stores real JSON objects.
  */
 async function writeTxAudit(ctx: { context: unknown }, event: AuditFields) {
   const adapter = await getCurrentAdapter(ba(ctx).adapter);
@@ -311,7 +311,7 @@ function assertNotLastActiveAdmin(targetRow: Record<string, unknown> | null, act
  * Release the guard lock when the endpoint finishes, whatever happens.
  * The after-hook also releases, but the library dispatch skips after-hooks
  * when a handler throws a non-APIError (e.g. a database failure mid-
- * transaction) — relying on it alone would leak the session lock until the
+ * transaction) â€” relying on it alone would leak the session lock until the
  * failsafe timer. Releasing here (and clearing the stash so the after-hook
  * becomes a no-op) guarantees release on every path.
  */
@@ -328,14 +328,17 @@ async function withGuardRelease<T>(ctx: { context: unknown }, fn: () => Promise<
   }
 }
 
-function parseRolesValue(value: unknown): string[] {
-  return Array.isArray(value) ? (value as string[]) : [value as string];
-}
-
-const ROLE_AC_NAMES = ["admin", "teacher", "student"] as const;
-const STUDENT_ONLY_MESSAGE =
-  "Accounts are created as Student. Grant Teacher or Administrator access from Administration → Users.";
-const ROLE_SMUGGLE_MESSAGE = "Role changes must go through Administration → Users.";
+const createAccountBody = z.strictObject({
+  email: z.string(),
+  password: z.string().optional(),
+  name: z.string(),
+  role: z.union([z.literal("student"), z.tuple([z.literal("student")])]).optional(),
+  data: z.strictObject({
+    username: z.string().max(100).optional(),
+    displayUsername: z.string().max(100).optional(),
+    emailVerified: z.boolean().optional(),
+  }).optional(),
+});
 
 export const adminAuditPlugin: BetterAuthPlugin = {
   id: "sbhs-admin-audit",
@@ -360,27 +363,12 @@ export const adminAuditPlugin: BetterAuthPlugin = {
   },
   hooks: {
     before: [{
-      matcher: ctx => !!ctx.path && adminPathToAction(ctx.path) !== null,
+      matcher: ctx => ctx.path === "/admin/set-role" || (!!ctx.path && adminPathToAction(ctx.path) !== null),
       handler: createAuthMiddleware(async ctx => {
         const path = ctx.path;
-        const body = bodyRecord(ctx);
-        const data = body.data && typeof body.data === "object"
-          ? (body.data as Record<string, unknown>) : null;
-        // Role smuggles: update-user/create-user accept `data.role` in the
-        // library, bypassing the audited domain path. Fast-fail here; the
-        // endpoints below repeat the check authoritatively.
-        if (data && "role" in data && (path === "/admin/update-user" || path === "/admin/create-user")) {
-          throw new APIError("BAD_REQUEST", { message: ROLE_SMUGGLE_MESSAGE });
-        }
-        // Account creation is Student-only (ADR 0001 §3): teacher/admin
-        // authority is granted afterward through the audited domain path
-        // or Reviews approval — never minted silently at creation.
-        if (path === "/admin/create-user") {
-          const offered = body.role === undefined ? []
-            : Array.isArray(body.role) ? body.role : [body.role];
-          if (offered.some(role => typeof role !== "string" || role !== "student")) {
-            throw new APIError("BAD_REQUEST", { message: STUDENT_ONLY_MESSAGE });
-          }
+        if (path === "/admin/set-role" || path === "/admin/update-user") throw new APIError("NOT_FOUND");
+        if (path === "/admin/create-user" && !createAccountBody.safeParse(ctx.body).success) {
+          throw badRequest("Invalid account creation fields.", "INVALID_CREATE_FIELDS");
         }
         // Guard bracket: acquire, and guarantee release if anything after
         // acquisition in this hook throws (the previous snapshot read here
@@ -486,44 +474,20 @@ export const adminAuditPlugin: BetterAuthPlugin = {
       "/admin/create-user",
       {
         method: "POST",
-        body: z.object({
-          email: z.string(),
-          password: z.string().optional(),
-          name: z.string(),
-          role: z.union([z.string(), z.array(z.string())]).optional(),
-          data: z.record(z.string(), z.any()).optional(),
-        }),
+        body: createAccountBody,
       },
       async (ctx) => withGuardRelease(ctx, async () => {
         const context = ba(ctx);
         const session = await getAuthoritativeSessionFromCtx(ctx) as SessionLike | null;
-        if (!session && (ctx.request || ctx.headers)) throw ctx.error("UNAUTHORIZED");
-        if (session) {
-          requirePermission(session, { user: ["create"] }, "You are not allowed to create users", "YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS");
+        if (!session) throw ctx.error("UNAUTHORIZED");
+        const actor = await prisma.user.findUnique({ where: { id: session.user.id } });
+        if (session.session.impersonatedBy || !actor || !academicRoles(actor).includes("admin")) {
+          throw ctx.error("FORBIDDEN");
         }
-        const { role: dataRole, ...userData } = ctx.body.data ?? {};
-        const requestedRole = ctx.body.role ?? dataRole;
-        if (requestedRole !== undefined) {
-          if (session) {
-            requirePermission(session, { user: ["set-role"] }, "You are not allowed to change users role", "YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE");
-          }
-          for (const role of parseRolesValue(requestedRole)) {
-            if (typeof role !== "string") {
-              throw badRequest("Invalid role type", "INVALID_ROLE_TYPE");
-            }
-            if (!(ROLE_AC_NAMES as readonly string[]).includes(role)) {
-              throw badRequest("You are not allowed to set a non-existent role value", "YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE");
-            }
-          }
-          // ADR 0001 §3 (also enforced pre-transaction in the before-hook):
-          // accounts are created as Student, never minted with authority.
-          const offered = parseRolesValue(requestedRole);
-          if (offered.length === 0 || offered.some(role => role !== "student")) {
-            throw new APIError("BAD_REQUEST", { message: STUDENT_ONLY_MESSAGE });
-          }
-        }
-        if (session && ["banned", "banReason", "banExpires"].some(key => key in userData)) {
-          requirePermission(session, { user: ["ban"] }, "You are not allowed to ban users", "YOU_ARE_NOT_ALLOWED_TO_BAN_USERS");
+        requirePermission(session, { user: ["create"] }, "Administrator access required.", "CREATE_FORBIDDEN");
+        const userData = ctx.body.data;
+        if (userData?.emailVerified !== undefined) {
+          requirePermission(session, { user: ["set-email"] }, "Email-setting permission required.", "SET_EMAIL_FORBIDDEN");
         }
         const email = ctx.body.email.toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -554,7 +518,7 @@ export const adminAuditPlugin: BetterAuthPlugin = {
             });
           }
           await writeTxAudit(ctx, {
-            actorId: session?.user.id ?? "", actorEmail: session?.user.email ?? "", action: "USER_CREATED",
+            actorId: actor.id, actorEmail: actor.email, action: "USER_CREATED",
             targetId: user.id as string,
             targetEmail: typeof user.email === "string" ? user.email : null,
             after: sanitizeUser(user) ?? undefined,
@@ -566,77 +530,8 @@ export const adminAuditPlugin: BetterAuthPlugin = {
     ),
     adminUpdateUser: createAuthEndpoint(
       "/admin/update-user",
-      {
-        method: "POST",
-        body: z.object({
-          userId: z.coerce.string(),
-          data: z.record(z.string(), z.any()),
-        }),
-        use: [adminSessionMiddleware],
-      },
-      async (ctx) => withGuardRelease(ctx, async () => {
-        const session = ctx.context.session as SessionLike;
-        requirePermission(session, { user: ["update"] }, "You are not allowed to update users", "YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS");
-        const updateData = ctx.body.data;
-        if (Object.keys(updateData).length === 0) {
-          throw badRequest("No data to update", "NO_DATA_TO_UPDATE");
-        }
-        const hasDataKey = (key: string) => Object.prototype.hasOwnProperty.call(updateData, key);
-        if (hasDataKey("password")) {
-          throw badRequest("Password cannot be updated through update-user. Use the set-user-password endpoint instead", "PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER");
-        }
-        if (hasDataKey("id")) {
-          throw badRequest("User id cannot be updated", "USER_ID_CANNOT_BE_UPDATED");
-        }
-        if (hasDataKey("role")) {
-          throw new APIError("BAD_REQUEST", { message: ROLE_SMUGGLE_MESSAGE });
-        }
-        if (["banned", "banReason", "banExpires"].some(hasDataKey)) {
-          requirePermission(session, { user: ["ban"] }, "You are not allowed to ban users", "YOU_ARE_NOT_ALLOWED_TO_BAN_USERS");
-          if (updateData.banned === true && ctx.body.userId === session.user.id) {
-            throw badRequest("You cannot ban yourself", "YOU_CANNOT_BAN_YOURSELF");
-          }
-        }
-        const targetRow = await prismaUserSnapshot(ctx.body.userId);
-        if (updateData.banned === true) {
-          assertNotLastActiveAdmin(targetRow, await countActiveAdmins(), "Cannot demote or ban the last active administrator.");
-        }
-        const updated = await withAdminTransaction(ctx, async () => {
-          if (hasDataKey("email") || hasDataKey("emailVerified")) {
-            requirePermission(session, { user: ["set-email"] }, "You are not allowed to update users email", "YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL");
-            if (hasDataKey("email")) {
-              const email = String(updateData.email).toLowerCase();
-              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                throw badRequest("Invalid email", "INVALID_EMAIL");
-              }
-              const existUser = await ba(ctx).internalAdapter.findUserByEmail(email) as { user?: { id: string } } | null;
-              if (existUser?.user && existUser.user.id !== ctx.body.userId) {
-                throw badRequest("User already exists. Use another email.", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL");
-              }
-              updateData.email = email;
-            }
-          }
-          if (hasDataKey("phoneNumber") || hasDataKey("phoneNumberVerified")) {
-            requirePermission(session, { user: ["set-phone"] }, "You are not allowed to update users phone number", "YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER");
-          }
-          const target = await ba(ctx).internalAdapter.findUserById(ctx.body.userId);
-          if (!target) throw notFound();
-          const before = sanitizeUser(targetRow);
-          const user = await ba(ctx).internalAdapter.updateUser(ctx.body.userId, updateData);
-          if (updateData.banned === true) {
-            await ba(ctx).internalAdapter.deleteUserSessions(ctx.body.userId);
-          }
-          await writeTxAudit(ctx, {
-            actorId: session.user.id, actorEmail: session.user.email, action: "USER_UPDATED",
-            targetId: ctx.body.userId,
-            targetEmail: typeof target.email === "string" ? target.email : null,
-            ...(before ? { before } : {}),
-            after: afterSnapshot(targetRow, user) ?? undefined,
-          });
-          return user;
-        });
-        return ctx.json(parseUserOutput(ba(ctx).options, updated as never));
-      }),
+      { method: "POST" },
+      async () => { throw new APIError("NOT_FOUND"); },
     ),
     removeUser: createAuthEndpoint(
       "/admin/remove-user",
@@ -925,7 +820,7 @@ export const sbhsDatabaseHooks = {
           const role = typeof user.role === "string" ? user.role : null;
           if (role !== null && role !== "student") {
             throw new APIError("BAD_REQUEST", {
-              message: "Accounts are created as Student. Grant Teacher or Administrator access from Administration → Users.",
+              message: "Accounts are created as Student. Grant Teacher or Administrator access from Administration â†’ Users.",
             });
           }
           return role === "student" ? undefined : { data: { role: "student" } };

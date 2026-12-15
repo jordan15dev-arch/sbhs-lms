@@ -197,10 +197,9 @@ export const auth = betterAuth({
   // teacher/student. Only an admin (or scripts/set-role.ts) can grant "admin".
   // Update/delete hooks carry the ADR 0001 guards (admin-audit-plugin.ts).
   databaseHooks: sbhsDatabaseHooks,
-  // Role changes go through the audited domain transaction (changeUserRole),
-  // never the bare Better Auth endpoint (ADR 0001 §3). Server-side
-  // `auth.api.setRole` dispatch is unused by this app.
-  disabledPaths: ["/admin/set-role"],
+  // The Users inspector calls the domain action. Close the generic routes
+  // here for HTTP and in adminAuditPlugin for direct auth.api dispatch.
+  disabledPaths: ["/admin/set-role", "/admin/update-user"],
   plugins: [
     username(),
     magicLink({

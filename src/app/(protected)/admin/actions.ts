@@ -7,7 +7,7 @@ import { requireSession } from "@/lib/lms/access";
 import { parseReview, reviewAccess } from "@/lib/lms/access-review";
 import { Prisma } from "@/generated/prisma/client";
 import {
-  changeUserRole, createAdminSubject, deleteBlockers, PROFILE_ADDITIONAL_FIELDS,
+  changeUserRole, createAdminSubject, deleteBlockers, hasOnlyProfileFields, PROFILE_ADDITIONAL_FIELDS,
   reassignSubjectTeacher, setSubjectPublished, updateAdminUserProfile,
   type AdminUserProfileInput,
 } from "@/lib/lms/admin-domain";
@@ -95,6 +95,7 @@ export async function updateUserProfileAction(input: {
 }): Promise<ActionResult> {
   const auth = await requireSession(["admin"]);
   if (!auth.ok) return failure("Administrator access required.");
+  if (!hasOnlyProfileFields(input)) return failure("Unknown profile field.");
   if (typeof input.targetId !== "string" || !input.targetId.trim()) {
     return failure("Unknown account.");
   }
