@@ -27,6 +27,23 @@ test("audited admin domain: role guards, subjects, guarded delete", async () => 
       prisma.user.create({ data: { id, name: id, email: `${id}@example.org`, emailVerified: true, role, teacherReview } });
     await user("a1", "admin");
     await user("a2", "admin");
+    const self = { targetId: "a1", expectedRole: "admin" };
+    await assert.rejects(changeUserRole(prisma, "a1", { ...self, role: "student" }), /own role/);
+    await assert.rejects(updateAdminUserProfile(prisma, "a1", {
+      ...self, name: "Denied", desiredRole: "teacher",
+    }), /own role/);
+    await assert.rejects(updateAdminUserProfile(prisma, "a1", {
+      ...self, name: "Denied", banned: true,
+    } as never), /Unknown profile field/);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: "a1" } })).name, "a1");
+    assert.equal(await prisma.auditEvent.count(), 0);
+    await assert.rejects(updateAdminUserProfile(prisma, "a1", {
+      ...self, name: "Denied", additionalFields: { teacherReview: "APPROVED" },
+    } as never), /Unknown profile field/);
+    await prisma.user.update({ where: { id: "a2" }, data: { teacherReview: "PENDING" } });
+    await assert.rejects(reviewAccess(prisma, "a2", {
+      kind: "teacher", id: "a2", decision: "APPROVED", expected: "PENDING", reason: null,
+    }), /own role/);
     await user("t1", "teacher", "APPROVED");
     await user("t2", "teacher", "APPROVED");
     await user("s1", "student");
@@ -111,6 +128,7 @@ test("audited admin domain: role guards, subjects, guarded delete", async () => 
 
     // Last-active-admin guard (last: it consumes the second admin).
     await changeUserRole(prisma, "a1", { targetId: "a2", role: "student", expectedRole: "admin" });
+    await assert.rejects(updateAdminUserProfile(prisma, "a1", { ...self, emailVerified: false }), /last active administrator/);
     await assert.rejects(
       changeUserRole(prisma, "a1", { targetId: "a1", role: "student", expectedRole: "admin" }),
       /last active administrator/);

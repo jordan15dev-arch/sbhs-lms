@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { Client } from "pg";
+import { setTimeout as delay } from "node:timers/promises";
+import { ADMIN_GUARD_LOCK_KEY, bootstrapFirstAdmin } from "@/lib/lms/admin-domain";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins";
@@ -49,7 +51,7 @@ test("PostgreSQL admin audit concurrency (Phase 1B)", async t => {
     secret: "test-secret-for-admin-audit-postgres-0123456789",
     database: prismaAdapter(prisma, { provider: "postgresql", transaction: true }),
     emailAndPassword: { enabled: true, requireEmailVerification: false },
-    disabledPaths: ["/admin/set-role"],
+    disabledPaths: ["/admin/set-role", "/admin/update-user"],
     databaseHooks: plugin.sbhsDatabaseHooks,
     plugins: [
       admin({
@@ -93,6 +95,41 @@ test("PostgreSQL admin audit concurrency (Phase 1B)", async t => {
   const adminA = await signUp("admin-a@example.org");
   const adminB = await signUp("admin-b@example.org");
   const student = await signUp("student-v@example.org");
+  async function waitForQueuedLocks(key: number, expected: number) {
+    const deadline = Date.now() + 3000;
+    do {
+      const { rows } = await gate.query(`SELECT count(*)::int AS n FROM pg_locks
+        WHERE locktype = 'advisory' AND classid = 0 AND objid = $1 AND NOT granted
+        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`, [key]);
+      if (rows[0].n === expected) return;
+      await delay(10);
+    } while (Date.now() < deadline);
+    assert.fail(`Expected ${expected} queued lock requests for ${key}`);
+  }
+  await t.test("first-admin grants queued on the administrative guard serialize", async () => {
+    const emails = ["admin-a@example.org", "admin-b@example.org"];
+    await assert.rejects(bootstrapFirstAdmin(prisma, emails[0]), /verified/);
+    await prisma.user.updateMany({ where: { email: { in: emails } }, data: { emailVerified: true } });
+    await prisma.user.update({ where: { id: adminA.id }, data: { banned: true } });
+    await assert.rejects(bootstrapFirstAdmin(prisma, emails[0]), /active ban/);
+    await prisma.user.update({ where: { id: adminA.id }, data: { banned: false } });
+    const owned = await prisma.subject.create({ data: { title: "Bootstrap ownership check", teacherId: adminA.id } });
+    await assert.rejects(bootstrapFirstAdmin(prisma, emails[0]), /Reassign subjects first/);
+    await prisma.subject.delete({ where: { id: owned.id } });
+    await gate.query("SELECT pg_advisory_lock($1)", [ADMIN_GUARD_LOCK_KEY]);
+    const attempts = Promise.allSettled(emails.map(email => bootstrapFirstAdmin(prisma, email)));
+    try {
+      await waitForQueuedLocks(ADMIN_GUARD_LOCK_KEY, 2);
+    } finally {
+      await gate.query("SELECT pg_advisory_unlock($1)", [ADMIN_GUARD_LOCK_KEY]);
+    }
+    const results = await attempts;
+    assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
+    assert.equal(await prisma.user.count({ where: { role: "admin" } }), 1);
+    await prisma.user.updateMany({ where: { role: "admin" }, data: { banned: true } });
+    await assert.rejects(bootstrapFirstAdmin(prisma, emails[0]), /already exists/);
+    await prisma.user.updateMany({ where: { role: "admin" }, data: { banned: false } });
+  });
   await prisma.user.update({ where: { id: adminA.id }, data: { role: "admin", emailVerified: true } });
   await prisma.user.update({ where: { id: adminB.id }, data: { role: "admin", emailVerified: true } });
   await prisma.user.update({ where: { id: student.id }, data: { role: "student", emailVerified: true } });
@@ -139,31 +176,39 @@ test("PostgreSQL admin audit concurrency (Phase 1B)", async t => {
     assert.ok(!JSON.stringify(rows[0]).includes(first.token), "token must not appear in the audit row");
   });
 
-  await t.test("guard lock is released after a rolled-back transaction (no 30s wait)", async () => {
+  await t.test("rollback releases the administrative guard to an already queued connection", async () => {
     const survivor = (await prisma.user.findUniqueOrThrow({ where: { id: adminA.id } })).banned ? adminB : adminA;
     const survivorCookie = survivor.id === adminA.id ? cookieA : cookieB;
     await prisma.$executeRawUnsafe(
       `CREATE OR REPLACE FUNCTION fail_audit_pg() RETURNS trigger LANGUAGE plpgsql AS $$
-       BEGIN IF NEW."targetId" = '${student.id}' THEN RAISE EXCEPTION 'injected audit failure'; END IF; RETURN NEW; END $$`,
+       BEGIN PERFORM pg_advisory_xact_lock(823141); RAISE EXCEPTION 'injected audit failure'; END $$`,
     );
     await prisma.$executeRawUnsafe(
       `DROP TRIGGER IF EXISTS fail_audit_pg ON "AuditEvent";
        CREATE TRIGGER fail_audit_pg BEFORE INSERT ON "AuditEvent"
        FOR EACH ROW EXECUTE FUNCTION fail_audit_pg()`,
     );
+    const waiter = new Client({ connectionString: url.href });
+    await waiter.connect();
     try {
-      const failed = await post("/admin/ban-user", survivorCookie, { userId: student.id, banReason: "pg" });
+      await waiter.query("SET lock_timeout = '4s'");
+      await gate.query("SELECT pg_advisory_lock(823141)");
+      const request = post("/admin/ban-user", survivorCookie, { userId: student.id, banReason: "pg" });
+      await waitForQueuedLocks(823141, 1); // first request holds the guard, blocked inside its audit insert
+      const acquired = waiter.query("SELECT pg_advisory_xact_lock($1)", [ADMIN_GUARD_LOCK_KEY]);
+      await waitForQueuedLocks(ADMIN_GUARD_LOCK_KEY, 1);
+      await gate.query("SELECT pg_advisory_unlock(823141)");
+      const [failed] = await Promise.all([request, acquired]);
       assert.notEqual(failed.status, 200, await failed.text());
       assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: student.id } })).banned, false);
     } finally {
+      await gate.query("SELECT pg_advisory_unlock_all()");
+      await waiter.end();
       await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS fail_audit_pg ON "AuditEvent"`);
       await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS fail_audit_pg()`);
     }
-    const started = Date.now();
     const retried = await post("/admin/ban-user", survivorCookie, { userId: student.id, banReason: "pg" });
-    const elapsed = Date.now() - started;
     assert.equal(retried.status, 200, await retried.text());
-    assert.ok(elapsed < 15_000, `guard release took ${elapsed}ms (leaked lock would stall ~30s)`);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: student.id } })).banned, true);
     assert.equal((await audits("USER_BANNED", student.id)).length, 1);
   });

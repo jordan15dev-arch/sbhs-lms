@@ -38,7 +38,7 @@ function buildTestAuth(
     secret: "test-secret-for-admin-audit-hooks-0123456789",
     database: prismaAdapter(prismaClient, { provider: "postgresql", transaction: true }),
     emailAndPassword: { enabled: true, requireEmailVerification: false },
-    disabledPaths: ["/admin/set-role"],
+    disabledPaths: ["/admin/set-role", "/admin/update-user"],
     databaseHooks: hooks,
     plugins: [
       admin({
@@ -153,10 +153,19 @@ test("admin path mapping covers every audited endpoint", () => {
   assert.equal(mapPath("/sign-in/email"), null);
 });
 
-test("production auth config disables the bare set-role endpoint", async () => {
+test("production dispatch selects all ten application handlers and closes both domain-only routes", async () => {
   const { auth } = await import("@/server/auth/auth");
+  const { adminAuditPlugin } = await import("@/server/auth/admin-audit-plugin");
+  const replacements = Object.entries(adminAuditPlugin.endpoints!);
+  assert.equal(replacements.length, 10);
+  for (const [key, endpoint] of replacements) {
+    const selected = (auth.api as unknown as Record<string, { options: unknown; path: string }>)[key];
+    assert.equal(selected.path, endpoint.path);
+    assert.equal(selected.options, endpoint.options, key);
+  }
   const options = (auth as unknown as { options: { disabledPaths?: string[] } }).options;
   assert.ok(options.disabledPaths?.includes("/admin/set-role"));
+  assert.ok(options.disabledPaths?.includes("/admin/update-user"));
 });
 
 test("admin endpoints are audited and guarded end to end", async () => {
@@ -189,7 +198,11 @@ test("admin endpoints are audited and guarded end to end", async () => {
 
   // Role smuggle via update-user is rejected before the endpoint runs.
   const smuggle = await post("/admin/update-user", adminCookie, { userId: student1.id, data: { role: "admin" } });
-  assert.equal(smuggle.status, 400);
+  assert.equal(smuggle.status, 404);
+  await assert.rejects(instance.api.adminUpdateUser({ headers: { cookie: adminCookie },
+    body: { userId: student1.id, data: { name: "No edit" } } }), { status: "NOT_FOUND" });
+  await assert.rejects(instance.api.setRole({ headers: { cookie: adminCookie },
+    body: { userId: student1.id, role: "admin" } }), { status: "NOT_FOUND" });
   assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: student1.id } })).role, "student");
   assert.equal((await audits("USER_UPDATED")).length, 0);
 
@@ -236,13 +249,24 @@ test("admin endpoints are audited and guarded end to end", async () => {
 
   // Student creation still works (explicit or defaulted) and is audited as
   // a plain account — no auto-approved teacher review.
+  const candidate = { email: "newstudent@example.org", name: "New Student", password: PASSWORD };
+  for (const fields of [{ banned: true }, { data: { emailVerified: true, teacherReview: "APPROVED" } },
+    { data: { emailVerified: "true" } }, { data: { banExpires: null } }]) {
+    assert.equal((await post("/admin/create-user", adminCookie, { ...candidate, ...fields })).status, 400);
+  }
+  await assert.rejects(instance.api.createUser({ body: candidate }), { status: "UNAUTHORIZED" });
+  assert.notEqual((await post("/admin/create-user", studentCookie, { ...candidate, data: { emailVerified: true } })).status, 200);
+  assert.equal(await prisma.user.findUnique({ where: { email: candidate.email } }), null);
+  assert.equal((await audits("USER_CREATED")).length, 0);
   const created = await post("/admin/create-user", adminCookie, {
-    email: "newstudent@example.org", name: "New Student", password: PASSWORD, role: "student",
+    ...candidate, role: "student", data: { emailVerified: true },
   });
   assert.equal(created.status, 200);
   const newStudent = await prisma.user.findUniqueOrThrow({ where: { email: "newstudent@example.org" } });
   assert.equal(newStudent.role, "student");
   assert.equal(newStudent.teacherReview, null);
+  assert.equal(newStudent.emailVerified, true);
+  assert.equal(((await audits("USER_CREATED"))[0].after as { emailVerified: boolean }).emailVerified, true);
   const defaulted = await post("/admin/create-user", adminCookie, {
     email: "defaulted@example.org", name: "Defaulted", password: PASSWORD,
   });
