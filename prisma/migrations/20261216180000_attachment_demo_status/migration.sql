@@ -1,0 +1,1 @@
+ALTER TYPE "AttachmentScanStatus" ADD VALUE 'UNSCANNED';

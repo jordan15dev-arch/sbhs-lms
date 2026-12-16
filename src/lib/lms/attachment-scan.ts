@@ -8,9 +8,9 @@ import type { AttachmentFormat } from "./attachment-provider";
  * 1. Sniffing — magic-byte (and OOXML entry) checks on the actual
  *    fetched bytes. A sniff failure is a hard reject.
  * 2. Scanning — a configured malware scanner verdict is REQUIRED
- *    before an attachment may become CLEAN/downloadable. With no
- *    scanner configured the verdict is always "error" (quarantine
- *    stays PENDING) — an unscanned file is NEVER marked CLEAN.
+ *    before an attachment may become CLEAN. Without a scanner, new
+ *    files remain PENDING unless the explicit UNSCANNED demo policy
+ *    applies. That policy never supplies a scanner verdict.
  */
 
 export type ScanVerdict =

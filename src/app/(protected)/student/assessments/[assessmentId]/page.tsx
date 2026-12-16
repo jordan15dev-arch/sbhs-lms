@@ -12,7 +12,7 @@ import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge"
 import { Markdown } from "@/components/lms/markdown";
 import { gradeColor } from "@/components/dashboard/grade-color";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
-import { requireSession } from "@/lib/lms/access";
+import { allowsDemoDownloads, requireSession } from "@/lib/lms/access";
 import { componentLabels } from "@/lib/lms/curriculum";
 import { isSubmissionWindowClosed } from "@/lib/lms/deadline";
 import {
@@ -96,7 +96,7 @@ export default async function StudentAssessmentPage({
   const showAttachments =
     !data.eligibility || (!data.eligibility.reason && Boolean(submission));
   const attachments = showAttachments
-    ? await listStudentAttachments({ kind: "assessment", id: assessmentId })
+    ? await listStudentAttachments({ kind: "assessment", id: assessmentId }, allowsDemoDownloads(session.data))
     : [];
 
   return (

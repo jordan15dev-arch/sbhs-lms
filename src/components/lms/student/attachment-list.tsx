@@ -9,7 +9,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Read-only student attachment list (CLEAN rows only, minted downloads). */
+/** Read-only list of attachments authorized for this student. */
 export function AttachmentList({ attachments }: { attachments: AttachmentView[] }) {
   if (!attachments.length) return null;
   return (
@@ -29,6 +29,7 @@ export function AttachmentList({ attachments }: { attachments: AttachmentView[] 
               <span className="block truncate font-bold">{a.fileName}</span>
               <span className="block text-xs tabular-nums text-[var(--sign-muted)]">
                 {formatBytes(a.sizeBytes)}
+                {a.scanStatus === "UNSCANNED" ? " · Not scanned for malware" : ""}
               </span>
             </span>
           </span>

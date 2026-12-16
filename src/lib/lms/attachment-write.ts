@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { unscannedDemoEnabled } from "./attachment-demo";
 
 import { prisma } from "@/server/db/prisma";
 import {
@@ -244,7 +245,8 @@ export async function registerAttachmentForTeacher(input: {
     if (!sameOwner || existing.uploadedById !== input.actorId) {
       throw new AttachmentError("This file has already been registered.");
     }
-    if (existing.scanStatus === "CLEAN" && !existing.deletePendingAt) {
+    if (existing.deletePendingAt) throw new AttachmentError("This attachment is being removed.");
+    if (existing.scanStatus === "CLEAN" || existing.scanStatus === "UNSCANNED") {
       return { attachment: existing, created: false };
     }
     if (existing.scanStatus === "REJECTED") {
@@ -325,9 +327,13 @@ export async function registerAttachmentForTeacher(input: {
         if (!sameOwner || lockedExisting.uploadedById !== input.actorId) {
           throw new AttachmentError("This file has already been registered.");
         }
+        if (lockedExisting.deletePendingAt || lockedExisting.scanStatus === "REJECTED") {
+          throw new AttachmentError("This attachment is unavailable.");
+        }
+        if (lockedExisting.scanStatus !== "PENDING" || verdict.status !== "clean") return lockedExisting;
         return tx.attachment.update({
           where: { id: lockedExisting.id },
-          data: { scanStatus: verdict.status === "clean" ? "CLEAN" : "PENDING" },
+          data: { scanStatus: "CLEAN" },
         });
       }
       const count = await tx.attachment.count({ where: ownerWhere(input.owner) });
@@ -344,7 +350,8 @@ export async function registerAttachmentForTeacher(input: {
           fileName,
           mimeType: info.mimeType,
           sizeBytes: bytes.length,
-          scanStatus: verdict.status === "clean" ? "CLEAN" : "PENDING",
+          scanStatus: verdict.status === "clean" ? "CLEAN" :
+            !scanner && unscannedDemoEnabled() ? "UNSCANNED" : "PENDING",
           position: count,
           uploadedById: input.actorId,
         },

@@ -16,6 +16,7 @@ test("attachment registration: verified, quarantined, capped, frozen, deletable"
   await server.start();
   process.env.DATABASE_URL = `postgresql://postgres@${server.getServerConn()}/postgres`;
   process.env.ATTACHMENTS_ENABLED = "true";
+  process.env.CLOUDINARY_URL = "cloudinary://test-key:test-secret@test-cloud";
 
   const { prisma } = await import("@/server/db/prisma");
   const write = await import("@/lib/lms/attachment-write");
@@ -128,6 +129,41 @@ test("attachment registration: verified, quarantined, capped, frozen, deletable"
     assert.equal(pending.attachment.scanStatus, "PENDING");
     assert.equal((await queries.listStudentAttachments({ kind: "lesson", id: "lesson1" })).length, 1);
     assert.equal((await queries.listManagerAttachments({ kind: "lesson", id: "lesson1" })).length, 2);
+
+    const { canDownloadUnscanned } = await import("@/lib/lms/attachment-demo");
+    process.env.ATTACHMENTS_DEMO_UNSCANNED = "true";
+    delete process.env.ATTACHMENTS_CLAMAV_URL;
+    delete process.env.ATTACHMENTS_DEMO_USER_IDS;
+    assert.equal(canDownloadUnscanned("student", false), false);
+    process.env.ATTACHMENTS_DEMO_USER_IDS = "student";
+    assert.equal(canDownloadUnscanned("student", true), false);
+    assert.equal(canDownloadUnscanned("other", false), false);
+    assert.equal(canDownloadUnscanned("student", false), true);
+    const demoKey = "sbhs/math/lesson/lesson1/demo";
+    const demoInput = {
+      owner: { kind: "lesson" as const, id: "lesson1" }, format: "png" as const,
+      actorId: "teacher", impersonated: false, fileName: "demo.png",
+      deps: pendingDeps.deps, storageKey: pendingKey,
+    };
+    assert.equal((await write.registerAttachmentForTeacher(demoInput)).attachment.scanStatus, "PENDING");
+    const assets = await pendingDeps.deps.listAssets!({ prefix: "", resourceType: "image", deliveryType: "authenticated" });
+    pendingDeps.deps.listAssets = async () => [{ ...assets[0], publicId: demoKey }];
+    const demo = await write.registerAttachmentForTeacher({ ...demoInput, storageKey: demoKey });
+    assert.equal(demo.attachment.scanStatus, "UNSCANNED");
+    const demoList = await queries.listStudentAttachments(demoInput.owner, canDownloadUnscanned("student", false));
+    assert.equal(demoList.length, 2);
+    const link = new URL(demoList.find(a => a.id === demo.attachment.id)!.downloadUrl!);
+    assert.ok(link.searchParams.get("signature"));
+    const ttl = Number(link.searchParams.get("expires_at")) - Math.floor(Date.now() / 1000);
+    assert.ok(ttl > 0 && ttl <= 300);
+    assert.equal((await queries.listStudentAttachments(demoInput.owner)).length, 1);
+    assert.equal((await queries.listManagerAttachments(demoInput.owner)).find(a => a.id === demo.attachment.id)?.downloadUrl, null);
+    process.env.ATTACHMENTS_CLAMAV_URL = "https://scanner.invalid";
+    assert.equal(canDownloadUnscanned("student", false), false);
+    delete process.env.ATTACHMENTS_CLAMAV_URL;
+    process.env.ATTACHMENTS_DEMO_UNSCANNED = "false";
+    assert.equal(canDownloadUnscanned("student", false), false);
+    await prisma.attachment.delete({ where: { id: demo.attachment.id } });
 
     // Rescan with a clean verdict flips PENDING -> CLEAN.
     const rescan = await write.rescanPendingAttachments({

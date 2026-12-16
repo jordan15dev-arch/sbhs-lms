@@ -216,6 +216,7 @@ export function AttachmentManager({
                   <span className="block text-xs tabular-nums text-[var(--sign-muted)]">
                     {formatBytes(a.sizeBytes)}
                     {a.scanStatus === "PENDING" ? " · Awaiting scan" : ""}
+                    {a.scanStatus === "UNSCANNED" ? " · Not scanned for malware" : ""}
                     {a.scanStatus === "REJECTED" ? " · Rejected by scan" : ""}
                   </span>
                 </span>

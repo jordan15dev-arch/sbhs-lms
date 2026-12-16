@@ -16,7 +16,8 @@ import {
   signSectionTitleClass,
 } from "@/components/sign/sign-classes";
 import { hasAnyRole } from "@/lib/roles";
-import { requireSubjectManager } from "@/lib/lms/access";
+import { allowsDemoDownloads, requireSubjectManager } from "@/lib/lms/access";
+import { listManagerAttachments } from "@/lib/lms/attachment-queries";
 import { assessmentTypeLabel, formatDateTime } from "@/lib/lms/format";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { getTeacherLessonPage } from "@/lib/lms/teacher-queries";
@@ -140,7 +141,7 @@ export default async function TeacherLessonPage({
         <AttachmentManager
           ownerKind="lesson"
           ownerId={lesson.id}
-          attachments={data.attachments}
+          attachments={await listManagerAttachments({ kind: "lesson", id: lessonId }, allowsDemoDownloads(access.data.session))}
           canMutate={attachmentsEnabled() && !readOnly}
         />
       </section>

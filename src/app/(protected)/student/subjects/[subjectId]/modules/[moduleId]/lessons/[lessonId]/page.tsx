@@ -10,7 +10,7 @@ import { MarkReadButton } from "@/components/lms/student/mark-read-button";
 import { Markdown } from "@/components/lms/markdown";
 import { gradeColor } from "@/components/dashboard/grade-color";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
-import { requireSession } from "@/lib/lms/access";
+import { allowsDemoDownloads, requireSession } from "@/lib/lms/access";
 import { componentLabels } from "@/lib/lms/curriculum";
 import { getStudentLessonPage } from "@/lib/lms/student-queries";
 import { termLabel } from "@/lib/lms/terms";
@@ -67,7 +67,7 @@ export default async function StudentLessonPage({
   }
 
   const now = new Date();
-  const attachments = await listStudentAttachments({ kind: "lesson", id: lessonId });
+  const attachments = await listStudentAttachments({ kind: "lesson", id: lessonId }, allowsDemoDownloads(session.data));
 
   return (
     <main id="main-content" className="flex flex-col gap-5">

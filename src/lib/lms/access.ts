@@ -4,6 +4,7 @@ import { auth } from "@/server/auth/auth";
 import { prisma } from "@/server/db/prisma";
 import { academicRoles, hasAnyRole, type AppRole } from "@/lib/roles";
 import { redirect } from "next/navigation";
+import { canDownloadUnscanned } from "./attachment-demo";
 import type {
   Enrollment,
   Subject
@@ -30,6 +31,10 @@ type SessionData = NonNullable<Awaited<ReturnType<typeof readSession>>>;
 export function isImpersonatedSession(session: SessionData): boolean {
   const record = session.session as unknown as Record<string, unknown> | undefined;
   return typeof record?.impersonatedBy === "string" && record.impersonatedBy.length > 0;
+}
+
+export function allowsDemoDownloads(session: SessionData) {
+  return canDownloadUnscanned(session.user.id, isImpersonatedSession(session));
 }
 
 /** One session read per call; ids from form data are never trusted. */
