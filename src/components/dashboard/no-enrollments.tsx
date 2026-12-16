@@ -19,7 +19,7 @@ export function NoEnrollments() {
         <EmptyMedia variant="icon">
           <BookOpenIcon aria-hidden />
         </EmptyMedia>
-        <EmptyTitle className="font-display text-base font-bold">No subjects yet</EmptyTitle>
+        <EmptyTitle className="[font-family:var(--font-display)] text-base font-bold">No subjects yet</EmptyTitle>
         <EmptyDescription>
           No approved enrollments yet. Browse subjects to request access or check a request.
         </EmptyDescription>

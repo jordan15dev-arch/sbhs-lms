@@ -34,7 +34,7 @@ export function SubjectCard({
         </span>
       </div>
 
-      <h3 className="mt-3 font-display text-base font-bold leading-snug text-[var(--dp-ink)]">
+      <h3 className="mt-3 [font-family:var(--font-display)] text-base font-bold leading-snug text-[var(--dp-ink)]">
         {subject.title}
       </h3>
       <p className="mt-0.5 text-xs text-[var(--dp-muted)]">

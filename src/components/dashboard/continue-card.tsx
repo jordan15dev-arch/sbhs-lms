@@ -19,7 +19,7 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
       <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white">
         Up next · {item.subject}
       </p>
-      <h2 className="mt-2 font-display text-2xl font-extrabold leading-snug">
+      <h2 className="mt-2 [font-family:var(--font-display)] text-2xl font-extrabold leading-snug">
         Module {item.module} — {item.title}
       </h2>
 
@@ -73,7 +73,7 @@ export function CaughtUpCard() {
       >
         Continue learning
       </span>
-      <h2 className="mt-3 font-display text-2xl font-extrabold leading-snug">
+      <h2 className="mt-3 [font-family:var(--font-display)] text-2xl font-extrabold leading-snug">
         Nothing new to resume this term
       </h2>
       <p className="mt-1.5 max-w-md text-sm text-[var(--dp-muted)]">

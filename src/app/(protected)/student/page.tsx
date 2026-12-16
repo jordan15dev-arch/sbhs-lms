@@ -50,7 +50,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
   return (
     <main
       id="main-content"
-      className="dp-scope -mx-4 -my-6 bg-[var(--dp-canvas)] px-4 py-6 text-[var(--dp-ink)] sm:-mx-8 sm:px-8"
+      className="-mx-4 -my-6 bg-[var(--dp-canvas)] px-4 py-6 text-[var(--dp-ink)] [--dp-canvas:#FAF7F2] [--dp-card:#FFFFFF] [--dp-ink:#1A2332] [--dp-muted:#5B6B7F] [--dp-primary:#0E7C66] [--dp-primary-deep:#0A5F4F] [--dp-cta:#FFC24D] [--dp-on-cta:#3D2C00] [--dp-focus:#0E7C66] [--dp-shadow-hero:0_12px_26px_rgba(14,124,102,0.35)] [--dp-shadow-tile:0_3px_10px_rgba(26,35,50,0.07)] sm:-mx-8 sm:px-8 dark:[--dp-canvas:#0F1722] dark:[--dp-card:#1B2635] dark:[--dp-ink:#EDF2F7] dark:[--dp-muted:#9DB2C8] dark:[--dp-primary:#2FA88C] dark:[--dp-primary-deep:#14705A] dark:[--dp-focus:#7FD8BE] dark:[--dp-shadow-hero:0_12px_26px_rgba(0,0,0,0.45)] dark:[--dp-shadow-tile:0_3px_10px_rgba(0,0,0,0.35)]"
     >
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -63,7 +63,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
             </span>
           )}
         </div>
-        <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight sm:text-4xl">
+        <h1 className="mt-3 [font-family:var(--font-display)] text-3xl font-extrabold leading-tight sm:text-4xl">
           {greeting}
           {name && `, ${name}`}
         </h1>
@@ -126,7 +126,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
                 x="55"
                 y="62"
                 textAnchor="middle"
-                className="fill-[var(--dp-ink)] font-display"
+                className="fill-[var(--dp-ink)] [font-family:var(--font-display)]"
                 fontWeight="800"
                 fontSize="24"
               >
@@ -140,7 +140,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dp-muted)]">
                   {stat.label}
                 </p>
-                <p className="mt-1 font-display text-2xl font-extrabold tabular-nums text-[var(--dp-ink)]">
+                <p className="mt-1 [font-family:var(--font-display)] text-2xl font-extrabold tabular-nums text-[var(--dp-ink)]">
                   {stat.value}
                 </p>
               </li>
@@ -155,7 +155,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
             <section id="subjects">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-xl font-extrabold">Your subjects</h2>
+                  <h2 className="[font-family:var(--font-display)] text-xl font-extrabold">Your subjects</h2>
                   <p className="mt-1 text-sm text-[var(--dp-muted)]">
                     {query
                       ? `Results for “${query}”`
@@ -188,7 +188,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
                     <EmptyMedia variant="icon">
                       <SearchX aria-hidden />
                     </EmptyMedia>
-                    <EmptyTitle className="font-display text-base font-bold">
+                    <EmptyTitle className="[font-family:var(--font-display)] text-base font-bold">
                       No subjects match “{query}”
                     </EmptyTitle>
                     <EmptyDescription>
