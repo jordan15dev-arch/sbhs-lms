@@ -39,6 +39,17 @@ Build follow-up: the disabled `adminUpdateUser` endpoint declares its
 404. The browser harness ran `npm run build` successfully on a fresh disposable
 database; the targeted desktop admin sign-in smoke test passed (1/1).
 
+Final pre-deployment verification of `de96b9e`: **62/62** PostgreSQL tests
+passed on a fresh local PostgreSQL 18 cluster (removed after use); **68/68**
+unit/integration tests passed. All ten handlers had unique API keys and HTTP
+routes in the production configuration; neither run logged an endpoint
+conflict. Checks covered atomic mutation/audit rollback, advisory-lock release
+to a waiting writer, last-admin protection, duplicate revocation, approval and
+impersonation restrictions, and HTTP/direct API denial of generic role and
+profile writes. The working tree started clean, and a live `git ls-remote`
+confirmed `origin/main` remained at `0713725`. Auth checks passed; the two shell
+browser failures above were not rerun. Push awaits owner approval.
+
 | Priority | Implementation | Automated verification | Deployed | Manual verification |
 | --- | --- | --- | --- | --- |
 | 1 — Academic access and approval | Implemented | 34/34 regression suite includes access review | Yes, `2274bb9` | No production workflow recorded |
