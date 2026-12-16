@@ -144,7 +144,12 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     await expect(
       studentPage.getByRole("link", { name: "Subjects" }),
     ).toBeVisible();
-    await expect(studentPage.getByText("Student", { exact: true })).toBeVisible();
+    // Scoped to the banner: the account menu's portal label renders the
+    // same exact "Student" text, so an unscoped getByText strict-matches
+    // two elements (reproduced 2026-12-16).
+    await expect(
+      studentPage.getByRole("banner").getByText("Student", { exact: true }),
+    ).toBeVisible();
     await expect(
       studentPage.getByRole("link", { name: "Back to your student overview" }),
     ).toHaveCount(0);
