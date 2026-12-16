@@ -1,7 +1,13 @@
 # Teacher File Attachments — Implementation Plan
 
-**Status: Proposed — awaiting owner approval. No code, migration, or
-deployment is authorized by this plan yet.** Design:
+**Status: Implemented locally 2026-12-16 (not pushed, not deployed).
+All local tasks (0–6) were executed in staged commits (`7a65061` …
+`78b4522`) as recorded in `PROGRESS.md`. Task 7 rollout remains
+blocked on a configured production malware scanner and separate owner
+approval. Superseded while implementing, per owner condition: the
+quarantine path in Task 3/“Open items” below — registration inserts
+`PENDING` and only a passing configured-scanner verdict flips a row to
+`CLEAN` (sniffing alone never does).** Design:
 `../specs/2026-12-16-teacher-file-attachments-design.md` (including
 2026-12-16 gate outcomes). This plan follows the Student plan shape
 (Global Constraints / Review Focus / Tasks) and is written so each
@@ -94,9 +100,10 @@ Repository rule applies throughout: consult
   Gated by `ATTACHMENTS_ENABLED`.
 - Register action (term-locked tx): re-check writer/finalized/freeze,
   count-under-lock ≤ 10, fetch+sniff bytes (magic + OOXML entries),
-  freshness window (15 min), insert row `scanStatus=CLEAN`;
-  idempotent on `storageKey` (same owner/target → existing row;
-  mismatched owner/target → reject). Sniff failure → destroy asset,
+  freshness window (15 min), insert row `scanStatus=PENDING` and set
+  `CLEAN` only on a passing configured-scanner verdict (sniffing alone
+  never does; FIL-03); idempotent on `storageKey` (same owner/target →
+  existing row; mismatched owner/target → reject). Sniff failure → destroy asset,
   no row, typed error.
 - Delete action: writer gate + freezes → tombstone tx → provider
   destroy → hard delete tx.
@@ -158,10 +165,13 @@ Repository rule applies throughout: consult
 
 ## Open items recorded honestly
 
-- No end-to-end AV scanning in phase 1 (sniff-only `CLEAN`); the
-  `scanStatus` column makes a later add-on/webhook integration a
-  no-migration change. Owner may instead require AV before Task 5 —
-  say so at approval and Task 3 gains a scan-provider step.
+- ~~No end-to-end AV scanning in phase 1 (sniff-only `CLEAN`)~~ —
+  **superseded at implementation:** the owner required mandatory
+  scanner quarantine, so Task 3 gained the scan-provider step
+  (`ClamAvRestScanner`, `ATTACHMENTS_CLAMAV_URL`). An unscanned file
+  stays `PENDING` and is never downloadable; browser E2E uses a
+  test-only local scanner fixture. Configuring and verifying a real
+  production scanner remains the launch gate (Task 7).
 - Single-resource Admin lookup endpoints 404’d in every probed form;
   verification deliberately uses prefix listing + byte fetch instead.
 - PNG round-trip is not byte-identical (provider re-encode) — by
