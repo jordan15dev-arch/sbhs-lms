@@ -61,7 +61,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
     <main id="main-content" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h1 className="text-lg">Browse subjects</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-[var(--sign-muted)]">
           Request enrollment. An administrator verifies access to each subject.
         </p>
       </div>

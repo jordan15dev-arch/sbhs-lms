@@ -144,7 +144,7 @@ export default async function StudentSubjectPage({
             <Badge variant="outline">provisional</Badge>
           )}
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-[var(--sign-muted)]">
           <span
             aria-hidden
             className={`mr-1.5 inline-block size-2.5 align-[-1px] ${gradeColor(data.subject.gradeLevel).swatchClass}`}
