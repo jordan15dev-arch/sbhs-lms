@@ -12,7 +12,7 @@ import { Suspense } from "react";
  */
 
 const searchFormClass =
-  "flex min-h-11 w-full items-center gap-2 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--sign-focus)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--sign-ground)] sm:w-64";
+  "flex min-h-11 w-full items-center gap-2 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--sign-focus)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--sign-ground)] sm:w-72";
 const searchInputClass =
   "h-11 w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[var(--sign-fg)] outline-none placeholder:text-[var(--sign-muted)]";
 const searchClearClass =

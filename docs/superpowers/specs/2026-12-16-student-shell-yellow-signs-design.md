@@ -133,4 +133,5 @@ account and Sign out controls. Distilled:
   label were judged regressions against the pinned Yellow Signs
   world. Menu items are real anchors (`<a role="menuitem">`).
 - Resulting bar: brand · workspace chips (dual-role only) · theme ·
-  account menu. One row at every width.
+  account menu. One row for single-role viewers at every width;
+  dual-role workspace chips keep their own row below it.
