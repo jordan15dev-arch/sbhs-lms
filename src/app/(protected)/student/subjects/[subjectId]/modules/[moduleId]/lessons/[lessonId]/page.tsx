@@ -18,6 +18,8 @@ import { componentLabels } from "@/lib/lms/curriculum";
 import { getStudentLessonPage } from "@/lib/lms/student-queries";
 import { termLabel } from "@/lib/lms/terms";
 
+export const metadata = { title: "Lesson" };
+
 export const instant = false;
 
 /** One lesson for a student: the Markdown material plus its assessments. */

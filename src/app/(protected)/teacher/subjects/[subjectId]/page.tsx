@@ -5,6 +5,8 @@ import { requireSubjectManager } from "@/lib/lms/access";
 import { prisma } from "@/server/db/prisma";
 import { currentTerm } from "@/lib/lms/terms";
 
+export const metadata = { title: "Subject" };
+
 export const instant = false;
 
 /** Send a teacher to the subject's current (first non-finalized) term. */

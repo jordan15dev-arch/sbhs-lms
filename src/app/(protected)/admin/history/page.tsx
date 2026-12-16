@@ -19,6 +19,8 @@ import { academicPageSession } from "@/lib/lms/access";
 import { AUDIT_ACTION_VALUES, auditHistory, parsePage } from "@/lib/lms/admin-queries";
 import type { AuditAction } from "@/generated/prisma/client";
 
+export const metadata = { title: "History" };
+
 export const instant = false;
 
 // Presentation grouping for the action filter (F16): option values and the

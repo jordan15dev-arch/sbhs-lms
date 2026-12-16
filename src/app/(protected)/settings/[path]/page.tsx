@@ -1,3 +1,4 @@
+import { viewMetadata } from "@/lib/view-metadata";
 import { viewPaths } from "@better-auth-ui/core";
 import { ensureSessionServer } from "@better-auth-ui/core/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
@@ -30,6 +31,10 @@ const validSettingsPaths = new Set<string>([
   ...Object.values(viewPaths.settings),
   ...Object.values(organizationPlugin().viewPaths?.settings ?? {})
 ]);
+
+export async function generateMetadata({ params }: { params: Promise<{ path: string }> }) {
+  return viewMetadata((await params).path, validSettingsPaths);
+}
 
 export default async function SettingsPage({
   params

@@ -12,6 +12,8 @@ import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { academicPageSession } from "@/lib/lms/access";
 import { adminSubjects, approvedTeachers } from "@/lib/lms/admin-queries";
 
+export const metadata = { title: "Subjects" };
+
 export const instant = false;
 
 export default async function AdminSubjectsPage() {

@@ -25,6 +25,8 @@ import {
   updateModule
 } from "./actions";
 
+export const metadata = { title: "Module" };
+
 export const instant = false;
 
 /** Manage one module: title, lessons, and module-level assessments. */

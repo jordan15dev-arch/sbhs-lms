@@ -18,6 +18,8 @@ import {
 } from "@/lib/lms/admin-queries";
 import { cn } from "@/lib/utils";
 
+export const metadata = { title: "Reviews" };
+
 export const instant = false;
 
 // Queue selector: underline tabs (the DashboardNav/Tabs-line grammar), so

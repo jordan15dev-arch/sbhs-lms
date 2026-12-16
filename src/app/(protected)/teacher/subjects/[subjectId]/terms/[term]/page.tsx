@@ -29,6 +29,8 @@ import {
   updateWeights
 } from "./actions";
 
+export const metadata = { title: "Subject Term" };
+
 export const instant = false;
 
 /** Manage one subject-term: weights, modules, the term exam, finalization. */

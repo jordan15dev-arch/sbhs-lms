@@ -29,6 +29,8 @@ import { termLabel } from "@/lib/lms/terms";
 
 import { saveDraft, submitAssessment } from "./actions";
 
+export const metadata = { title: "Assessment" };
+
 export const instant = false;
 
 /** One assessment for a student: instructions, status, and the answer form. */

@@ -24,6 +24,8 @@ import { termLabel } from "@/lib/lms/terms";
 
 import { gradeSubmission, updateAssessment } from "./actions";
 
+export const metadata = { title: "Assessment" };
+
 export const instant = false;
 
 /** One assessment: edit its details and grade the submissions. */

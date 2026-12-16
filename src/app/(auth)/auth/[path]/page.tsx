@@ -1,3 +1,4 @@
+import { viewMetadata } from "@/lib/view-metadata";
 import { viewPaths } from "@better-auth-ui/core";
 import { notFound } from "next/navigation";
 
@@ -15,6 +16,10 @@ const validAuthPaths = new Set<string>([
   ...Object.values(magicLinkPlugin().viewPaths?.auth ?? {}),
   ...Object.values(organizationPlugin().viewPaths?.auth ?? {})
 ]);
+
+export async function generateMetadata({ params }: { params: Promise<{ path: string }> }) {
+  return viewMetadata((await params).path, validAuthPaths);
+}
 
 export default async function AuthPage({
   params

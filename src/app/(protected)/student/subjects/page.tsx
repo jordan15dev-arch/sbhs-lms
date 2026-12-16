@@ -23,6 +23,8 @@ import { parseRoles } from "@/lib/roles";
 
 import { enrollInSubject } from "./actions";
 
+export const metadata = { title: "Browse Subjects" };
+
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;

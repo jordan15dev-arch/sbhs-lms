@@ -8,6 +8,8 @@ import { SubjectCard } from "@/components/dashboard/subject-card";
 import { getStudentDashboard } from "@/features/performance/student";
 import { academicPageSession } from "@/lib/lms/access";
 
+export const metadata = { title: "Student Dashboard" };
+
 export const instant = false;
 const timeZone = "Asia/Manila";
 

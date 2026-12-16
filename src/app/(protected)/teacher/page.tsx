@@ -21,6 +21,8 @@ import {
 } from "@/lib/lms/teacher-queries";
 import { hasAnyRole } from "@/lib/roles";
 
+export const metadata = { title: "Teacher Dashboard" };
+
 export const instant = false;
 
 const timeZone = "Asia/Manila";

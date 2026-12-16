@@ -20,6 +20,8 @@ import { termLabel } from "@/lib/lms/terms";
 
 import { createAssessment, updateLesson } from "./actions";
 
+export const metadata = { title: "Lesson" };
+
 export const instant = false;
 
 /** Manage one lesson: title, Markdown content, and lesson assessments. */
