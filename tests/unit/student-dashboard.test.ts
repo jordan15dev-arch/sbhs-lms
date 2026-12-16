@@ -34,10 +34,15 @@ test("SubjectCard renders the status label as text and in the progressbar name",
         next: "Fractions",
         percent: 57,
       },
+      index: 0,
     }),
   );
   assert.match(html, /In progress/);
   assert.match(html, /Term progress 57% \(In progress\)/);
+  assert.match(html, /role="progressbar"/);
+  assert.match(html, /aria-label="Term progress 57% \(In progress\)"/);
+  assert.match(html, /style="background-color:#E3EFFC/);
+  assert.match(html, /Mathematics/);
 });
 
 test("ContinueCard keeps progressbar semantics and a 44px Resume target", () => {

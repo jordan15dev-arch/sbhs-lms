@@ -70,8 +70,8 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
           {query ? "Clear search" : "View all"} <ArrowRight size={16} /></Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {data.subjects.map((subject) => subject.title.toLowerCase().includes(query.toLowerCase()) &&
-          <SubjectCard key={subject.id} subject={subject} />)}
+        {data.subjects.map((subject, index) => subject.title.toLowerCase().includes(query.toLowerCase()) &&
+          <SubjectCard key={subject.id} subject={subject} index={index} />)}
       </div>
       {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <Empty role="status" className="mt-4 w-full">
         <EmptyHeader>
