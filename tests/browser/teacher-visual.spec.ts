@@ -74,6 +74,14 @@ test("teacher visual compare: sign alignment captures", async ({ browser }) => {
       path: path.join(shotDir, "teacher-sign-curriculum-desktop.png"),
     });
 
+    // Catalogue in the Teacher sign shell (2026-12-16 fix): sidebar
+    // navigation preserved, read-only, no student destinations.
+    await page.goto("/student/subjects");
+    await expect(page.getByRole("heading", { name: "Browse subjects" })).toBeVisible();
+    await expect(page.getByText("Read-only catalogue").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Deadlines" })).toHaveCount(0);
+    await page.screenshot({ path: path.join(shotDir, "teacher-sign-catalog-desktop.png") });
+
     // Phone width: sidebar becomes a sheet; page must not overflow.
     await page.setViewportSize({ width: 412, height: 915 });
     await page.goto("/teacher");
@@ -88,27 +96,36 @@ test("teacher visual compare: sign alignment captures", async ({ browser }) => {
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
     }
     await page.screenshot({ path: path.join(shotDir, "teacher-sign-dashboard-mobile.png") });
-  } finally {
-    await context.close();
-  }
 
-  // Dark-mode dashboard in a fresh dark context.
-  const darkContext = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    colorScheme: "dark",
-  });
-  try {
-    await apiSignIn(darkContext, PHASE5_EMAILS.teacher);
-    const darkPage = await darkContext.newPage();
-    await darkPage.goto("/teacher");
+    // Catalogue at phone width in the Teacher shell (sheet closed).
+    await page.goto("/student/subjects");
+    await expect(page.getByRole("heading", { name: "Browse subjects" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("Read-only catalogue").first()).toBeVisible();
+    const catalogOverflow = await page.evaluate(() => {
+      const el = document.scrollingElement;
+      return el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : null;
+    });
+    if (catalogOverflow) {
+      expect(catalogOverflow.scrollWidth).toBeLessThanOrEqual(catalogOverflow.clientWidth + 1);
+    }
+    await page.screenshot({ path: path.join(shotDir, "teacher-sign-catalog-mobile.png") });
+
+    // Dark-mode dashboard via media emulation in the same signed-in
+    // context (a second API sign-in for the teacher rate-limits, 429).
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/teacher");
     await expect(
-      darkPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
+      page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
     ).toBeVisible();
-    await darkPage.screenshot({
+    await page.screenshot({
       path: path.join(shotDir, "teacher-sign-dashboard-dark.png"),
     });
+    await page.emulateMedia({ colorScheme: "light" });
   } finally {
-    await darkContext.close();
+    await context.close();
   }
 });
 

@@ -20,9 +20,15 @@ test("admin browsing subjects and settings: Administrator label and admin links"
   await expect(page.getByRole("heading", { name: "Browse subjects" })).toBeVisible();
   await expect(page.getByText("Administrator", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Academic Oversight$/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Administration$/ })).toBeVisible();
+  // Admin home is the sidebar's Administration group (Overview), not a
+  // footer link — the admin layout filters its own workspace link out
+  // of the footer, exactly as on /admin pages.
+  await expect(page.getByRole("link", { name: /^Overview$/ })).toBeVisible();
   await expect(page.getByLabel("Search enrolled subjects")).toHaveCount(0);
-  await expect(page.getByText("Students can request enrollment").first()).toBeVisible();
+  // 2026-12-16 fix: non-student catalogue viewers get their own shell
+  // (Admin here) and a read-only catalogue — no student destinations.
+  await expect(page.getByText("Read-only catalogue").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Deadlines" })).toHaveCount(0);
 
   await page.goto("/settings/account");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();

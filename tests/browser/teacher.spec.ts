@@ -61,12 +61,17 @@ test("teacher overview: stats, subjects nav, and term navigation", async ({ brow
     // Phase B: browsing the catalogue as a teacher keeps the Teaching
     // shell and Teacher label, with no student-only controls. Same
     // session — a second API sign-in here would rate-limit (429).
+    // 2026-12-16 fix: the catalogue renders in the Teacher sign shell
+    // (sidebar + account navigation), not StudentShell — no student
+    // destinations, no enrollment instructions, read-only.
     await page.goto("/student/subjects");
     await expect(page.getByRole("heading", { name: "Browse subjects" })).toBeVisible();
     await expect(page.getByText("Teacher", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: /^Administration$/ })).toHaveCount(0);
     await expect(page.getByLabel("Search enrolled subjects")).toHaveCount(0);
-    await expect(page.getByText("Students can request enrollment").first()).toBeVisible();
+    await expect(page.getByText("Read-only catalogue").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Deadlines" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Help" })).toHaveCount(0);
     await expect(page.getByText("Sign in as a student")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Request enrollment/ })).toHaveCount(0);
 

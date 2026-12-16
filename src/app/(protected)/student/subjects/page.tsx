@@ -9,6 +9,8 @@ import {
 import { GRADE_LEVELS, gradeLevelLabel, isGradeLevelValue } from "@/lib/lms/grade-level";
 import { gradeColor } from "@/components/dashboard/grade-color";
 
+import { effectiveRole } from "@/components/layouts/workspace-config";
+import { signTokensClass } from "@/components/sign/sign-classes";
 import { EnrollButton } from "@/components/lms/student/enroll-button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { prisma } from "@/server/db/prisma";
@@ -56,7 +58,13 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   const notice = typeof params.notice === "string" ? params.notice : "";
   const grade = isGradeLevelValue(gradeParam) ? gradeParam : null;
 
-  const isStudent = parseRoles(session.user.role).includes("student");
+  const roles = parseRoles(session.user.role);
+  const isStudent = roles.includes("student");
+  // Non-student viewers render in their own workspace shell (see
+  // student/layout.tsx). The Admin shell is the Register rendering and
+  // does not define --sign-* tokens, so declare them on <main> for
+  // admin viewers; student/teacher shells already provide them.
+  const needsPageSignTokens = effectiveRole(roles) === "admin";
 
   const subjects = await prisma.subject.findMany({
     where: { published: true, ...(grade ? { gradeLevel: grade } : {}) },
@@ -74,13 +82,18 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   });
 
   return (
-    <main id="main-content" className="flex flex-col gap-5">
+    <main
+      id="main-content"
+      className={needsPageSignTokens ? `flex flex-col gap-5 ${signTokensClass}` : "flex flex-col gap-5"}
+    >
       <header className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
           Browse subjects
         </h1>
         <p className="text-sm text-[var(--sign-muted)]">
-          Request enrollment. An administrator verifies access to each subject.
+          {isStudent
+            ? "Request enrollment. An administrator verifies access to each subject."
+            : "Published subjects across Grades 7–10."}
         </p>
       </header>
 
@@ -181,7 +194,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                       </form>
                     ) : (
                       <span className="text-xs font-bold text-[var(--sign-muted)]">
-                        Students can request enrollment
+                        Read-only catalogue
                       </span>
                     )}
                   </div>
