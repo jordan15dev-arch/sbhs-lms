@@ -17,8 +17,27 @@ Better Auth 1.7.28 detected ten duplicate POST routes because both `admin` and
 handlers once, alongside the stock admin plugin's `getUser`, `listUsers`,
 `listUserSessions`, `userHasPermission`, and guarded `setRole`. The application
 and both admin test fixtures share this composition. The production registry
-test checks API names and method/path ownership before dispatch. There is no
-logger change, schema migration, or production deployment.
+test checks API names and method/path ownership before dispatch. The fix does
+not change logging or require a migration.
+
+Local verification: `npm test` **68/68**, `npm run test:postgres` **62/62**
+on a disposable PostgreSQL 18 cluster, and `tsc --noEmit --incremental false`
+passed. HTTP ban and direct `auth.api.unbanUser` each produced one audit event;
+generic role/profile writes returned 404 through both entry points. A direct
+attempt to impersonate another administrator was denied without an audit event.
+The first unit/integration run timed out during fixture setup under concurrent
+load; the rerun passed without changing transaction timeouts.
+
+`npm run test:browser` (disposable environment): **22 passed, 2 failed,
+1 skipped**. Admin sign-in passed. `shell-visual.spec.ts` found two exact
+“Student” labels; `unified-shell.spec.ts` found no “Teaching” link on
+`/student/subjects` for the administrator. These are shell assertions;
+neither failure reported an endpoint conflict.
+
+Build follow-up: the disabled `adminUpdateUser` endpoint declares its
+`{ userId, data }` body so the direct API call type-checks while still returning
+404. The browser harness ran `npm run build` successfully on a fresh disposable
+database; the targeted desktop admin sign-in smoke test passed (1/1).
 
 | Priority | Implementation | Automated verification | Deployed | Manual verification |
 | --- | --- | --- | --- | --- |

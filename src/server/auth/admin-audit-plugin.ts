@@ -530,7 +530,7 @@ export const adminAuditPlugin = {
     ),
     adminUpdateUser: createAuthEndpoint(
       "/admin/update-user",
-      { method: "POST" },
+      { method: "POST", body: z.object({ userId: z.coerce.string(), data: z.record(z.string(), z.unknown()) }) },
       async () => { throw new APIError("NOT_FOUND"); },
     ),
     removeUser: createAuthEndpoint(
