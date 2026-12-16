@@ -119,10 +119,10 @@ function StudentNavLink({
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-1 px-0.5 text-xs font-extrabold uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none sm:min-h-11 sm:flex-none sm:justify-start sm:gap-2 sm:px-4 sm:text-sm sm:tracking-wide ${
+      className={`inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-1 px-0.5 text-xs font-extrabold uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none sm:min-h-11 sm:flex-none sm:justify-start sm:gap-2 sm:px-4 sm:text-sm sm:tracking-wide ${
         active
-          ? "bg-[var(--sign-yellow)] text-[var(--sign-black)]"
-          : "text-[var(--sign-paper)] hover:bg-[var(--sign-paper)]/10 sm:text-[var(--sign-fg)] sm:hover:bg-[var(--sign-ground)]"
+          ? "bg-[var(--sign-yellow)] text-[var(--sign-black)] focus-visible:ring-[var(--sign-black)]"
+          : "text-[var(--sign-paper)] hover:bg-[var(--sign-paper)]/10 focus-visible:ring-[var(--sign-yellow)] sm:text-[var(--sign-fg)] sm:hover:bg-[var(--sign-ground)] sm:focus-visible:ring-[var(--sign-focus)]"
       }`}
     >
       <Icon size={18} aria-hidden className="size-4 shrink-0 sm:size-[18px]" />
@@ -169,7 +169,7 @@ export function StudentShell({
     <div className="min-h-screen bg-[var(--sign-ground)] text-[var(--sign-fg)] [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-[var(--sign-yellow)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--sign-black)] focus:outline-none"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-[var(--sign-yellow)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--sign-black)] focus:outline-none"
       >
         Skip to main content
       </a>
@@ -203,13 +203,13 @@ export function StudentShell({
               className="flex min-h-11 items-center gap-2.5 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)]"
             >
               <span aria-hidden className="shrink-0">
-                <Avatar className="size-10 rounded-none bg-[var(--sign-yellow)]">
+                <Avatar className="size-10 rounded-none bg-[var(--sign-paper)]">
                   <AvatarImage
                     src={user.image ?? undefined}
                     alt=""
                     className="rounded-none"
                   />
-                  <AvatarFallback className="rounded-none bg-[var(--sign-yellow)] text-sm font-extrabold text-[var(--sign-black)]">
+                  <AvatarFallback className="rounded-none bg-[var(--sign-paper)] text-sm font-extrabold text-[var(--sign-black)]">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
@@ -228,7 +228,7 @@ export function StudentShell({
             </Link>
             <Link
               href="/auth/sign-out"
-              className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-bold text-[var(--sign-paper)] transition-colors duration-200 hover:bg-[var(--sign-yellow)] hover:text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)] motion-reduce:transition-none"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2 text-sm font-bold text-[var(--sign-paper)] transition-colors duration-200 hover:bg-[var(--sign-yellow)] hover:text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)] motion-reduce:transition-none lg:min-w-0 lg:justify-start"
             >
               <LogOut size={18} aria-hidden className="shrink-0" />
               <span className="hidden lg:inline">Sign out</span>
