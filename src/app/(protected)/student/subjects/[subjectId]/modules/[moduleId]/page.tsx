@@ -1,17 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
 
 import { AssessmentList } from "@/components/lms/student/assessment-list";
 import { MarkReadButton } from "@/components/lms/student/mark-read-button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader
-} from "@/components/ui/card";
+import { gradeColor } from "@/components/dashboard/grade-color";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { requireSession } from "@/lib/lms/access";
 import { componentLabels } from "@/lib/lms/curriculum";
 import {
@@ -24,6 +19,16 @@ import { termLabel } from "@/lib/lms/terms";
 export const metadata = { title: "Module" };
 
 export const instant = false;
+
+const panelClass =
+  "flex flex-col gap-4 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 sm:p-5";
+const sectionTitleClass =
+  "text-xl font-extrabold [font-family:var(--font-display)]";
+const sectionDescClass = "text-sm text-[var(--sign-muted)]";
+const signLinkClass =
+  "inline-flex min-h-11 items-center font-bold text-[var(--sign-fg)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+const finalizedChipClass =
+  "inline-flex min-h-7 items-center bg-[var(--sign-panel)] px-2.5 text-xs font-extrabold uppercase tracking-wide text-[var(--sign-paper)]";
 
 /** One module for a student: lessons, read state, and assessments. */
 export default async function StudentModulePage({
@@ -60,25 +65,49 @@ export default async function StudentModulePage({
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-medium">{data.module.title}</h1>
-          <Badge variant="outline">{termLabel(data.term)}</Badge>
-          {data.finalized ? <Badge variant="secondary">finalized</Badge> : null}
+      <header className="flex flex-col gap-4">
+        <div className="flex items-start gap-4">
+          <div
+            aria-hidden
+            className={`flex size-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:size-20 ${gradeColor(data.subject.gradeLevel).tileClass}`}
+          >
+            <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+              Grade
+            </span>
+            <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">
+              {data.subject.gradeLevel.slice("GRADE_".length)}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+              {data.module.title}
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
+              {gradeLevelLabel(data.subject.gradeLevel)} ·{" "}
+              {termLabel(data.term)}
+            </p>
+            {data.finalized ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span className={finalizedChipClass}>finalized</span>
+              </div>
+            ) : null}
+          </div>
         </div>
         <nav aria-label="Breadcrumb">
-          <ol className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--sign-muted)]">
             <li>
               <Link
                 href={`/student/subjects/${subjectId}`}
-                className="underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={signLinkClass}
               >
                 {data.subject.title}
               </Link>
             </li>
-            <li aria-hidden="true">›</li>
+            <li aria-hidden="true">
+              <ChevronRight size={14} aria-hidden />
+            </li>
             <li>
-              <span aria-current="page" className="text-foreground">
+              <span aria-current="page" className="text-[var(--sign-fg)]">
                 {data.module.title}
               </span>
             </li>
@@ -90,33 +119,39 @@ export default async function StudentModulePage({
         <NoticeBanner message={unavailableNotice} />
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <h2 className="font-heading text-sm font-medium">Lessons</h2>
-          <CardDescription>
+      <section aria-label="Lessons" className={panelClass}>
+        <div className="flex flex-col gap-1.5">
+          <h2 className={sectionTitleClass}>Lessons</h2>
+          <p className={sectionDescClass}>
             {data.module.lessons.length} lesson
             {data.module.lessons.length === 1 ? "" : "s"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+          </p>
+        </div>
+        <div className="flex flex-col">
           {data.module.lessons.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No lessons yet.</p>
+            <p className="text-sm text-[var(--sign-muted)]">No lessons yet.</p>
           ) : (
             data.module.lessons.map((lesson) => (
               <div
                 key={lesson.id}
-                className="flex flex-col gap-2 border-b pb-3 last:border-b-0"
+                className="flex flex-col gap-2 border-b border-[var(--sign-line)] py-3 first:pt-0 last:border-b-0 last:pb-0"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex min-w-0 flex-wrap items-center gap-2">
-                    <a
-                      className="inline-flex min-h-7 items-center pointer-coarse:min-h-11 font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    <Link
+                      className={`${signLinkClass} gap-1.5`}
                       href={`/student/subjects/${subjectId}/modules/${moduleId}/lessons/${lesson.id}`}
                     >
                       {lesson.position}. {lesson.title}
-                    </a>
+                      {lesson.isRead ? (
+                        <>
+                          <Check size={16} aria-hidden className="shrink-0" />{" "}
+                          <span className="sr-only">(completed)</span>
+                        </>
+                      ) : null}
+                    </Link>
                     {lesson.slotKind ? (
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-xs text-[var(--sign-muted)]">
                         {componentLabels[lesson.slotKind]}
                         {lesson.requiredForExam
                           ? " · Required for exam"
@@ -137,25 +172,23 @@ export default async function StudentModulePage({
               </div>
             ))
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <h2 className="font-heading text-sm font-medium">Module assessments</h2>
-          <CardDescription>
+      <section aria-label="Module assessments" className={panelClass}>
+        <div className="flex flex-col gap-1.5">
+          <h2 className={sectionTitleClass}>Module assessments</h2>
+          <p className={sectionDescClass}>
             {data.module.assessments.length} assessment
             {data.module.assessments.length === 1 ? "" : "s"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AssessmentList
-            assessments={data.module.assessments}
-            now={now}
-            emptyLabel="No module assessments yet."
-          />
-        </CardContent>
-      </Card>
+          </p>
+        </div>
+        <AssessmentList
+          assessments={data.module.assessments}
+          now={now}
+          emptyLabel="No module assessments yet."
+        />
+      </section>
 
       <nav
         aria-label="Module navigation"
@@ -164,21 +197,21 @@ export default async function StudentModulePage({
         {data.moduleNav.prev ? (
           <Link
             href={`/student/subjects/${subjectId}/modules/${data.moduleNav.prev.id}`}
-            className="inline-flex min-h-7 items-center gap-1.5 pointer-coarse:min-h-11 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={`${signLinkClass} gap-1.5`}
           >
             <ArrowLeft size={16} aria-hidden /> Previous module
           </Link>
         ) : (
           <span aria-hidden="true" />
         )}
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs tabular-nums text-[var(--sign-muted)]">
           Module {data.module.position} of {data.moduleNav.total} ·{" "}
           {termLabel(data.term)}
         </span>
         {data.moduleNav.next ? (
           <Link
             href={`/student/subjects/${subjectId}/modules/${data.moduleNav.next.id}`}
-            className="inline-flex min-h-7 items-center gap-1.5 pointer-coarse:min-h-11 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={`${signLinkClass} gap-1.5`}
           >
             Next module <ArrowRight size={16} aria-hidden />
           </Link>

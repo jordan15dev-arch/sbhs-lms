@@ -8,8 +8,8 @@ import { connection } from "next/server";
 
 import { Settings } from "@/components/auth/settings/settings";
 import { DashboardShell } from "@/components/layouts/dashboard-shell";
+import { StudentShell } from "@/components/layouts/student-shell";
 import {
-  STUDENT_NAV_ITEMS,
   adminNavItems,
   effectiveRole,
   effectiveRoleLabel,
@@ -72,32 +72,43 @@ export default async function SettingsPage({
   // Settings live inside the active authorized workspace's shell (1A):
   // static per-role navigation only — no dashboard/counts queries here.
   // The brand mark is the way back; footer links switch workspaces.
+  // Students get the Yellow Signs StudentShell (2026-12-16); teacher and
+  // admin keep the shared DashboardShell.
   const navGroups =
-    role === "student"
-      ? [{ label: "Workspace", items: STUDENT_NAV_ITEMS }]
-      : role === "teacher"
-        ? [{ label: "Teaching", items: [{ href: "/teacher", label: "Overview", icon: "teaching" as const, exact: true }] }]
-        : role === "admin"
-          ? [{ label: "Administration", items: adminNavItems() }]
-          : [];
+    role === "teacher"
+      ? [{ label: "Teaching", items: [{ href: "/teacher", label: "Overview", icon: "teaching" as const, exact: true }] }]
+      : role === "admin"
+        ? [{ label: "Administration", items: adminNavItems() }]
+        : [];
+
+  const shellUser = {
+    name: accountUser.name || accountUser.email,
+    image: accountUser.image ?? null,
+    roleLabel: effectiveRoleLabel(roles),
+  };
+  const settingsMain = (
+    <main id="main-content" className="mx-auto w-full max-w-3xl">
+      <h1 className="pb-3 text-lg font-medium">Settings</h1>
+      <Settings path={path} />
+    </main>
+  );
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <DashboardShell
-        brandHref={role === "teacher" ? "/teacher" : role === "admin" ? "/admin" : "/student"}
-        navGroups={navGroups}
-        workspaceLinks={workspaceLinksForRoles(roles)}
-        user={{
-          name: accountUser.name || accountUser.email,
-          image: accountUser.image ?? null,
-          roleLabel: effectiveRoleLabel(roles),
-        }}
-      >
-        <main id="main-content" className="mx-auto w-full max-w-3xl">
-          <h1 className="pb-3 text-lg font-medium">Settings</h1>
-          <Settings path={path} />
-        </main>
-      </DashboardShell>
+      {role === "student" ? (
+        <StudentShell user={shellUser} roles={roles}>
+          {settingsMain}
+        </StudentShell>
+      ) : (
+        <DashboardShell
+          brandHref={role === "teacher" ? "/teacher" : role === "admin" ? "/admin" : "/student"}
+          navGroups={navGroups}
+          workspaceLinks={workspaceLinksForRoles(roles)}
+          user={shellUser}
+        >
+          {settingsMain}
+        </DashboardShell>
+      )}
     </HydrationBoundary>
   );
 }

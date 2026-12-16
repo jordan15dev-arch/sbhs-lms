@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { PHASE5_BASE_URL, PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared";
@@ -48,6 +49,62 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     const studentPage = await studentContext.newPage();
     await studentPage.goto("/student");
     await expect(studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+
+    // Day-planner: Summary region holds the three stats; the due pill is
+    // independent and rendered only when there is something due.
+    const summary = studentPage.getByRole("region", { name: "Summary" });
+    await expect(summary.getByText("Subjects enrolled")).toBeVisible();
+    await expect(summary.getByText("Lessons completed")).toBeVisible();
+    await expect(summary.getByText("Average progress")).toBeVisible();
+
+    // Exactly one continue state present: Resume link, caught-up panel, or no subjects.
+    // (Seed-dependent branch: with the current Phase5 seed this exercises the
+    // caught-up state; Resume/due>0 branches need seed data with lessons/deadlines.)
+    const continueStateCount =
+      (await studentPage.getByRole("link", { name: /Resume lesson/ }).count()) +
+      (await studentPage.getByText(/nothing new to resume this term/i).count()) +
+      (await studentPage.getByText("No subjects yet").count());
+    expect(continueStateCount, "exactly one continue state").toBe(1);
+
+    // Due pill (header) renders only when something is due; when present it
+    // must link to the calendar. (Due count is seed-dependent.)
+    const duePill = studentPage.getByRole("link", { name: /\d+ due in the next 7 days/i });
+    if ((await duePill.count()) > 0) {
+      await expect(duePill).toBeVisible();
+      await expect(duePill).toHaveAttribute("href", "/student/calendar");
+    }
+
+    // Subject cards show a text status label when subjects exist.
+    if ((await studentPage.getByRole("heading", { name: "Your subjects" }).count()) > 0) {
+      await expect(
+        studentPage.getByText(/Not started|In progress|Term complete/).first(),
+      ).toBeVisible();
+    }
+
+    // Axe: no serious/critical violations on /student (same tags as a11y-visual.spec.ts).
+    const results = await new AxeBuilder({ page: studentPage })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      results.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
+    ).toEqual([]);
+
+    // No page-level horizontal overflow at desktop width.
+    const overflow = await studentPage.evaluate(() => {
+      const el = document.scrollingElement;
+      return el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : null;
+    });
+    if (overflow) {
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    }
+
+    // Search no-results panel (new behaviour; fails against the old plain paragraph).
+    // EmptyTitle renders a div (existing primitive pattern), so assert by text.
+    await studentPage.goto("/student?q=zzz-no-match");
+    await expect(studentPage.getByText(/No subjects match/).first()).toBeVisible();
+    await expect(studentPage.getByRole("link", { name: /Clear search/ }).first()).toBeVisible();
+    await studentPage.goto("/student");
+
     await studentPage.screenshot({
       path: path.join(shotDir, "shell-student-desktop.png"),
     });
@@ -57,19 +114,35 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     await expect(
       studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
     ).toBeVisible({ timeout: 15_000 });
+    // Yellow Signs shell (2026-12-16): no sidebar/toggle for students;
+    // destinations are always visible in the bottom bar. Search was
+    // distilled out of the sign bar into the dashboard subjects header
+    // (2026-12-16 distill) — still on this page, below the summary.
+    await expect(
+      studentPage.getByRole("button", { name: /toggle sidebar/i }),
+    ).toHaveCount(0);
+    await expect(studentPage.getByRole("link", { name: "Deadlines" })).toBeVisible();
+    await expect(studentPage.getByLabel("Search enrolled subjects")).toBeVisible();
     await studentPage.waitForLoadState("networkidle").catch(() => undefined);
     await studentPage.screenshot({
       path: path.join(shotDir, "shell-student-mobile.png"),
     });
 
-    // Phase A/B unification within the same student session (no second
-    // sign-in — repeated API sign-ins rate-limit): Settings keeps the
-    // Workspace sidebar and the Student account label, Back link gone.
+    // Within the same student session (no second sign-in — repeated API
+    // sign-ins rate-limit): the single account menu button holds
+    // Settings + Sign out (distill, 2026-12-16); Settings keeps the
+    // student sign-bar shell and the Student account label, Back link gone.
     await studentPage.setViewportSize({ width: 1280, height: 800 });
-    await studentPage.goto("/settings/account");
+    await expect(
+      studentPage.getByRole("banner").getByLabel("Search enrolled subjects"),
+    ).toHaveCount(0);
+    await studentPage.getByRole("button", { name: /account menu/ }).click();
+    await expect(studentPage.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect(studentPage.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    await studentPage.getByRole("menuitem", { name: "Settings" }).click();
     await expect(studentPage.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(
-      studentPage.getByRole("link", { name: /Browse subjects/ }).first(),
+      studentPage.getByRole("link", { name: "Subjects" }),
     ).toBeVisible();
     await expect(studentPage.getByText("Student", { exact: true })).toBeVisible();
     await expect(

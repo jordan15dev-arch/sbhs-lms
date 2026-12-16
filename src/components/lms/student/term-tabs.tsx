@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { termLabel, TERM_ORDER, type TermValue } from "@/lib/lms/terms";
@@ -28,17 +29,17 @@ export function TermTabs({
             href={`/student/subjects/${subjectId}?term=${term}`}
             aria-current={term === current ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-7 items-center rounded-none border border-border px-3 py-1.5 text-xs pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none",
               term === current
-                ? "bg-primary text-primary-foreground"
-                : "bg-card text-card-foreground hover:bg-accent"
+                ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
+                : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
             )}
           >
             {termLabel(term)}
             {finalized ? (
               <>
-                <span aria-hidden="true"> ✓</span>
-                <span className="sr-only"> (finalized)</span>
+                <Check size={14} aria-hidden className="shrink-0" />{" "}
+                <span className="sr-only">(finalized)</span>
               </>
             ) : null}
           </Link>

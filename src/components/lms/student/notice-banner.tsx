@@ -7,7 +7,10 @@ export const unavailableNotice =
  */
 export function NoticeBanner({ message }: { message: string }) {
   return (
-    <p role="status" className="border px-3 py-2 text-sm">
+    <p
+      role="status"
+      className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 py-3 text-sm font-bold text-[var(--sign-fg)]"
+    >
       {message}
     </p>
   );

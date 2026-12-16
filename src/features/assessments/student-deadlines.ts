@@ -27,6 +27,6 @@ export function getUpcomingDeadlines(studentId: string, now: Date) {
   return prisma.assessment.findMany({
     where: upcomingWork(studentId, now),
     orderBy: [{ dueAt: "asc" }, { id: "asc" }],
-    select: { id: true, title: true, dueAt: true, subjectTerm: { select: { subject: { select: { title: true } } } } }
+    select: { id: true, title: true, dueAt: true, subjectTerm: { select: { subject: { select: { title: true, gradeLevel: true } } } } }
   });
 }

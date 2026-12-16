@@ -8,13 +8,8 @@ import { SubmissionForm } from "@/components/lms/student/submission-form";
 import { beginExam } from "@/lib/lms/student-actions";
 import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge";
 import { Markdown } from "@/components/lms/markdown";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader
-} from "@/components/ui/card";
+import { gradeColor } from "@/components/dashboard/grade-color";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { requireSession } from "@/lib/lms/access";
 import { componentLabels } from "@/lib/lms/curriculum";
 import { isSubmissionWindowClosed } from "@/lib/lms/deadline";
@@ -32,6 +27,16 @@ import { saveDraft, submitAssessment } from "./actions";
 export const metadata = { title: "Assessment" };
 
 export const instant = false;
+
+const panelClass =
+  "flex flex-col gap-4 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 sm:p-5";
+const sectionTitleClass =
+  "text-xl font-extrabold [font-family:var(--font-display)]";
+const sectionDescClass = "text-sm text-[var(--sign-muted)]";
+const signLinkClass =
+  "inline-flex min-h-11 items-center font-bold text-[var(--sign-fg)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+const chipClass =
+  "inline-flex min-h-7 items-center border-2 border-[var(--sign-line)] px-2.5 text-xs font-extrabold uppercase tracking-wide text-[var(--sign-fg)]";
 
 /** One assessment for a student: instructions, status, and the answer form. */
 export default async function StudentAssessmentPage({
@@ -87,95 +92,108 @@ export default async function StudentAssessmentPage({
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-medium">{assessment.title}</h1>
-          <Badge variant="outline">{assessmentTypeLabel(assessment.type)}</Badge>
-          <Badge variant="outline">
-            {assessmentScopeLabel(assessment.scope)}
-          </Badge>
-          {assessment.slotKind ? (
-            <Badge variant="outline">
-              {componentLabels[assessment.slotKind]}
-              {assessment.requiredForExam ? " · Required for exam" : ""}
-            </Badge>
-          ) : null}
-          <AssessmentStatusBadge status={status} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          <Link
-            className="underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            href={`/student/subjects/${subject.id}?term=${term}`}
+      <header className="flex flex-col gap-4">
+        <div className="flex items-start gap-4">
+          <div
+            aria-hidden
+            className={`flex size-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:size-20 ${gradeColor(subject.gradeLevel).tileClass}`}
           >
-            {subject.title} · {termLabel(term)}
-          </Link>
-        </p>
-        <p className="text-sm text-muted-foreground">{dueLine}</p>
-        <p className="text-sm text-muted-foreground">{lastAcceptedLine}</p>
+            <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+              Grade
+            </span>
+            <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">
+              {subject.gradeLevel.slice("GRADE_".length)}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+              {assessment.title}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className={chipClass}>
+                {assessmentTypeLabel(assessment.type)}
+              </span>
+              <span className={chipClass}>
+                {assessmentScopeLabel(assessment.scope)}
+              </span>
+              {assessment.slotKind ? (
+                <span className={chipClass}>
+                  {componentLabels[assessment.slotKind]}
+                  {assessment.requiredForExam ? " · Required for exam" : ""}
+                </span>
+              ) : null}
+              <AssessmentStatusBadge status={status} />
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm text-[var(--sign-muted)]">
+            <Link
+              className={signLinkClass}
+              href={`/student/subjects/${subject.id}?term=${term}`}
+            >
+              {subject.title} · {termLabel(term)}
+            </Link>{" "}
+            · {gradeLevelLabel(subject.gradeLevel)}
+          </p>
+          <p className="text-sm text-[var(--sign-muted)]">{dueLine}</p>
+          <p className="text-sm text-[var(--sign-muted)]">{lastAcceptedLine}</p>
+        </div>
       </header>
 
       {data.eligibility && !submission ? (
-        <Card>
-          <CardHeader>
-            <h2 className="font-heading text-sm font-medium">Exam readiness</h2>
-          </CardHeader>
-          <CardContent>
-            <ExamEligibilityPanel
-              eligibility={data.eligibility}
-              subjectId={subject.id}
-            />
-          </CardContent>
-        </Card>
+        <section aria-label="Exam readiness" className={panelClass}>
+          <h2 className={sectionTitleClass}>Exam readiness</h2>
+          <ExamEligibilityPanel
+            eligibility={data.eligibility}
+            subjectId={subject.id}
+          />
+        </section>
       ) : null}
       {assessment.instructions ? (
-        <Card>
-          <CardHeader>
-            <h2 className="font-heading text-sm font-medium">Instructions</h2>
-          </CardHeader>
-          <CardContent>
-            <Markdown>{assessment.instructions}</Markdown>
-          </CardContent>
-        </Card>
+        <section aria-label="Instructions" className={panelClass}>
+          <h2 className={sectionTitleClass}>Instructions</h2>
+          <Markdown>{assessment.instructions}</Markdown>
+        </section>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <h2 className="font-heading text-sm font-medium">Your work</h2>
-          <CardDescription>
+      <section aria-label="Your work" className={panelClass}>
+        <div className="flex flex-col gap-1.5">
+          <h2 className={sectionTitleClass}>Your work</h2>
+          <p className={sectionDescClass}>
             {submission?.submittedAt
               ? `Submitted ${formatDateTime(submission.submittedAt)}`
               : "Nothing submitted yet."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+          </p>
+        </div>
+        <div className="flex flex-col gap-4">
           {graded && submission ? (
             <div className="flex flex-col gap-2">
-              <p className="text-3xl tabular-nums">
+              <p className="text-4xl font-extrabold tabular-nums [font-family:var(--font-display)]">
                 {formatScore(submission.score, assessment.maxScore)}
               </p>
               {submission.feedback ? (
                 <div className="flex flex-col gap-1">
-                  <span className="text-muted-foreground text-xs">Feedback</span>
+                  <span className="text-xs text-[var(--sign-muted)]">
+                    Feedback
+                  </span>
                   <p className="whitespace-pre-wrap text-sm">
                     {submission.feedback}
                   </p>
                 </div>
               ) : (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-[var(--sign-muted)]">
                   No feedback yet.
                 </p>
               )}
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 <Link
                   href={`/student/subjects/${subject.id}?term=${term}`}
-                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className={signLinkClass}
                 >
                   Back to {subject.title}
                 </Link>
-                <Link
-                  href="/student/calendar"
-                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
+                <Link href="/student/calendar" className={signLinkClass}>
                   View deadlines
                 </Link>
               </p>
@@ -200,7 +218,7 @@ export default async function StudentAssessmentPage({
               ) : null}
               {submission?.linkUrl ? (
                 <a
-                  className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-block max-w-full font-bold break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
                   href={submission.linkUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -208,7 +226,7 @@ export default async function StudentAssessmentPage({
                   {submission.linkUrl}
                 </a>
               ) : null}
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-[var(--sign-muted)]">
                 {finalized
                   ? "This term is finalized; your work is read-only."
                   : submitted
@@ -220,29 +238,23 @@ export default async function StudentAssessmentPage({
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 <Link
                   href={`/student/subjects/${subject.id}?term=${term}`}
-                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className={signLinkClass}
                 >
                   Back to {subject.title}
                 </Link>
                 {submitted ? (
-                  <Link
-                    href="/student/calendar"
-                    className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
+                  <Link href="/student/calendar" className={signLinkClass}>
                     View deadlines
                   </Link>
                 ) : null}
-                <Link
-                  href="/student/help"
-                  className="font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
+                <Link href="/student/help" className={signLinkClass}>
                   Help
                 </Link>
               </p>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </main>
   );
 }

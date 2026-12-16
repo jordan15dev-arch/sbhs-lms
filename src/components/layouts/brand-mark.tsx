@@ -12,10 +12,14 @@ import seal from "@/images/san-bartolome-highschool-logo.webp";
 export function BrandMark({
   href,
   compact = false,
+  variant = "default",
 }: {
   href: string;
   compact?: boolean;
+  /** `sign` = Yellow Signs terminal-bar lockup (student shell only). */
+  variant?: "default" | "sign";
 }) {
+  const sign = variant === "sign";
   return (
     <Link
       href={href}
@@ -23,20 +27,54 @@ export function BrandMark({
       // compact seal-only variant needs an explicit label (axe
       // label-content-name-mismatch otherwise, verified 2026-12-14).
       aria-label={compact ? "SBHS home" : undefined}
-      className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={
+        sign
+          ? "flex items-center gap-3 px-1 py-1.5 text-[var(--sign-paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)]"
+          : "flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      }
     >
-      <Image
-        src={seal}
-        alt=""
-        width={40}
-        height={40}
-        priority
-        className="size-10 shrink-0 rounded-none object-contain"
-      />
+      {sign ? (
+        <span
+          aria-hidden
+          className="grid size-11 shrink-0 place-items-center bg-[var(--sign-paper)] p-1"
+        >
+          <Image
+            src={seal}
+            alt=""
+            width={40}
+            height={40}
+            priority
+            className="size-full rounded-none object-contain"
+          />
+        </span>
+      ) : (
+        <Image
+          src={seal}
+          alt=""
+          width={40}
+          height={40}
+          priority
+          className="size-10 shrink-0 rounded-none object-contain"
+        />
+      )}
       {compact ? null : (
-        <span className="group-data-[collapsible=icon]:hidden">
-          <strong>SBHS</strong>
-          <small className="block text-muted-foreground">Learning Management</small>
+        <span className={sign ? undefined : "group-data-[collapsible=icon]:hidden"}>
+          <strong
+            className={
+              sign ? "[font-family:var(--font-display)] text-lg leading-none" : undefined
+            }
+          >
+            SBHS
+          </strong>
+          <small
+            className={
+              sign
+                ? "block text-xs font-bold text-[var(--sign-paper)]/70"
+                : "block text-muted-foreground"
+            }
+          >
+            Learning Management
+          </small>
         </span>
       )}
     </Link>
