@@ -36,7 +36,7 @@ Unit/SSR tests for bands/rows/states; tsc+ESLint clean; compiled-CSS token verif
 
 - **THESIS:** The dashboard as airport wayfinding: every band carries one message, and the next lesson is the sign you follow now. It refuses the LMS stat-card/course-card grid and the gamified planner.
 - **OWN-WORLD:** Schiphol yellow reserved for wayfinding, sign black, surface gray, black pictogram squares, monumental humanist type and numerals, sentence-case labels, hairline-framed bands.
-- **STORY:** The student lands, reads the date and greeting, follows the yellow NEXT band to resume, checks the black due band, then scans the numbered subject signs.
-- **FIRST VIEWPORT:** Phone width: date eyebrow, greeting, full-bleed yellow NEXT band with edge-locked arrow square, monumental lesson title and black Resume pill; black due band and white subject sign-rows below.
+- **STORY:** The student lands, reads the date and greeting, follows the yellow NEXT band to resume, checks the yellow due band, then scans the numbered subject signs.
+- **FIRST VIEWPORT:** Phone width: greeting with the date integrated into its sub-line, full-bleed yellow NEXT band with edge-locked arrow square, monumental lesson title and black Resume pill; yellow due band and white subject sign-rows below.
 - **FORM:** Airport terminal wayfinding sign bands (winning challenger, bolder round; seed:86a1d0ff9b1ac390)
 - **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

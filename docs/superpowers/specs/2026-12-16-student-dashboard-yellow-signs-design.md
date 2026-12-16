@@ -28,7 +28,7 @@ Direction contract lives in `.impeccable/surfaces/src-app-protected-student-page
   One message per band.
 - **Layout (phone):** date eyebrow → greeting → yellow NEXT band
   (subject kicker, monumental lesson title, module/segment line, black
-  Resume pill) → black DUE band (only when `dueSoon > 0`) → black
+  Resume pill) → yellow DUE band (only when `dueSoon > 0`; wayfinding to the calendar) → black
   Summary band (three labeled counts) → subject sign rows: black square
   with monumental gate number (index), subject name, teacher · term,
   right-aligned percent + text status, progress hairline.

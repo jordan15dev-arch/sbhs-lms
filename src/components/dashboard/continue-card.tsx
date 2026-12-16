@@ -18,11 +18,11 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
   return (
     <section
       aria-label="Continue learning"
-      className="flex overflow-hidden bg-[var(--sign-yellow)] text-[var(--sign-black)] shadow-[0_10px_24px_rgba(11,11,11,0.18)]"
+      className="flex overflow-hidden bg-[var(--sign-yellow)] text-[var(--sign-black)]"
     >
       <div className="min-w-0 flex-1 p-5 sm:p-6">
         <h2 className="[font-family:var(--font-display)] text-4xl font-extrabold leading-[1.05]">
-          {item.subject}
+          Next: {item.subject}
         </h2>
         <p className="mt-1.5 text-lg font-bold leading-snug">
           Module {item.module} — {item.title}
@@ -84,7 +84,7 @@ export function CaughtUpCard() {
   return (
     <section
       aria-label="Continue learning"
-      className="flex overflow-hidden bg-[var(--sign-black)] text-[var(--sign-paper)] shadow-[0_10px_24px_rgba(11,11,11,0.25)]"
+      className="flex overflow-hidden bg-[var(--sign-panel)] text-[var(--sign-paper)]"
     >
       <div className="min-w-0 flex-1 p-5 sm:p-6">
         <h2 className="[font-family:var(--font-display)] text-2xl font-extrabold leading-tight sm:text-3xl">
@@ -95,7 +95,7 @@ export function CaughtUpCard() {
         </p>
         <Link
           href="/student/subjects"
-          className="mt-5 inline-flex min-h-11 items-center gap-2 bg-[var(--sign-yellow)] px-6 text-base font-bold text-[var(--sign-black)] transition duration-200 hover:brightness-105 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-black)]"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 bg-[var(--sign-yellow)] px-6 text-base font-bold text-[var(--sign-black)] transition duration-200 hover:brightness-105 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)]"
         >
           <span
             aria-hidden

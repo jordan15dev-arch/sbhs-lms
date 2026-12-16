@@ -22,11 +22,11 @@ export function SubjectCard({
   return (
     <Link
       href={`/student/subjects/${subject.id}`}
-      className="group flex items-stretch overflow-hidden border-2 border-[var(--sign-black)] bg-[var(--sign-card)] text-[var(--sign-fg)] transition duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
+      className="group flex items-stretch overflow-hidden border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
     >
       <span
         aria-hidden
-        className="flex w-14 shrink-0 items-center justify-center bg-[var(--sign-black)] [font-family:var(--font-display)] text-xl font-black text-[var(--sign-paper)] sm:w-16 sm:text-2xl"
+        className="flex w-14 shrink-0 items-center justify-center bg-[var(--sign-panel)] [font-family:var(--font-display)] text-xl font-black text-[var(--sign-paper)] sm:w-16 sm:text-2xl"
       >
         {gate}
       </span>
@@ -42,12 +42,11 @@ export function SubjectCard({
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <span className="block [font-family:var(--font-display)] text-2xl font-black leading-none tabular-nums">
-              {subject.percent}
-              <span className="text-base font-bold">%</span>
-            </span>
-            <span className="mt-1 block text-xs font-bold uppercase tracking-wide text-[var(--sign-muted)]">
+            <span className="block text-sm font-extrabold uppercase tracking-wide text-[var(--sign-fg)]">
               {status}
+            </span>
+            <span className="mt-1 block text-base font-bold tabular-nums text-[var(--sign-muted)]">
+              {subject.percent}%
             </span>
           </span>
         </span>

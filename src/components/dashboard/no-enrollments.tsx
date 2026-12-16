@@ -14,7 +14,7 @@ import {
 /** Shown when the student isn't enrolled in anything yet. */
 export function NoEnrollments() {
   return (
-    <Empty className="w-full border-2 border-[var(--sign-black)] bg-[var(--sign-card)] text-[var(--sign-fg)]">
+    <Empty className="w-full border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)]">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <BookOpenIcon aria-hidden />
@@ -27,7 +27,7 @@ export function NoEnrollments() {
       <EmptyContent>
         <Button
           nativeButton={false}
-          className="bg-[var(--sign-black)] text-[var(--sign-yellow)] hover:bg-[var(--sign-black)]/85"
+          className="min-h-11 bg-[var(--sign-panel)] text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85"
           render={<Link href="/student/subjects" />}
         >
           Browse subjects
@@ -35,7 +35,7 @@ export function NoEnrollments() {
         <Button
           nativeButton={false}
           variant="outline"
-          className="border-[var(--sign-black)] text-[var(--sign-fg)]"
+          className="min-h-11 border-[var(--sign-line)] text-[var(--sign-fg)]"
           render={<Link href="/student/help" />}
         >
           Read the Help page
