@@ -34,6 +34,7 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { signSidebarClass } from "@/components/sign/sign-classes";
 import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -96,6 +97,13 @@ export type DashboardNavGroup = {
 };
 
 export type DashboardShellProps = {
+  /**
+   * "sign" renders the Yellow Signs variant used by the Teacher
+   * workspace (2026-12-16): same sidebar structure and behaviour,
+   * sign-token chrome. Default keeps the Register rendering (Admin,
+   * non-teacher Settings).
+   */
+  variant?: "default" | "sign";
   /** Sidebar brand target and compact top-bar brand target. */
   brandHref: string;
   /** Sidebar navigation groups, rendered top to bottom. */
@@ -107,7 +115,15 @@ export type DashboardShellProps = {
   children: ReactNode;
 };
 
-function ShellNavItem({ item, pathname }: { item: DashboardNavItem; pathname: string }) {
+function ShellNavItem({
+  item,
+  pathname,
+  sign = false,
+}: {
+  item: DashboardNavItem;
+  pathname: string;
+  sign?: boolean;
+}) {
   const Icon = SHELL_ICONS[item.icon];
   const active =
     item.isActive ??
@@ -121,6 +137,7 @@ function ShellNavItem({ item, pathname }: { item: DashboardNavItem; pathname: st
         render={<Link href={item.href} aria-current={active ? "page" : undefined} />}
         isActive={active}
         tooltip={pending ? `${item.label} (${pending} pending)` : item.label}
+        className={sign ? "min-h-11 px-3 text-sm font-bold" : undefined}
       >
         <Icon />
         <span>{item.label}</span>
@@ -131,6 +148,7 @@ function ShellNavItem({ item, pathname }: { item: DashboardNavItem; pathname: st
 }
 
 export function DashboardShell({
+  variant = "default",
   brandHref,
   navGroups,
   workspaceLinks = [],
@@ -138,6 +156,7 @@ export function DashboardShell({
   user,
   children,
 }: DashboardShellProps) {
+  const sign = variant === "sign";
   const pathname = usePathname();
   const initials = user.name
     .trim()
@@ -148,6 +167,7 @@ export function DashboardShell({
     .toUpperCase();
   return (
     <SidebarProvider
+      className={sign ? signSidebarClass : undefined}
       style={
         {
           "--sidebar-width": "clamp(220px,15vw,278px)",
@@ -157,24 +177,39 @@ export function DashboardShell({
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:text-foreground focus:outline-2 focus:outline-ring"
+        className={
+          sign
+            ? "sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-[var(--sign-yellow)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--sign-black)] focus:outline-none"
+            : "sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:text-foreground focus:outline-2 focus:outline-ring"
+        }
       >
         Skip to main content
       </a>
-      <Sidebar collapsible="icon">
+      <Sidebar
+        collapsible="icon"
+        mobileContentClassName={sign ? signSidebarClass : undefined}
+      >
         <SidebarHeader>
-          <BrandMark href={brandHref} />
+          <BrandMark href={brandHref} variant={sign ? "sign" : "default"} />
         </SidebarHeader>
         <SidebarContent>
           {navGroups
             .filter((group) => group.items.length > 0)
             .map((group) => (
               <SidebarGroup key={group.label}>
-                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupLabel
+                  className={
+                    sign
+                      ? "text-xs font-bold tracking-wide text-[var(--sign-paper)]/70 uppercase"
+                      : undefined
+                  }
+                >
+                  {group.label}
+                </SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {group.items.map((item) => (
-                      <ShellNavItem key={item.href} item={item} pathname={pathname} />
+                      <ShellNavItem key={item.href} item={item} pathname={pathname} sign={sign} />
                     ))}
                   </SidebarMenu>
                 </SidebarGroupContent>
@@ -187,7 +222,11 @@ export function DashboardShell({
               const Icon = SHELL_ICONS[item.icon];
               return (
                 <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton render={<Link href={item.href} />} tooltip={item.label}>
+                  <SidebarMenuButton
+                    render={<Link href={item.href} />}
+                    tooltip={item.label}
+                    className={sign ? "min-h-11 px-3 text-sm font-bold" : undefined}
+                  >
                     <Icon />
                     <span>{item.label}</span>
                   </SidebarMenuButton>
@@ -195,27 +234,54 @@ export function DashboardShell({
               );
             })}
             <SidebarMenuItem>
-              <SidebarMenuButton render={<Link href="/auth/sign-out" />} tooltip="Sign out">
+              <SidebarMenuButton
+                render={<Link href="/auth/sign-out" />}
+                tooltip="Sign out"
+                className={sign ? "min-h-11 px-3 text-sm font-bold" : undefined}
+              >
                 <LogOut />
                 <span>Sign out</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
-          <div className="border-t pt-2">
+          <div className={sign ? "border-t border-[var(--sign-paper)]/20 pt-2" : "border-t pt-2"}>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   size="lg"
                   render={<Link href="/settings/account" />}
                   tooltip={user.name}
+                  className={sign ? "min-h-11 px-3" : undefined}
                 >
-                  <Avatar className="size-8 rounded-none">
+                  <Avatar
+                    className={
+                      sign
+                        ? "size-8 shrink-0 rounded-none bg-[var(--sign-paper)]"
+                        : "size-8 rounded-none"
+                    }
+                  >
                     <AvatarImage src={user.image ?? undefined} alt="" className="rounded-none" />
-                    <AvatarFallback className="rounded-none">{initials}</AvatarFallback>
+                    <AvatarFallback
+                      className={
+                        sign
+                          ? "rounded-none bg-[var(--sign-paper)] text-sm font-extrabold text-[var(--sign-black)]"
+                          : "rounded-none"
+                      }
+                    >
+                      {initials}
+                    </AvatarFallback>
                   </Avatar>
                   <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate font-medium">{user.name}</span>
-                    <span className="text-muted-foreground truncate text-xs">{user.roleLabel}</span>
+                    <span
+                      className={
+                        sign
+                          ? "truncate text-xs text-[var(--sign-paper)]/70"
+                          : "text-muted-foreground truncate text-xs"
+                      }
+                    >
+                      {user.roleLabel}
+                    </span>
                   </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -225,15 +291,33 @@ export function DashboardShell({
         <SidebarRail />
       </Sidebar>
 
-      <div className="relative flex min-w-0 flex-1 flex-col bg-muted">
-        <header className="flex min-h-[70px] items-center gap-4 border-b bg-card px-4 sm:px-8">
-          <SidebarTrigger className="pointer-coarse:size-11" />
+      <div
+        className={
+          sign
+            ? "relative flex min-w-0 flex-1 flex-col bg-[var(--sign-ground)] text-[var(--sign-fg)]"
+            : "relative flex min-w-0 flex-1 flex-col bg-muted"
+        }
+      >
+        <header
+          className={
+            sign
+              ? "flex min-h-[70px] items-center gap-4 border-b-2 border-[var(--sign-line)] bg-[var(--sign-panel)] px-4 text-[var(--sign-paper)] sm:px-8"
+              : "flex min-h-[70px] items-center gap-4 border-b bg-card px-4 sm:px-8"
+          }
+        >
+          <SidebarTrigger
+            className={
+              sign
+                ? "pointer-coarse:size-11 text-[var(--sign-paper)] hover:bg-[var(--sign-paper)]/10 hover:text-[var(--sign-paper)] focus-visible:ring-[var(--sign-yellow)]"
+                : "pointer-coarse:size-11"
+            }
+          />
           <div className="lg:hidden">
-            <BrandMark href={brandHref} compact />
+            <BrandMark href={brandHref} compact variant={sign ? "sign" : "default"} />
           </div>
           {headerSearch}
           <div className="ms-auto flex shrink-0 items-center">
-            <ThemeToggle />
+            <ThemeToggle variant={sign ? "sign" : "default"} />
           </div>
         </header>
         <div className="mx-auto w-full max-w-[1328px] px-4 py-6 sm:px-8">{children}</div>

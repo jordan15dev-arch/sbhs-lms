@@ -28,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { signTokensClass } from "@/components/sign/sign-classes";
 import { BrandMark } from "./brand-mark";
 import type { DashboardNavItem, ShellIcon } from "./dashboard-shell";
 import { ThemeToggle } from "./theme-toggle";
@@ -104,7 +105,7 @@ function AccountMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-64 min-w-56 border-2 border-[var(--sign-line)] bg-[var(--sign-panel)] text-[var(--sign-paper)] shadow-none ring-0 [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]"
+        className={`w-64 min-w-56 border-2 border-[var(--sign-line)] bg-[var(--sign-panel)] text-[var(--sign-paper)] shadow-none ring-0 ${signTokensClass}`}
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-3 py-2.5">
@@ -197,7 +198,7 @@ export function StudentShell({
     .join("")
     .toUpperCase();
   return (
-    <div className="min-h-screen bg-[var(--sign-ground)] text-[var(--sign-fg)] [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]">
+    <div className={`min-h-screen bg-[var(--sign-ground)] text-[var(--sign-fg)] ${signTokensClass}`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-[var(--sign-yellow)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--sign-black)] focus:outline-none"

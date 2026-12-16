@@ -107,6 +107,7 @@ export function TeacherShell({
 
   return (
     <DashboardShell
+      variant="sign"
       brandHref="/teacher"
       navGroups={groups}
       workspaceLinks={workspaceLinks}
