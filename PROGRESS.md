@@ -1,6 +1,6 @@
 # SBSH-LMS progress
 
-Last documentation update: **2026-12-15** (Unified Admin + DashboardShell unification **deployed to production**: `main` @ `faaa47f`, migrations 11/12 applied to the DB1 recovery database — see the production deployment log entry below). Owner real-account sign-in smoke on the live site is the remaining verification step.
+Last documentation update: **2026-12-16** (branding update `4cceb74` verified on the production deployment at `sbhslms.online` and accepted by the owner; Unified Admin + DashboardShell unification deployed to production at `main` @ `faaa47f`, migrations 11/12 applied to the DB1 recovery database — see the dated entry below).
 
 This file records evidence, not intentions. Status labels:
 
@@ -131,6 +131,14 @@ At the start of this documentation update, local `HEAD` and remote `main` were b
 - `7ac8e0f`, `e4cebd7`: integration coverage compares all ten resolved production API endpoints' path and endpoint-options identity against the replacements on installed Better Auth **1.7.28**. Its startup `Endpoint path conflicts detected!` log is expected because both plugins declare the same paths; nine replacements perform atomic mutations and the tenth refuses update-user. On real PostgreSQL both bootstrap attempts were observed queued on the guard; exactly one committed. A separate connection queued while an audit insert was blocked, acquired the guard within its four-second lock timeout after rollback, and a subsequent mutation committed with exactly one success audit.
 - Disposable database checks: `npm test` **58/58**; PostgreSQL **62/62**; TypeScript and scoped ESLint clean. Direct Teacher and Student CLI grant attempts both returned the usage error. Phase 1D remains deferred.
 - Browser regression: **21 passed / 1 skipped** (the mobile zoom simulation). On the first run the ban succeeded but its toast intercepted the test's click on Cancel. The test now dismisses the inspector with Escape and still verifies the banned row. All six selected specs passed on the rerun against a fresh disposable production build.
+
+### 2026-12-16 — Branding deployment verification and owner acceptance (`4cceb74`) — complete
+
+- Vercel confirms production deployment `dpl_7LzH3Zxm2AmKhvGjhU4hL7EXQqqW` is READY for commit `4cceb747fe87ba46ea30b5403475e8bb58c43025` at `https://sbhslms.online`.
+- Live checks returned `Sign In | San Bartolome High School LMS`, `Forgot Password | San Bartolome High School LMS`, and `Reset Password | San Bartolome High School LMS`, with the exact approved description and application name. The live `favicon.ico` returned HTTP 200 and matched the committed school-logo favicon byte-for-byte (SHA-256 checked, 15,882 bytes).
+- Authentication probes without modifying any account returned `/api/auth/ok` 200, anonymous `/api/auth/get-session` 200 `null`, a synthetic invalid sign-in 401 `INVALID_EMAIL_OR_PASSWORD`, and signed-out `/api/auth/sign-out` 200.
+- Read-only production migration status reported **12 migrations found** and “Database schema is up to date!” Recent production runtime-log sampling showed the pre-existing PostgreSQL SSL-mode stderr warnings; no application exception was observed in the sampled entries. The Better Auth admin/audit endpoint-conflict investigation and PostgreSQL SSL warnings remain separate maintenance items.
+- **Owner acceptance:** the owner manually tested the live production website and confirmed everything works correctly. The branding update is complete.
 
 ### 2026-12-14 — Pre-existing reset-password test failure: investigated separately
 
