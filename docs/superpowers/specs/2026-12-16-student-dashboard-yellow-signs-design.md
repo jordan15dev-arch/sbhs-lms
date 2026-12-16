@@ -23,9 +23,10 @@ Direction contract lives in `.impeccable/surfaces/src-app-protected-student-page
 - **Type:** Fira Sans (humanist, Frutiger-adjacent) 700/800/900 for sign
   display via `--font-display`; Inter body. Sentence case; monumental
   numerals for gate numbers and summary counts (tabular).
-- **Signature move:** edge-locked arrow — the Resume/due arrows sit in
-  black pictogram squares flush to the panel edge they point past.
-  One message per band.
+- **Signature move:** edge-locked arrow on the next band — its arrow
+  sits in a black pictogram square flush to the panel edge it points
+  past. The due band deliberately differs: black clock chip at left,
+  inline arrow at right, no edge strip. One message per band.
 - **Layout (phone):** greeting with the date integrated into its sub-line (term chip beside the greeting when uniform) → yellow NEXT band
   (“Next:” in the heading, monumental subject, module/segment line, black
   Resume pill) → yellow DUE band (only when `dueSoon > 0`; wayfinding to the calendar) → black
