@@ -14,12 +14,12 @@ import {
 /** Shown when the student isn't enrolled in anything yet. */
 export function NoEnrollments() {
   return (
-    <Empty className="w-full">
+    <Empty className="w-full rounded-[22px] bg-[var(--dp-card)] text-[var(--dp-ink)] shadow-[var(--dp-shadow-tile)]">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <BookOpenIcon aria-hidden />
         </EmptyMedia>
-        <EmptyTitle>No subjects yet</EmptyTitle>
+        <EmptyTitle className="font-display text-base font-bold">No subjects yet</EmptyTitle>
         <EmptyDescription>
           No approved enrollments yet. Browse subjects to request access or check a request.
         </EmptyDescription>
