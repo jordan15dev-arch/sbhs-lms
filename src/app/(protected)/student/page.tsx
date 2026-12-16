@@ -34,31 +34,33 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
         {now.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone })}</time>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-medium">{greeting}{name && `, ${name}`}</h1>
-        {data.stats.dueSoon > 0 && <Link href="/student/calendar" className="flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {data.stats.dueSoon > 0 && <Link href="/student/calendar" className="flex min-h-6 items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Clock size={16} aria-hidden />{data.stats.dueSoon} due in the next 7 days</Link>}
       </div>
       <p className="mt-2 text-sm text-muted-foreground">Here’s what’s happening with your learning today.</p>
     </header>
     {data.continueItem ? <ContinueCard item={data.continueItem} /> : data.subjects.length > 0 ? <CaughtUpCard /> : null}
     <section aria-label="Summary" className="border bg-border">
-      <div className="grid grid-cols-2 gap-px lg:grid-cols-4">
-        <div className="bg-card px-5 py-4">
+      <ul className="grid grid-cols-2 gap-px lg:grid-cols-4">
+        <li className="bg-card px-5 py-4">
           <p className="text-xs text-muted-foreground">Subjects enrolled</p>
           <p className="mt-1 text-2xl font-bold tabular-nums">{data.subjects.length}</p>
-        </div>
-        <div className="bg-card px-5 py-4">
+        </li>
+        <li className="bg-card px-5 py-4">
           <p className="text-xs text-muted-foreground">Lessons completed</p>
           <p className="mt-1 text-2xl font-bold tabular-nums">{data.stats.lessonsCompleted}</p>
-        </div>
-        <div className="bg-card px-5 py-4">
+        </li>
+        <li className="bg-card px-5 py-4">
           <p className="text-xs text-muted-foreground">Average progress</p>
           <p className="mt-1 text-2xl font-bold tabular-nums">{data.stats.averageCompletion}%</p>
-        </div>
-        <Link href="/student/calendar" className="block bg-card px-5 py-4 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-          <span className="block text-xs text-muted-foreground">Due soon</span>
-          <span className="mt-1 block text-2xl font-bold tabular-nums">{data.stats.dueSoon}</span>
-        </Link>
-      </div>
+        </li>
+        <li>
+          <Link href="/student/calendar" className="block h-full bg-card px-5 py-4 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            <span className="block text-xs text-muted-foreground">Due soon</span>
+            <span className="mt-1 block text-2xl font-bold tabular-nums">{data.stats.dueSoon}</span>
+          </Link>
+        </li>
+      </ul>
     </section>
     {data.subjects.length === 0 ? <NoEnrollments /> : <section id="subjects" className="pt-3">
       <div className="mb-4 flex items-end justify-between gap-4">
@@ -71,7 +73,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
         {data.subjects.map((subject) => subject.title.toLowerCase().includes(query.toLowerCase()) &&
           <SubjectCard key={subject.id} subject={subject} />)}
       </div>
-      {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <Empty className="mt-4 w-full">
+      {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <Empty role="status" className="mt-4 w-full">
         <EmptyHeader>
           <EmptyMedia variant="icon"><SearchX aria-hidden /></EmptyMedia>
           <EmptyTitle>No subjects match “{query}”</EmptyTitle>

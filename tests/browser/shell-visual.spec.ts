@@ -57,22 +57,34 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     await expect(summary.getByText("Average progress")).toBeVisible();
     await expect(summary.getByText("Due soon")).toBeVisible();
 
-    // Exactly one continue state: Resume link, caught-up panel, or no subjects.
-    const continueStates = studentPage
-      .getByRole("link", { name: /Resume lesson/ })
-      .or(studentPage.getByText(/nothing new to resume this term/i))
-      .or(studentPage.getByText("No subjects yet"));
-    await expect(continueStates.first()).toBeVisible();
+    // Exactly one continue state present: Resume link, caught-up panel, or no subjects.
+    // (Seed-dependent branch: with the current Phase5 seed this exercises the
+    // caught-up state; Resume/due>0 branches need seed data with lessons/deadlines.)
+    const continueStateCount =
+      (await studentPage.getByRole("link", { name: /Resume lesson/ }).count()) +
+      (await studentPage.getByText(/nothing new to resume this term/i).count()) +
+      (await studentPage.getByText("No subjects yet").count());
+    expect(continueStateCount, "exactly one continue state").toBe(1);
 
     // Due callout in the header appears iff the strip count is non-zero.
-    const dueText = await summary.getByText("Due soon").locator("..").innerText();
-    const dueCount = Number(dueText.match(/\d+/)?.[0] ?? "-1");
+    // Parse the Due-soon segment link itself (label + value in its accessible
+    // name) rather than relying on parent-element nesting.
+    const dueSegmentText = await summary.getByRole("link", { name: /Due soon/ }).innerText();
+    const dueCount = Number(dueSegmentText.match(/\d+/)?.[0] ?? "-1");
+    expect(dueCount, "due-soon count parsed from strip").toBeGreaterThanOrEqual(0);
     const dueCallout = studentPage.getByRole("link", { name: /\d+ due in the next 7 days/i });
     if (dueCount > 0) {
       await expect(dueCallout).toBeVisible();
       await expect(dueCallout).toHaveAttribute("href", "/student/calendar");
     } else {
       await expect(dueCallout).toHaveCount(0);
+    }
+
+    // Subject cards show a text status label when subjects exist.
+    if ((await studentPage.getByRole("heading", { name: "Your subjects" }).count()) > 0) {
+      await expect(
+        studentPage.getByText(/Not started|In progress|Term complete/).first(),
+      ).toBeVisible();
     }
 
     // Axe: no serious/critical violations on /student (same tags as a11y-visual.spec.ts).
