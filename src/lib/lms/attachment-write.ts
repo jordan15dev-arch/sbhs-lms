@@ -273,12 +273,19 @@ export async function registerAttachmentForTeacher(input: {
     await destroyQuietly();
     throw new AttachmentError("The uploaded contents do not match the file type.");
   }
-  const listed = await (deps.listAssets ?? listProviderAssetsByPrefix)({
-    resourceType: info.resourceType,
-    deliveryType: info.deliveryType,
-    prefix: folder,
-  });
-  const asset = listed.find((a) => a.publicId === input.storageKey);
+  // Listing is eventually consistent after upload (gate-observed
+  // lag): retry briefly before declaring the asset unverifiable.
+  const listAssets = deps.listAssets ?? listProviderAssetsByPrefix;
+  let asset: ProviderAssetInfo | undefined;
+  for (let attempt = 0; attempt < 3 && !asset; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1000));
+    const listed = await listAssets({
+      resourceType: info.resourceType,
+      deliveryType: info.deliveryType,
+      prefix: folder,
+    });
+    asset = listed.find((a) => a.publicId === input.storageKey);
+  }
   if (!asset) {
     throw new AttachmentError("The uploaded file could not be verified. Please upload it again.");
   }

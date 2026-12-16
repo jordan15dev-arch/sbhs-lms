@@ -1,5 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { createServer, type Server } from "node:http";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -263,9 +264,11 @@ export default async function globalSetup() {
       PHASE5_TEST_PASSWORD: password,
       PHASE5_BASE_URL,
       // Teacher attachments E2E (FIL/*): uploads sign + register for
-      // real, but no scanner is configured in the harness, so rows
-      // must land PENDING/quarantined — never CLEAN (FIL-03).
+      // real against a test-only scanner fixture (below), so clean
+      // files reach CLEAN and EICAR-bearing files are rejected —
+      // unscanned files still never become CLEAN (FIL-03).
       ATTACHMENTS_ENABLED: "true",
+      ATTACHMENTS_CLAMAV_URL: "http://127.0.0.1:18099",
     };
     process.env.DATABASE_URL = PHASE5_DATABASE_URL;
     process.env.BETTER_AUTH_SECRET = secret;
@@ -295,6 +298,23 @@ export default async function globalSetup() {
     if (!buildOutput.includes(`localhost:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`)) {
       throw new Error("Build migrate step did not confirm the disposable database target — aborting.");
     }
+
+    // Test-only ClamAV REST fixture: scans request bytes for the
+    // EICAR test string, everything else is clean. Disposable test
+    // infrastructure only — production requires a real scanner
+    // (FIL-03 launch gate).
+    const scannerServer = createServer((req, res) => {
+      if (req.method !== "POST") { res.writeHead(404).end(); return; }
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        const infected = Buffer.concat(chunks).includes("EICAR-STANDARD-ANTIVIRUS-TEST-FILE");
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(infected ? { status: "FOUND", message: "Eicar-Test-File" } : { status: "OK" }));
+      });
+    });
+    await new Promise<void>((resolve) => scannerServer.listen(18099, "127.0.0.1", resolve));
+    (globalThis as { __phase5Scanner?: Server }).__phase5Scanner = scannerServer;
 
     const serverOutput: string[] = [];
     server = spawn("npx next start -p 3105", { cwd: REPO_ROOT, env, shell: true });

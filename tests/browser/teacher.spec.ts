@@ -236,11 +236,38 @@ test("impersonated student cannot write (draft, confirm, lesson progress) but ca
   }
 });
 
-test("teacher attachments: upload quarantines pending scan, students see only clean files", async ({ browser }) => {
+test("teacher attachments: all formats upload clean via fixture scan, errors quarantine, students download", async ({ browser }) => {
+  test.setTimeout(300_000);
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=",
     "base64",
   );
+  const jpg = Buffer.from(
+    "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAAQABADAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==",
+    "base64",
+  );
+  const webp = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF", "utf8");
+  const ooxml = (entry: string) =>
+    Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(`[Content_Types].xml ${entry}`, "utf8")]);
+  // Raw (pass-through) format for the infected case: image uploads
+  // are re-encoded by the provider, which strips appended payloads
+  // before scanning ever sees them (gate-verified); raw PDFs keep
+  // their exact bytes, so the scanner fixture must catch this one.
+  const eicar = Buffer.concat([
+    pdf,
+    Buffer.from("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*", "utf8"),
+  ]);
+  const formatFiles = [
+    { name: "e2e.png", mimeType: "image/png", buffer: png },
+    { name: "e2e.jpg", mimeType: "image/jpeg", buffer: jpg },
+    { name: "e2e.webp", mimeType: "image/webp", buffer: webp },
+    { name: "e2e.pdf", mimeType: "application/pdf", buffer: pdf },
+    { name: "e2e.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: ooxml("word/document.xml") },
+    { name: "e2e.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: ooxml("xl/workbook.xml") },
+    { name: "e2e.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: ooxml("ppt/presentation.xml") },
+  ];
+
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     await apiSignIn(context, PHASE5_EMAILS.teacher);
@@ -248,26 +275,49 @@ test("teacher attachments: upload quarantines pending scan, students see only cl
     await page.goto("/teacher/lessons/phase5-lesson-prelim-1");
     await expect(page.getByText("Gate worksheet.pdf")).toBeVisible();
 
-    // Real signed upload to the disposable test cloud. No scanner is
-    // configured in the harness, so the row must land PENDING
-    // (quarantined) — never CLEAN on format validation alone (FIL-03).
-    await page.getByLabel(/Choose files to upload/).setInputFiles({
-      name: "e2e.png",
-      mimeType: "image/png",
-      buffer: png,
-    });
-    await expect(page.getByText("e2e.png")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Awaiting scan/)).toBeVisible({ timeout: 30_000 });
+    // Multiple real signed uploads (all 7 formats) against the
+    // test-cloud account. The harness scanner fixture returns clean,
+    // so rows land CLEAN — never "Awaiting scan".
+    await page.getByLabel(/Choose files to upload/).setInputFiles(formatFiles);
+    for (const f of formatFiles) {
+      await expect(page.getByText(f.name)).toBeVisible({ timeout: 90_000 });
+      // Row (not the transient upload entry) must exist with a minted
+      // download link — proves registration + CLEAN scan per format.
+      const row = page.locator("li", { hasText: f.name });
+      await expect(row.getByRole("link", { name: "Download" })).toBeVisible({ timeout: 60_000 });
+    }
+    await expect(page.getByText(/Awaiting scan/)).toHaveCount(0, { timeout: 30_000 });
 
-    // Cleanup through the real delete path (tombstone + provider destroy).
-    await page.getByRole("button", { name: /Remove e2e\.png/ }).click();
-    await expect(page.getByText("e2e.png")).toHaveCount(0, { timeout: 15_000 });
+    // Oversize is refused client-side with a per-file error.
+    await page.getByLabel(/Choose files to upload/).setInputFiles({
+      name: "big.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(11 * 1024 * 1024, 65),
+    });
+    await expect(page.getByText(/Larger than the 10 MB limit/)).toBeVisible({ timeout: 30_000 });
+
+    // Unsupported format is refused at the signing route.
+    await page.getByLabel(/Choose files to upload/).setInputFiles({
+      name: "evil.exe",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("MZ", "utf8"),
+    });
+    await expect(page.getByText(/Missing or unsupported/)).toBeVisible({ timeout: 30_000 });
+
+    // EICAR-bearing PDF (valid %PDF magic): sniff passes, fixture
+    // scanner flags infected, registration destroys the asset and errors.
+    await page.getByLabel(/Choose files to upload/).setInputFiles({
+      name: "eicar.pdf",
+      mimeType: "application/pdf",
+      buffer: eicar,
+    });
+    await expect(page.getByText(/failed the malware scan/)).toBeVisible({ timeout: 30_000 });
   } finally {
     await context.close();
   }
 
-  // Enrolled student: seeded CLEAN file visible with a signed download
-  // link; quarantined files are never listed.
+  // Enrolled student: seeded + all 7 uploaded files are downloadable;
+  // the infected/oversize/unsupported attempts never landed as rows.
   const studentContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     await apiSignIn(studentContext, PHASE5_EMAILS.student1);
@@ -276,10 +326,19 @@ test("teacher attachments: upload quarantines pending scan, students see only cl
       "/student/subjects/phase5-subject-published/modules/phase5-module-prelim-1/lessons/phase5-lesson-prelim-1",
     );
     await expect(studentPage.getByText("Gate worksheet.pdf")).toBeVisible();
-    await expect(studentPage.getByText(/Awaiting scan/)).toHaveCount(0);
-    const download = studentPage.getByRole("link", { name: "Download" }).first();
-    await expect(download).toBeVisible();
-    await expect(download).toHaveAttribute("href", /signature=/);
+    for (const f of formatFiles) {
+      await expect(studentPage.getByText(f.name)).toBeVisible();
+    }
+    await expect(studentPage.getByText("eicar.pdf")).toHaveCount(0);
+    await expect(studentPage.getByText("big.pdf")).toHaveCount(0);
+    // Content-verified download: follow the minted PDF link.
+    const pdfRow = studentPage.locator("li", { hasText: "e2e.pdf" });
+    const href = await pdfRow.getByRole("link", { name: "Download" }).getAttribute("href");
+    expect(href).toContain("signature=");
+    const response = await studentContext.request.get(href!);
+    expect(response.status()).toBe(200);
+    const bytes = Buffer.from(await response.body());
+    expect(bytes.toString("ascii", 0, 5)).toBe("%PDF-");
   } finally {
     await studentContext.close();
   }

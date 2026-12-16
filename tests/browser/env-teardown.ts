@@ -1,4 +1,5 @@
 import { spawnSync, type ChildProcess } from "node:child_process";
+import type { Server } from "node:http";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 
@@ -15,6 +16,8 @@ const PG_BIN = "C:\\Program Files\\PostgreSQL\\18\\bin";
  * are kept for the verification session; they are gitignored.
  */
 export default async function globalTeardown() {
+  const scanner = (globalThis as { __phase5Scanner?: Server }).__phase5Scanner;
+  if (scanner) await new Promise<void>((resolve) => scanner.close(() => resolve()));
   const server = (globalThis as { __phase5Server?: ChildProcess }).__phase5Server;
   if (server?.pid) {
     spawnSync(`taskkill /PID ${server.pid} /T /F`, { shell: true, stdio: "ignore" });

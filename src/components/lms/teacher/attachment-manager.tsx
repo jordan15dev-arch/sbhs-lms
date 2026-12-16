@@ -166,7 +166,10 @@ export function AttachmentManager({
   async function onFilesSelected(files: FileList | null) {
     if (!files?.length) return;
     const picked = Array.from(files);
-    if (attachments.length + uploads.length + picked.length > MAX_FILES) {
+    // Cap pre-check counts server rows + genuinely in-flight uploads;
+    // stale error entries from earlier attempts must not block retries.
+    const inFlight = uploads.filter((u) => u.phase !== "error").length;
+    if (attachments.length + inFlight + picked.length > MAX_FILES) {
       setUploads((prev) => [
         ...prev,
         {
