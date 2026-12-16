@@ -1,14 +1,14 @@
 "use server";
 
 import { Prisma, type ComponentKind } from "@/generated/prisma/client";
-import { requireSession } from "./access";
+import { isImpersonatedSession, requireSession } from "./access";
 import { failure, OK } from "./action-result";
 import { revalidateDashboard } from "./assessment-mutations";
 import { changeCurriculum, CurriculumError, type CurriculumChange } from "./curriculum";
 import { SubjectAccessError, TermFinalizedError } from "./term-write";
 
 export async function configureCurriculum(_: unknown, form: FormData) {
-  const auth = await requireSession(["teacher", "admin"]);
+  const auth = await requireSession(["teacher"]);
   if (!auth.ok) return failure("Subject manager access required.");
   const action = form.get("action");
   let change: CurriculumChange;
@@ -23,7 +23,7 @@ export async function configureCurriculum(_: unknown, form: FormData) {
     change = { action };
   } else return failure("Unknown curriculum change.");
   try {
-    await changeCurriculum(String(form.get("termId")), auth.data.user.id, Number(form.get("revision")), change);
+    await changeCurriculum(String(form.get("termId")), auth.data.user.id, Number(form.get("revision")), change, isImpersonatedSession(auth.data));
   } catch (error) {
     if (error instanceof CurriculumError || error instanceof SubjectAccessError || error instanceof TermFinalizedError) return failure(error.message);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return failure("This content is already mapped to a slot.");

@@ -71,7 +71,7 @@ export function TeacherShell({
   const activeSubject = subjects.find((subject) => subject.id === subjectId);
 
   const teachingGroup: DashboardNavGroup = {
-    label: "Teaching",
+    label: isAdmin ? "Academic Oversight" : "Teaching",
     items: [
       { href: "/teacher", label: "Overview", icon: "teaching", exact: true },
     ],

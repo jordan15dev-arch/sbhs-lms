@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { OK, failure, type ActionResult } from "./action-result";
 import {
   accessErrorMessage,
-  requireSubjectManager
+  isImpersonatedSession,
+  requireSubjectTeacher
 } from "./access";
 import { withWritableTerm } from "./term-write";
 import { assertNotStarted, invalidateReadiness } from "./curriculum";
@@ -197,7 +198,7 @@ export async function createAssessmentAction(
     return failure("That subject term could not be found.");
   }
 
-  const access = await requireSubjectManager(subjectTerm.subjectId);
+  const access = await requireSubjectTeacher(subjectTerm.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -262,7 +263,7 @@ export async function createAssessmentAction(
           position: (last?.position ?? 0) + 1
         }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not create the assessment."
@@ -313,7 +314,7 @@ export async function updateAssessmentAction(
     return failure("That subject term could not be found.");
   }
 
-  const access = await requireSubjectManager(subjectTerm.subjectId);
+  const access = await requireSubjectTeacher(subjectTerm.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -379,7 +380,7 @@ export async function updateAssessmentAction(
             : {})
         }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not update the assessment."

@@ -15,6 +15,8 @@ import {
   teacherQueue,
 } from "@/lib/lms/admin-queries";
 
+export const metadata = { title: "Admin Dashboard" };
+
 export const instant = false;
 
 const timeZone = "Asia/Manila";

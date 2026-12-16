@@ -147,6 +147,38 @@ async function seed(db: Client, password: string) {
   }
   await enroll("phase5-student1", "APPROVED", minutesAgo(120));
   await enroll("phase5-student2", "PENDING", minutesAgo(90));
+
+  // Phase 1A seeded academic content: one persisted PRELIM term with a
+  // module, lesson, and activity for the enrolled student, plus a legacy
+  // subject whose FINALS module exists but deliberately has NO SubjectTerm
+  // row (oversight reads must synthesize defaults and persist nothing).
+  await db.query(
+    `INSERT INTO "SubjectTerm" (id, "subjectId", term, "createdAt", "updatedAt")
+     VALUES ('phase5-term-prelim', 'phase5-subject-published', 'PRELIM', $1, $1)`,
+    [new Date(now)],
+  );
+  await db.query(
+    `INSERT INTO "Module" (id, title, position, term, "subjectId")
+     VALUES ('phase5-module-prelim-1', 'Phase5 Module 1', 1, 'PRELIM', 'phase5-subject-published')`,
+  );
+  await db.query(
+    `INSERT INTO "Lesson" (id, title, position, content, "moduleId")
+     VALUES ('phase5-lesson-prelim-1', 'Phase5 Lesson 1', 1, 'Synthetic lesson content for Phase 1A impersonation verification.', 'phase5-module-prelim-1')`,
+  );
+  await db.query(
+    `INSERT INTO "Assessment" (id, "subjectTermId", "moduleId", scope, type, title, instructions, "maxScore", position, "createdAt", "updatedAt")
+     VALUES ('phase5-assessment-prelim-1', 'phase5-term-prelim', 'phase5-module-prelim-1', 'MODULE', 'ACTIVITY', 'Phase5 Activity 1', 'Answer the synthetic Phase 1A activity.', 100, 1, $1, $1)`,
+    [new Date(now)],
+  );
+  await createSubject({ id: "phase5-subject-legacy", title: "Phase5 Legacy Science 9", description: "Synthetic legacy subject without term rows", gradeLevel: "GRADE_9", published: true });
+  await db.query(
+    `INSERT INTO "Module" (id, title, position, term, "subjectId")
+     VALUES ('phase5-legacy-module-finals', 'Phase5 Legacy Module 1', 1, 'FINALS', 'phase5-subject-legacy')`,
+  );
+  await db.query(
+    `INSERT INTO "Lesson" (id, title, position, content, "moduleId")
+     VALUES ('phase5-legacy-lesson-finals', 'Phase5 Legacy Lesson 1', 1, 'Synthetic legacy lesson content.', 'phase5-legacy-module-finals')`,
+  );
   for (let i = 1; i <= 21; i += 1) {
     await enroll(`phase5-pending-student-${i}`, "PENDING", minutesAgo(30 - i));
   }

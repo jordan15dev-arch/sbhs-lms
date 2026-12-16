@@ -12,12 +12,15 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
+import { hasAnyRole } from "@/lib/roles";
 import { requireSubjectManager } from "@/lib/lms/access";
 import { assessmentTypeLabel, formatDateTime } from "@/lib/lms/format";
 import { getTeacherLessonPage } from "@/lib/lms/teacher-queries";
 import { termLabel } from "@/lib/lms/terms";
 
 import { createAssessment, updateLesson } from "./actions";
+
+export const metadata = { title: "Lesson" };
 
 export const instant = false;
 
@@ -46,6 +49,8 @@ export default async function TeacherLessonPage({
   }
 
   const { module, lesson, subjectTerm, finalized } = data;
+  const isAdminViewer = hasAnyRole(access.data.session.user.role, ["admin"]);
+  const readOnly = finalized || isAdminViewer;
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
@@ -74,13 +79,19 @@ export default async function TeacherLessonPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <LessonForm
-              action={updateLesson}
-              lessonId={lesson.id}
-              defaultTitle={lesson.title}
-              defaultContent={lesson.content ?? ""}
-              submitLabel="Save lesson"
-            />
+            {isAdminViewer ? (
+              <p className="whitespace-pre-wrap text-sm">
+                {lesson.content ?? "No content yet."}
+              </p>
+            ) : (
+              <LessonForm
+                action={updateLesson}
+                lessonId={lesson.id}
+                defaultTitle={lesson.title}
+                defaultContent={lesson.content ?? ""}
+                submitLabel="Save lesson"
+              />
+            )}
           </CardContent>
         </Card>
 
@@ -92,7 +103,7 @@ export default async function TeacherLessonPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {!finalized ? (
+            {!readOnly ? (
               <AssessmentForm
                 action={createAssessment}
                 subjectTermId={subjectTerm.id}
@@ -105,7 +116,9 @@ export default async function TeacherLessonPage({
               />
             ) : (
               <p className="text-muted-foreground text-sm">
-                This term is finalized; no new assessments can be added.
+                {finalized
+                  ? "This term is finalized; no new assessments can be added."
+                  : "Assessments are created by the assigned teacher."}
               </p>
             )}
           </CardContent>

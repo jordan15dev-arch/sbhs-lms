@@ -104,11 +104,13 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
  * the selection and error preserved, duplicate submits are blocked while
  * pending, and success is toasted only on a server-confirmed commit.
  */
-export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTitle }: {
+export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTitle, currentTeacher }: {
   subjectId: string;
   teacherId: string;
   teachers: TeacherOption[];
   subjectTitle: string;
+  /** Current assigned teacher when no longer in the approved list (name/email from the subject row). */
+  currentTeacher?: TeacherOption;
 }) {
   const [selectedTeacherId, setSelectedTeacherId] = useState(teacherId);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -127,8 +129,11 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
     },
     { ok: true }
   );
-  const selectedTeacher = teachers.find(teacher => teacher.id === selectedTeacherId);
-  const currentTeacher = teachers.find(teacher => teacher.id === teacherId);
+  const currentInList = teachers.find(teacher => teacher.id === teacherId);
+  const currentOption = currentInList
+    ?? (currentTeacher ? { ...currentTeacher, id: teacherId } : undefined);
+  const selectedTeacher = teachers.find(teacher => teacher.id === selectedTeacherId)
+    ?? (selectedTeacherId === teacherId ? currentOption : undefined);
   const teacherLabel = (teacher: TeacherOption | undefined) =>
     teacher ? `${teacher.name} (${teacher.email})` : "the current teacher";
   const showFailure = !result.ok && failedForTeacherId === selectedTeacherId;
@@ -146,6 +151,11 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
           {teachers.map(teacher => (
             <option key={teacher.id} value={teacher.id}>{teacher.name} ({teacher.email})</option>
           ))}
+          {!currentInList && currentOption ? (
+            <option value={teacherId} disabled>
+              {currentOption.name} ({currentOption.email}) — current teacher (no longer eligible)
+            </option>
+          ) : null}
         </select>
         <Button
           type="button"
@@ -157,6 +167,10 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
         </Button>
         {!teachers.length ? (
           <span className="text-xs text-muted-foreground">No approved teachers available.</span>
+        ) : !currentInList && currentOption ? (
+          <span className="text-xs text-muted-foreground">
+            {currentOption.name} is the current teacher but is no longer eligible. Choose another teacher to reassign.
+          </span>
         ) : null}
       </div>
       <AlertDialog
@@ -173,7 +187,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
             <AlertDialogHeader>
               <AlertDialogTitle>Reassign {subjectTitle}?</AlertDialogTitle>
               <AlertDialogDescription>
-                This transfers management of {subjectTitle} from {teacherLabel(currentTeacher)} to{" "}
+                This transfers management of {subjectTitle} from {teacherLabel(currentOption)} to{" "}
                 {teacherLabel(selectedTeacher)} immediately. The previous teacher will no longer
                 manage this subject. The change is recorded in History.
               </AlertDialogDescription>

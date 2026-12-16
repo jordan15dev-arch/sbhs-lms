@@ -1,5 +1,5 @@
 import { Prisma, type AuditAction, type GradeLevel, type PrismaClient } from "@/generated/prisma/client";
-import { academicRoles, type AppRole } from "@/lib/roles";
+import { academicRoles, hasActiveAccount, type AppRole } from "@/lib/roles";
 import { isGradeLevelValue } from "@/lib/lms/grade-level";
 
 export const MAX_AUDIT_REASON_LENGTH = 500;
@@ -86,6 +86,9 @@ async function assertTeacherReassignable(tx: Tx, teacherId: string) {
 }
 
 async function requireEffectiveTeacher(tx: Tx, teacherId: string) {
+  // FOR SHARE serializes against a concurrent demotion/ban of this teacher
+  // (finding #10): the eligibility read below then sees the committed state.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${teacherId} FOR SHARE`;
   const teacher = await tx.user.findUnique({ where: { id: teacherId } });
   if (!teacher || !academicRoles(teacher).includes("teacher")) {
     throw new Error("Subject teacher must be an approved teacher.");
@@ -94,6 +97,23 @@ async function requireEffectiveTeacher(tx: Tx, teacherId: string) {
 }
 
 type LockedUser = Awaited<ReturnType<typeof lockUser>>;
+
+/** ADR 0001 §6: no actor exists to audit the first grant. */
+export async function bootstrapFirstAdmin(db: PrismaClient, email: string) {
+  return db.$transaction(async tx => {
+    await lockAdminGuard(tx);
+    if (await tx.user.count({ where: { role: "admin" } })) {
+      throw new Error("An Administrator already exists. Use Administration → Users.");
+    }
+    const candidate = await tx.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    const target = await lockUser(tx, candidate.id);
+    if (target.email !== email || !hasActiveAccount(target)) {
+      throw new Error("Bootstrap requires a verified account without an active ban.");
+    }
+    await assertTeacherReassignable(tx, target.id);
+    await tx.user.update({ where: { id: target.id }, data: { role: "admin", teacherReview: null } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
 
 /**
  * Shared role transition inside an already-locked transaction. Caller must
@@ -111,7 +131,10 @@ async function applyRoleTransition(
   if (academicRoles(target).includes("admin") && input.role !== "admin" && activeAdmins <= 1) {
     throw new Error("Cannot demote the last active administrator.");
   }
-  if (academicRoles(target).includes("teacher") && input.role !== "teacher") {
+  if (actor.id === target.id) throw new Error("You cannot change your own role.");
+  // Stored-state check (finding #3): academicRoles() is [] for banned/unverified
+  // teachers, which must not skip the reassign-first block.
+  if (input.role !== "teacher") {
     await assertTeacherReassignable(tx, target.id);
   }
   const teacherReview = input.role === "teacher" ? "APPROVED" : null;
@@ -152,6 +175,12 @@ export async function changeUserRole(
 /** Additional user fields an administrator may set through the combined save. */
 export const PROFILE_ADDITIONAL_FIELDS = ["username", "displayUsername"] as const;
 
+export function hasOnlyProfileFields(input: unknown) {
+  const allowed = ["targetId", "expectedRole", "desiredRole", "name", "email", "emailVerified", "additionalFields", "reason"];
+  return !!input && typeof input === "object" && !Array.isArray(input)
+    && Object.keys(input).every(key => allowed.includes(key));
+}
+
 export type AdminUserProfileInput = {
   targetId: string;
   /** Stored role snapshot for the optimistic stale-form guard (role changes only). */
@@ -178,6 +207,10 @@ export async function updateAdminUserProfile(
   actorId: string,
   input: AdminUserProfileInput
 ) {
+  if (!hasOnlyProfileFields(input)) throw new Error("Unknown profile field.");
+  if (input.emailVerified !== undefined && typeof input.emailVerified !== "boolean") {
+    throw new Error("Invalid verification setting.");
+  }
   const reason = input.reason?.trim() || null;
   if (reason && reason.length > MAX_AUDIT_REASON_LENGTH) throw new Error("Reason is too long.");
   for (const key of Object.keys(input.additionalFields ?? {})) {
@@ -209,6 +242,10 @@ export async function updateAdminUserProfile(
       data.email = email; before.email = target.email; after.email = email;
     }
     if (input.emailVerified !== undefined && input.emailVerified !== target.emailVerified) {
+      if (!input.emailVerified && (input.desiredRole ?? target.role) === "admin"
+        && academicRoles(target).includes("admin") && await lockActiveAdmins(tx) <= 1) {
+        throw new Error("Cannot deactivate the last active administrator.");
+      }
       data.emailVerified = input.emailVerified;
       before.emailVerified = target.emailVerified; after.emailVerified = input.emailVerified;
     }
@@ -247,6 +284,11 @@ export async function createAdminSubject(
     const teacher = await requireEffectiveTeacher(tx, input.teacherId);
     const subject = await tx.subject.create({
       data: { title, description, gradeLevel: input.gradeLevel as GradeLevel, teacherId: teacher.id }
+    });
+    // Seed all three terms transactionally (owner Option C decision) so
+    // oversight reads never need lazy backfill writes.
+    await tx.subjectTerm.createMany({
+      data: (["PRELIM", "MIDTERM", "FINALS"] as const).map(term => ({ subjectId: subject.id, term }))
     });
     await writeAuditEvent(tx, {
       actorId, actorEmail: actor.email, action: "SUBJECT_CREATED",
@@ -294,6 +336,9 @@ export async function setSubjectPublished(
     await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${input.subjectId} FOR UPDATE`;
     const subject = await tx.subject.findUniqueOrThrow({ where: { id: input.subjectId } });
     if (subject.published === input.published) return subject;
+    // Publishing revalidates the assigned teacher is still effective (#11);
+    // unpublishing is always allowed so a subject can be pulled from the catalogue.
+    if (input.published) await requireEffectiveTeacher(tx, subject.teacherId);
     const updated = await tx.subject.update({
       where: { id: subject.id }, data: { published: input.published }
     });

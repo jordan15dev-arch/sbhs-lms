@@ -4,6 +4,8 @@ import { connection } from "next/server";
 
 import { parseRoles } from "@/lib/roles";
 
+export const metadata = { title: "Dashboard" };
+
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;

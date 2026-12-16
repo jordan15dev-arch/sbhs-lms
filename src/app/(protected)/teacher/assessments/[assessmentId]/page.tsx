@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
+import { hasAnyRole } from "@/lib/roles";
 import { requireSubjectManager } from "@/lib/lms/access";
 import {
   assessmentScopeLabel,
@@ -22,6 +23,8 @@ import { getTeacherAssessmentPage } from "@/lib/lms/teacher-queries";
 import { termLabel } from "@/lib/lms/terms";
 
 import { gradeSubmission, updateAssessment } from "./actions";
+
+export const metadata = { title: "Assessment" };
 
 export const instant = false;
 
@@ -50,6 +53,8 @@ export default async function TeacherAssessmentPage({
   }
 
   const { assessment, subjectTerm, finalized, counts } = data;
+  const isAdminViewer = hasAnyRole(access.data.session.user.role, ["admin"]);
+  const readOnly = finalized || isAdminViewer;
   const locked = data.submissions.length > 0;
 
   return (
@@ -98,7 +103,7 @@ export default async function TeacherAssessmentPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {!finalized ? (
+            {!readOnly ? (
               <AssessmentForm
                 action={updateAssessment}
                 subjectTermId={subjectTerm.id}
@@ -121,7 +126,9 @@ export default async function TeacherAssessmentPage({
               />
             ) : (
               <p className="text-muted-foreground text-sm">
-                This term is finalized; the assessment is read-only.
+                {finalized
+                  ? "This term is finalized; the assessment is read-only."
+                  : "This assessment is read-only in Academic Oversight."}
               </p>
             )}
           </CardContent>
@@ -158,7 +165,9 @@ export default async function TeacherAssessmentPage({
         <CardHeader>
           <CardTitle>Submissions</CardTitle>
           <CardDescription>
-            Grade and re-grade until the term is finalized.
+            {isAdminViewer
+              ? "Grades recorded by the assigned teacher."
+              : "Grade and re-grade until the term is finalized."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -167,6 +176,7 @@ export default async function TeacherAssessmentPage({
             maxScore={assessment.maxScore}
             action={gradeSubmission}
             finalized={finalized}
+            readOnly={isAdminViewer}
           />
         </CardContent>
       </Card>

@@ -7,7 +7,6 @@ import { useTheme } from "next-themes"
 import type { ReactNode } from "react"
 import { apiKeyPlugin } from "@/features/auth/api-key-plugin"
 import { adminPlugin } from "@/features/auth/admin-plugin"
-import { deleteUserPlugin } from "@/features/auth/delete-user-plugin"
 import { magicLinkPlugin } from "@/features/auth/magic-link-plugin"
 import { multiSessionPlugin } from "@/features/auth/multi-session-plugin"
 import { organizationPlugin } from "@/features/auth/organization-plugin"
@@ -52,7 +51,6 @@ export function Providers({ children }: { children: ReactNode }) {
           apiKeyPlugin({ organization: true }),
           themePlugin({ useTheme }),
           multiSessionPlugin(),
-          deleteUserPlugin(),
           adminPlugin({
             adminRoles: ["admin"],
             allowMultipleRoles: false,

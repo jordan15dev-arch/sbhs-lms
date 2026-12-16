@@ -3,6 +3,7 @@
 import { revalidateDashboard } from "@/lib/lms/assessment-mutations";
 import {
   accessErrorMessage,
+  isImpersonatedSession,
   requireStudentEnrollment
 } from "@/lib/lms/access";
 import { failure, OK, type ActionResult } from "@/lib/lms/action-result";
@@ -72,6 +73,10 @@ async function readSubmissionTarget(
     return { ok: false, error: accessErrorMessage(access.reason) };
   }
 
+  if (isImpersonatedSession(access.data.session)) {
+    return { ok: false, error: "Academic writes are disabled while impersonating another account." };
+  }
+
   if (linkUrl && !isValidHttpUrl(linkUrl)) {
     return { ok: false, error: "Enter a valid http(s) link.", field: "link" };
   }
@@ -91,7 +96,8 @@ async function readSubmissionTarget(
       subjectTermId: assessment.subjectTerm.id,
       studentId: access.data.session.user.id,
       content,
-      linkUrl
+      linkUrl,
+      impersonated: isImpersonatedSession(access.data.session)
     }
   };
 }
@@ -193,11 +199,11 @@ export async function markLessonRead(formData: FormData): Promise<void> {
 
   const access = await requireStudentEnrollment(lesson.module.subjectId);
 
-  if (!access.ok) {
+  if (!access.ok || isImpersonatedSession(access.data.session)) {
     return;
   }
 
-  await recordLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId);
+  await recordLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId, isImpersonatedSession(access.data.session));
 
   revalidateDashboard();
 }
@@ -224,11 +230,11 @@ export async function unmarkLessonRead(formData: FormData): Promise<void> {
 
   const access = await requireStudentEnrollment(lesson.module.subjectId);
 
-  if (!access.ok) {
+  if (!access.ok || isImpersonatedSession(access.data.session)) {
     return;
   }
 
-  await removeLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId);
+  await removeLessonRead(access.data.session.user.id, lessonId, lesson.module.subjectId, isImpersonatedSession(access.data.session));
 
   revalidateDashboard();
 }

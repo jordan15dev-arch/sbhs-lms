@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import { auth } from "@/server/auth/auth";
 import { getQueryClient } from "@/lib/query-client";
 
+export const metadata = { title: "Home" };
+
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;

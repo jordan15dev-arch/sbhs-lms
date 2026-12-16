@@ -16,6 +16,8 @@ import {
 import { getStudentModulePage } from "@/lib/lms/student-queries";
 import { termLabel } from "@/lib/lms/terms";
 
+export const metadata = { title: "Module" };
+
 export const instant = false;
 
 const panelClass =

@@ -63,8 +63,9 @@ export async function reviewAccess(db: PrismaClient, reviewerId: string, review:
         if (activeAdmins <= 1) {
           throw new Error("Cannot approve a teacher request for the last active administrator.");
         }
+        if (actor.id === target.id) throw new Error("You cannot change your own role.");
       }
-      if (decision === "REJECTED" && expected === "APPROVED" && academicRoles(target).includes("teacher")) {
+      if (decision === "REJECTED" && expected === "APPROVED") {
         const owned = await tx.subject.count({ where: { teacherId: target.id } });
         if (owned) {
           throw new Error(

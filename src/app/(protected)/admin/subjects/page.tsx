@@ -12,6 +12,8 @@ import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { academicPageSession } from "@/lib/lms/access";
 import { adminSubjects, approvedTeachers } from "@/lib/lms/admin-queries";
 
+export const metadata = { title: "Subjects" };
+
 export const instant = false;
 
 export default async function AdminSubjectsPage() {
@@ -63,6 +65,7 @@ export default async function AdminSubjectsPage() {
                     teacherId={subject.teacherId}
                     teachers={teachers}
                     subjectTitle={subject.title}
+                    currentTeacher={{ id: subject.teacherId, name: subject.teacherName, email: subject.teacherEmail }}
                   />
                   <PublishSubjectForm subjectId={subject.id} published={subject.published} subjectTitle={subject.title} />
                 </div>

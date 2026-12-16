@@ -25,6 +25,8 @@ import { getStudentSubjectPage } from "@/lib/lms/student-queries";
 import type { ModuleView } from "@/lib/lms/student-queries";
 import { termLabel } from "@/lib/lms/terms";
 
+export const metadata = { title: "Subject" };
+
 export const instant = false;
 
 /**

@@ -24,6 +24,8 @@ import { termLabel } from "@/lib/lms/terms";
 
 import { saveDraft, submitAssessment } from "./actions";
 
+export const metadata = { title: "Assessment" };
+
 export const instant = false;
 
 const panelClass =

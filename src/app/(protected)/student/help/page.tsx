@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+export const metadata = { title: "Help" };
+
 export const instant = false;
 
 const panelClass =

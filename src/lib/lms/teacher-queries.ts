@@ -14,6 +14,7 @@ import { buildTermViews, weightsFromTerm } from "./student-queries";
 import type { Weights } from "./grades";
 import { lockSubjectAccess } from "./term-write";
 import { requireSubjectManager } from "./access";
+import { hasAnyRole } from "../roles";
 
 export type TeacherSubjectCard = {
   id: string;
@@ -295,7 +296,12 @@ const subjectTermSelect = {
   finalizedById: true
 } as const;
 
-/** Manager-only lazy backfill; never call from student reads. */
+/**
+ * Lazy backfill for teacher write paths; never call from student reads.
+ * Administrator oversight reads are non-persisting (Option C, owner
+ * decision): a missing legacy term row is synthesized with schema defaults
+ * instead of being created by a read.
+ */
 export async function ensureSubjectTerm(
   subjectId: string,
   term: TermValue
@@ -305,6 +311,13 @@ export async function ensureSubjectTerm(
   if (existing) return existing;
   const access = await requireSubjectManager(subjectId);
   if (!access.ok) throw new Error("Subject manager access required.");
+  if (hasAnyRole(access.data.session.user.role, ["admin"])) {
+    return {
+      id: "", subjectId, term,
+      activitiesWeight: 20, quizzesWeight: 20, assignmentsWeight: 30, examWeight: 30,
+      finalizedAt: null, finalizedById: null
+    };
+  }
   return prisma.$transaction(async tx => {
     await lockSubjectAccess(tx, subjectId, { id: access.data.session.user.id, kind: "manager" });
     await tx.subjectTerm.createMany({ data: { subjectId, term }, skipDuplicates: true });

@@ -21,6 +21,8 @@ import { academicRoles, onboardingGate } from "@/lib/roles";
 import { prisma } from "@/server/db/prisma";
 import { chooseRole, resendVerification } from "./actions";
 
+export const metadata = { title: "Choose Your Role" };
+
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;

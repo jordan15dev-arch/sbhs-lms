@@ -2,7 +2,8 @@
 
 import {
   accessErrorMessage,
-  requireSubjectManager
+  isImpersonatedSession,
+  requireSubjectTeacher
 } from "@/lib/lms/access";
 import { failure, OK, optionalText } from "@/lib/lms/action-result";
 import {
@@ -57,7 +58,7 @@ export async function gradeSubmission(
   const subjectTermId = submission.assessment.subjectTerm.id;
   const subjectId = submission.assessment.subjectTerm.subjectId;
 
-  const access = await requireSubjectManager(subjectId);
+  const access = await requireSubjectTeacher(subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -110,7 +111,7 @@ export async function gradeSubmission(
           gradedById: userId
         }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not save the grade."

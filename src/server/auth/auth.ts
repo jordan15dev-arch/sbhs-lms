@@ -169,6 +169,9 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
+    // Real adapter transactions (Phase 1B): admin endpoints replaced by
+    // admin-audit-plugin run their writes + audit insert in one transaction.
+    transaction: true,
   }),
   emailAndPassword,
   emailVerification: {
@@ -183,18 +186,20 @@ export const auth = betterAuth({
     },
   },
   user: {
+    // Self-service account deletion is disabled entirely (owner decision):
+    // it bypassed guarded delete, the last-admin guard, and audit. Account
+    // closure goes through an administrator's guarded delete instead.
     deleteUser: {
-      enabled: true,
+      enabled: false,
     },
   },
   // Self-registered users start with no role; `app/onboarding/role` asks for
   // teacher/student. Only an admin (or scripts/set-role.ts) can grant "admin".
   // Update/delete hooks carry the ADR 0001 guards (admin-audit-plugin.ts).
   databaseHooks: sbhsDatabaseHooks,
-  // Role changes go through the audited domain transaction (changeUserRole),
-  // never the bare Better Auth endpoint (ADR 0001 §3). Server-side
-  // `auth.api.setRole` dispatch is unused by this app.
-  disabledPaths: ["/admin/set-role"],
+  // The Users inspector calls the domain action. Close the generic routes
+  // here for HTTP and in adminAuditPlugin for direct auth.api dispatch.
+  disabledPaths: ["/admin/set-role", "/admin/update-user"],
   plugins: [
     username(),
     magicLink({

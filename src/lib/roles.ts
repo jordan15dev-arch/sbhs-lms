@@ -14,6 +14,10 @@ export function onboardingChange(choice: unknown) {
   return null;
 }
 
+export function hasActiveAccount(user: { emailVerified: boolean; banned: boolean; banExpires: Date | null }) {
+  return user.emailVerified && (!user.banned || (user.banExpires !== null && user.banExpires <= new Date()));
+}
+
 export function academicRoles(user: {
   role: string | null;
   emailVerified: boolean;
@@ -21,7 +25,7 @@ export function academicRoles(user: {
   banned: boolean;
   banExpires: Date | null;
 }) {
-  if (!user.emailVerified || (user.banned && (!user.banExpires || user.banExpires > new Date()))) return [];
+  if (!hasActiveAccount(user)) return [];
   const role = singleRole(user.role, user.teacherReview);
   if (!role) return [];
   if (role === "teacher" && user.teacherReview !== "APPROVED") return [];

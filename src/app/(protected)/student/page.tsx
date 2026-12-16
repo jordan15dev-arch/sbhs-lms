@@ -20,6 +20,8 @@ import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { termLabel } from "@/lib/lms/terms";
 import { academicPageSession } from "@/lib/lms/access";
 
+export const metadata = { title: "Student Dashboard" };
+
 export const instant = false;
 const timeZone = "Asia/Manila";
 

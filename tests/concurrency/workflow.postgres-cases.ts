@@ -270,4 +270,15 @@ export async function testWorkflow(t: TestContext, race: (table: "SubjectTerm", 
       });
     }
   }
+  await t.test("oversight: administrator and impersonated actors cannot write (Option C)", async () => {
+    const f = await fixture();
+    await assert.rejects(changeCurriculum(f.termId, "admin", 0, { action: "withdraw" }), /access/);
+    await assert.rejects(changeCurriculum(f.termId, "teacher", 1, { action: "withdraw" }, true), /impersonating/);
+    await assert.rejects(confirmSubmission({ ...f.input, impersonated: true }), /impersonating/);
+    await assert.rejects(saveSubmissionDraft({ ...f.input, impersonated: true }), /impersonating/);
+    assert.equal(await prisma.submission.findUnique({
+      where: { assessmentId_studentId: { assessmentId: f.exam.id, studentId: "alice" } }
+    }), null);
+    assert.equal((await prisma.subjectTerm.findUniqueOrThrow({ where: { id: f.termId } })).curriculumReadyAt, null);
+  });
 }

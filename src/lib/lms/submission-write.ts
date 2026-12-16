@@ -13,6 +13,7 @@ export type SubmissionWriteInput = {
   studentId: string;
   content: string | null;
   linkUrl: string | null;
+  impersonated?: boolean;
 };
 
 export type SubmissionOutcome = "submitted" | "already-submitted";
@@ -29,7 +30,7 @@ async function writeSubmission(
   const key = { assessmentId, studentId };
   for (let attempt = 1; ; attempt++) {
     try {
-      return await withTermTransaction(subjectTermId, { id: studentId, kind: "student" }, async (tx, finalized, subjectId) => {
+      return await withTermTransaction(subjectTermId, { id: studentId, kind: "student", impersonated: input.impersonated ?? false }, async (tx, finalized, subjectId) => {
         const assessment = await tx.assessment.findUnique({
           where: { id: assessmentId, subjectTermId },
           select: {

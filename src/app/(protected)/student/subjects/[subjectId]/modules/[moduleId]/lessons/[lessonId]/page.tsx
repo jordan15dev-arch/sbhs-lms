@@ -13,6 +13,8 @@ import { componentLabels } from "@/lib/lms/curriculum";
 import { getStudentLessonPage } from "@/lib/lms/student-queries";
 import { termLabel } from "@/lib/lms/terms";
 
+export const metadata = { title: "Lesson" };
+
 export const instant = false;
 
 const panelClass =

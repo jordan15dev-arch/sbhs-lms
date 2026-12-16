@@ -2,22 +2,52 @@ import { prisma } from "@/server/db/prisma";
 import { compatible, componentLabels, kinds, positions } from "@/lib/lms/curriculum";
 import { configureCurriculum } from "@/lib/lms/curriculum-actions";
 import { formatDateTime } from "@/lib/lms/format";
+import type { TermValue } from "@/lib/lms/terms";
 import { WorkflowForm } from "@/components/lms/workflow-form";
 import { DateTimeInput } from "@/components/lms/date-time-input";
 
-/** The parent teacher term route has authorized the subject manager. */
-export async function CurriculumPanel({ termId }: { termId: string }) {
-  const term = await prisma.subjectTerm.findUniqueOrThrow({ where: { id: termId },
-    include: { subject: { select: { juniorHighWorkflow: true } } } });
+/**
+ * The parent teacher term route has authorized the subject viewer. A legacy
+ * subject may have no SubjectTerm row for this term: Administrator oversight
+ * supplies a synthesized id ("") that must render read-only defaults from
+ * `subjectId`/`termValue` without persisting a record (Phase 1A).
+ */
+export async function CurriculumPanel({ termId, readOnly = false, subjectId, termValue }: {
+  termId: string;
+  readOnly?: boolean;
+  subjectId?: string;
+  termValue?: TermValue;
+}) {
+  const persisted = termId
+    ? await prisma.subjectTerm.findUniqueOrThrow({ where: { id: termId },
+      include: { subject: { select: { juniorHighWorkflow: true } } } })
+    : null;
+  const term = persisted ?? {
+    id: "",
+    subjectId: subjectId ?? "",
+    term: termValue ?? "PRELIM",
+    curriculumRevision: 0,
+    curriculumReadyAt: null,
+    examStartedAt: null,
+    examOpensAt: null,
+    finalizedAt: null,
+    subject: await prisma.subject.findUniqueOrThrow({
+      where: { id: subjectId ?? "" }, select: { juniorHighWorkflow: true },
+    }),
+  };
+  // A non-persisted term is never mutable, whatever the caller asked for.
+  const effectiveReadOnly = readOnly || !persisted;
   const fields = { termId, revision: String(term.curriculumRevision) };
-  if (!term.subject.juniorHighWorkflow) return term.finalizedAt ? null :
+  if (!term.subject.juniorHighWorkflow) return effectiveReadOnly
+    ? <p className="text-sm text-muted-foreground">This subject is not designated for the Junior High workflow.</p>
+    : term.finalizedAt ? null :
     <WorkflowForm action={configureCurriculum} label="Designate subject for Junior High workflow" fields={{ ...fields, action: "designate" }}>
       Enable curriculum checks for this subject’s active and future term exams.
     </WorkflowForm>;
   const modules = await prisma.module.findMany({ where: { subjectId: term.subjectId, term: term.term },
     include: { components: true, lessons: { select: { id: true, title: true } },
       assessments: { where: { subjectTermId: termId }, select: { id: true, title: true, type: true } } } });
-  const frozen = !!term.finalizedAt || !!term.examStartedAt ||
+  const frozen = effectiveReadOnly || !!term.finalizedAt || !!term.examStartedAt ||
     !!await prisma.submission.count({ where: { assessment: { subjectTermId: termId, scope: "TERM" } } });
   return <section className="grid gap-3 rounded border p-4">
     <h3>Junior High curriculum · {term.curriculumReadyAt ? "Confirmed ready" : "Not confirmed"}</h3>

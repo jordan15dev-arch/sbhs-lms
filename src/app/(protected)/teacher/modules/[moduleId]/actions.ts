@@ -2,7 +2,8 @@
 
 import {
   accessErrorMessage,
-  requireSubjectManager
+  isImpersonatedSession,
+  requireSubjectTeacher
 } from "@/lib/lms/access";
 import { failure, OK, optionalText } from "@/lib/lms/action-result";
 import {
@@ -52,7 +53,7 @@ export async function updateModule(
     return failure("That module could not be found.");
   }
 
-  const access = await requireSubjectManager(moduleRow.subjectId);
+  const access = await requireSubjectTeacher(moduleRow.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -68,7 +69,7 @@ export async function updateModule(
         where: { id: moduleId },
         data: { title }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not update the module."
@@ -105,7 +106,7 @@ export async function createLesson(
     return failure("That module could not be found.");
   }
 
-  const access = await requireSubjectManager(moduleRow.subjectId);
+  const access = await requireSubjectTeacher(moduleRow.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -131,7 +132,7 @@ export async function createLesson(
           position: (last?.position ?? 0) + 1
         }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not create the lesson."

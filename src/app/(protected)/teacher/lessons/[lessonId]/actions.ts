@@ -2,7 +2,8 @@
 
 import {
   accessErrorMessage,
-  requireSubjectManager
+  isImpersonatedSession,
+  requireSubjectTeacher
 } from "@/lib/lms/access";
 import { failure, OK, optionalText } from "@/lib/lms/action-result";
 import {
@@ -57,7 +58,7 @@ export async function updateLesson(
     return failure("That lesson could not be found.");
   }
 
-  const access = await requireSubjectManager(lesson.module.subjectId);
+  const access = await requireSubjectTeacher(lesson.module.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -73,7 +74,7 @@ export async function updateLesson(
         where: { id: lessonId },
         data: { title, content }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not update the lesson."

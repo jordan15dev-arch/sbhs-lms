@@ -1,3 +1,4 @@
+import { viewMetadata } from "@/lib/view-metadata";
 import { viewPaths } from "@better-auth-ui/core";
 import { ensureSessionServer } from "@better-auth-ui/core/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
@@ -17,6 +18,10 @@ export const instant = false;
 
 // Keep in sync with the plugins registered in `components/providers.tsx`.
 const validAdminPaths = new Set<string>(Object.values(viewPaths.admin));
+
+export async function generateMetadata({ params }: { params: Promise<{ path: string }> }) {
+  return viewMetadata((await params).path, validAdminPaths);
+}
 
 export default async function AdminPage({
   params

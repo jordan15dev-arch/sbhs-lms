@@ -25,8 +25,9 @@ export function effectiveRoleLabel(roles: readonly AppRole[]): string {
 
 /**
  * Cross-workspace footer links a role may see: the catalogue (readable by
- * any academic session), Teaching (teacher/admin), Administration
- * (admin), and My learning (student). Callers filter their own home.
+ * any academic session), Teaching (teacher) or Academic Oversight
+ * (admin, read-only), Administration (admin), and My learning (student).
+ * Callers filter their own home.
  */
 export function workspaceLinksForRoles(roles: readonly AppRole[]): DashboardNavItem[] {
   const links: DashboardNavItem[] = [
@@ -35,7 +36,11 @@ export function workspaceLinksForRoles(roles: readonly AppRole[]): DashboardNavI
   if (roles.includes("student")) {
     links.push({ href: "/student", label: "My learning", icon: "learning" });
   }
-  if (roles.includes("teacher") || roles.includes("admin")) {
+  if (roles.includes("admin")) {
+    // Option C: administrators enter the /teacher routes as read-only
+    // Academic Oversight, never as teachers.
+    links.push({ href: "/teacher", label: "Academic Oversight", icon: "teaching" });
+  } else if (roles.includes("teacher")) {
     links.push({ href: "/teacher", label: "Teaching", icon: "teaching" });
   }
   if (roles.includes("admin")) {

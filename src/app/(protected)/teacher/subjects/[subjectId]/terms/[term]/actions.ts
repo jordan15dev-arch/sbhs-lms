@@ -3,7 +3,8 @@
 import { prisma } from "@/server/db/prisma";
 import {
   accessErrorMessage,
-  requireSubjectManager
+  isImpersonatedSession,
+  requireSubjectTeacher
 } from "@/lib/lms/access";
 import { failure, OK, optionalText } from "@/lib/lms/action-result";
 import {
@@ -53,7 +54,7 @@ export async function createModule(
     return failure("Add a title.");
   }
 
-  const access = await requireSubjectManager(subjectId);
+  const access = await requireSubjectTeacher(subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -80,7 +81,7 @@ export async function createModule(
           position
         }
       });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not create the module."
@@ -109,7 +110,7 @@ export async function updateWeights(
     return failure("That subject term could not be found.");
   }
 
-  const access = await requireSubjectManager(subjectTerm.subjectId);
+  const access = await requireSubjectTeacher(subjectTerm.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -146,7 +147,7 @@ export async function updateWeights(
   try {
     await withWritableTerm(subjectTermId, access.data.session.user.id, async (tx) => {
       await tx.subjectTerm.update({ where: { id: subjectTermId }, data: values });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     return failure(
       error instanceof Error ? error.message : "Could not save the weights."
@@ -175,7 +176,7 @@ export async function finalizeTerm(
     return failure("That subject term could not be found.");
   }
 
-  const access = await requireSubjectManager(subjectTerm.subjectId);
+  const access = await requireSubjectTeacher(subjectTerm.subjectId);
   if (!access.ok) {
     return failure(accessErrorMessage(access.reason));
   }
@@ -248,7 +249,7 @@ export async function finalizeTerm(
         };
       });
       await tx.termGrade.createMany({ data: rows });
-    });
+    }, isImpersonatedSession(access.data.session));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       return failure("Could not finalize the term. No grades were changed.");

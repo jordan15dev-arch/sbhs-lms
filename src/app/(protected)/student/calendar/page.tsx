@@ -15,6 +15,8 @@ import {
   EmptyTitle
 } from "@/components/ui/empty";
 
+export const metadata = { title: "Deadlines" };
+
 export const instant = false;
 const day = new Intl.DateTimeFormat("en-PH", { dateStyle: "full", timeZone: "Asia/Manila" });
 export default async function DeadlinesPage() {
