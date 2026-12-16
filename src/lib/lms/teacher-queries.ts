@@ -397,7 +397,7 @@ const assessmentSelect = {
 } as const;
 
 export type TeacherTermPage = {
-  subject: { id: string; title: string; teacherName: string };
+  subject: { id: string; title: string; teacherName: string; gradeLevel: GradeLevelValue };
   term: TermValue;
   subjectTerm: SubjectTermRow;
   weights: Weights;
@@ -426,6 +426,7 @@ export async function getTeacherTermPage(
     select: {
       id: true,
       title: true,
+      gradeLevel: true,
       teacher: { select: { name: true } },
       subjectTerms: { select: { term: true, finalizedAt: true } }
     }
@@ -504,7 +505,8 @@ export async function getTeacherTermPage(
     subject: {
       id: subject.id,
       title: subject.title,
-      teacherName: subject.teacher.name
+      teacherName: subject.teacher.name,
+      gradeLevel: subject.gradeLevel
     },
     term,
     subjectTerm,

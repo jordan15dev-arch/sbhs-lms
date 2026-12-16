@@ -7,14 +7,16 @@ import { FinalizeForm } from "@/components/lms/teacher/finalize-form";
 import { ModuleForm } from "@/components/lms/teacher/module-form";
 import { TermNav } from "@/components/lms/teacher/term-nav";
 import { WeightsForm } from "@/components/lms/teacher/weights-form";
-import { Badge } from "@/components/ui/badge";
+import { SignGradeTile } from "@/components/sign/grade-tile";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+  signChipOutlineClass,
+  signChipSolidClass,
+  signLinkClass,
+  signPanelClass,
+  signSectionDescClass,
+  signSectionTitleClass,
+} from "@/components/sign/sign-classes";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { hasAnyRole } from "@/lib/roles";
 import { requireSubjectManager } from "@/lib/lms/access";
 import { categoryLabel, formatDateTime } from "@/lib/lms/format";
@@ -89,13 +91,24 @@ export default async function TeacherTermPage({
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-medium">{data.subject.title}</h1>
-          <Badge variant={finalized ? "secondary" : "outline"}>
-            {termLabel(term)}
-            {finalized ? " · finalized" : " · provisional"}
-          </Badge>
+      <header className="flex flex-col gap-4">
+        <div className="flex items-start gap-4">
+          <SignGradeTile gradeLevel={data.subject.gradeLevel} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+                {data.subject.title}
+              </h1>
+              <span className={finalized ? signChipSolidClass : signChipOutlineClass}>
+                {termLabel(term)}
+                {finalized ? " · finalized" : " · provisional"}
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
+              {gradeLevelLabel(data.subject.gradeLevel)} · {data.subject.teacherName} ·{" "}
+              {termLabel(term)}
+            </p>
+          </div>
         </div>
         <TermNav
           subjectId={subjectId}
@@ -105,49 +118,45 @@ export default async function TeacherTermPage({
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Grading weights</CardTitle>
-            <CardDescription>
+        <section className={signPanelClass} aria-label="Grading weights">
+          <div className="flex flex-col gap-1.5">
+            <h2 className={signSectionTitleClass}>Grading weights</h2>
+            <p className={signSectionDescClass}>
               Percentages must total 100. Saved weights are used for every
               provisional and final grade in this term.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <WeightsForm
-              action={updateWeights}
-              subjectTermId={subjectTerm.id}
-              weights={weights}
-              disabled={readOnly}
-            />
-          </CardContent>
-        </Card>
+            </p>
+          </div>
+          <WeightsForm
+            action={updateWeights}
+            subjectTermId={subjectTerm.id}
+            weights={weights}
+            disabled={readOnly}
+          />
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Finalize term</CardTitle>
-            <CardDescription>
+        <section className={signPanelClass} aria-label="Finalize term">
+          <div className="flex flex-col gap-1.5">
+            <h2 className={signSectionTitleClass}>Finalize term</h2>
+            <p className={signSectionDescClass}>
               Finalizing locks the term and snapshots every enrolled student&apos;s
               grade.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isAdminViewer ? (
-              <p className="text-muted-foreground text-sm">
-                Finalization is limited to the assigned teacher. Academic Oversight is read-only.
-              </p>
-            ) : (
-              <FinalizeForm
-                action={finalizeTerm}
-                subjectTermId={subjectTerm.id}
-                pendingGrading={data.pendingGrading}
-                missingCategories={missingCategories}
-                futureDueCount={data.futureDueCount}
-                finalized={finalized}
-              />
-            )}
-          </CardContent>
-        </Card>
+            </p>
+          </div>
+          {isAdminViewer ? (
+            <p className="text-sm text-[var(--sign-muted)]">
+              Finalization is limited to the assigned teacher. Academic Oversight is read-only.
+            </p>
+          ) : (
+            <FinalizeForm
+              action={finalizeTerm}
+              subjectTermId={subjectTerm.id}
+              pendingGrading={data.pendingGrading}
+              missingCategories={missingCategories}
+              futureDueCount={data.futureDueCount}
+              finalized={finalized}
+            />
+          )}
+        </section>
       </div>
 
       <CurriculumPanel
@@ -156,26 +165,23 @@ export default async function TeacherTermPage({
         termValue={term}
         readOnly={isAdminViewer}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>Term examination</CardTitle>
-          <CardDescription>
-            One exam per term, worth the exam weight.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <section className={signPanelClass} aria-label="Term examination">
+        <div className="flex flex-col gap-1.5">
+          <h2 className={signSectionTitleClass}>Term examination</h2>
+          <p className={signSectionDescClass}>One exam per term, worth the exam weight.</p>
+        </div>
           {data.termExam ? (
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-medium">{data.termExam.title}</span>
-                <Badge variant="outline">
+                <span className="font-bold">{data.termExam.title}</span>
+                <span className={signChipOutlineClass}>
                   {data.termExam.maxScore} points
-                </Badge>
-                <span className="text-muted-foreground">
+                </span>
+                <span className="text-[var(--sign-muted)]">
                   Due {formatDateTime(data.termExam.dueAt)}
                 </span>
                 <a
-                  className="underline underline-offset-4"
+                  className={signLinkClass}
                   href={`/teacher/assessments/${data.termExam.id}`}
                 >
                   Manage submissions
@@ -201,7 +207,7 @@ export default async function TeacherTermPage({
                   submitLabel="Save exam"
                 />
               ) : (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-[var(--sign-muted)]">
                   {finalized
                     ? "This term is finalized; the exam is read-only."
                     : "The term exam is read-only in Academic Oversight."}
@@ -209,11 +215,11 @@ export default async function TeacherTermPage({
               )}
             </div>
           ) : finalized ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-[var(--sign-muted)]">
               No term exam was created before finalization.
             </p>
           ) : isAdminViewer ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-[var(--sign-muted)]">
               No term exam has been created yet.
             </p>
           ) : (
@@ -226,19 +232,18 @@ export default async function TeacherTermPage({
               submitLabel="Create term exam"
             />
           )}
-        </CardContent>
-      </Card>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Modules</CardTitle>
-          <CardDescription>
+      <section className={signPanelClass} aria-label="Modules">
+        <div className="flex flex-col gap-1.5">
+          <h2 className={signSectionTitleClass}>Modules</h2>
+          <p className={signSectionDescClass}>
             {data.modules.length} of 18 modules in {termLabel(term)}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+          </p>
+        </div>
+        <div className="flex flex-col gap-4">
           {data.modules.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-[var(--sign-muted)]">
               {readOnly ? "No modules yet." : "No modules yet. Create the first one below."}
             </p>
           ) : (
@@ -249,41 +254,41 @@ export default async function TeacherTermPage({
                     <a
                       key={module.id}
                       href={`#module-${module.position}`}
-                      className="text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                      className={`${signLinkClass} text-sm`}
                     >
                       {module.position}. {module.title}
                     </a>
                   ))}
                 </nav>
               ) : null}
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col">
                 {data.modules.map((module) => (
                   <li
                     key={module.id}
                     id={`module-${module.position}`}
-                    className="flex scroll-mt-24 flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
+                    className="flex scroll-mt-24 flex-wrap items-center justify-between gap-2 border-b border-[var(--sign-line)] py-3 text-sm first:pt-0 last:border-b-0 last:pb-0"
                   >
                   <div className="flex flex-col">
                     <a
-                      className="font-medium underline-offset-4 hover:underline"
+                      className={signLinkClass}
                       href={`/teacher/modules/${module.id}`}
                     >
                       {module.position}. {module.title}
                     </a>
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-xs text-[var(--sign-muted)]">
                       {module.lessons.length} lesson
                       {module.lessons.length === 1 ? "" : "s"} ·{" "}
                       {module.assessments.length} assessment
                       {module.assessments.length === 1 ? "" : "s"}
                     </span>
                   </div>
-                  <Badge variant="outline">
+                  <span className={signChipOutlineClass}>
                     {module.assessments.reduce(
                       (sum, assessment) => sum + assessment.pendingCount,
                       0
                     )}{" "}
                     pending
-                  </Badge>
+                  </span>
                   </li>
                 ))}
               </ul>
@@ -300,8 +305,8 @@ export default async function TeacherTermPage({
               />
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </main>
   );
 }
