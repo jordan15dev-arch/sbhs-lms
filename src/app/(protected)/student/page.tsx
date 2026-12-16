@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Book, ChartColumn, Check, Clock } from "lucide-react";
-import { ContinueCard } from "@/components/dashboard/continue-card";
+import { ArrowRight, Clock, SearchX } from "lucide-react";
+import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
 import { NoEnrollments } from "@/components/dashboard/no-enrollments";
-import { StatCard } from "@/components/dashboard/stat-card";
 import { SubjectCard } from "@/components/dashboard/subject-card";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { getStudentDashboard } from "@/features/performance/student";
 import { academicPageSession } from "@/lib/lms/access";
 
@@ -24,28 +32,55 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
     <header className="mb-7">
       <time className="text-muted-foreground text-xs font-bold tracking-wide uppercase">
         {now.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone })}</time>
-      <h1 className="mt-1 text-lg font-medium">{greeting}{name && `, ${name}`}</h1>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-lg font-medium">{greeting}{name && `, ${name}`}</h1>
+        {data.stats.dueSoon > 0 && <Link href="/student/calendar" className="flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Clock size={16} aria-hidden />{data.stats.dueSoon} due in the next 7 days</Link>}
+      </div>
       <p className="mt-2 text-sm text-muted-foreground">Here’s what’s happening with your learning today.</p>
     </header>
-    {data.continueItem && <ContinueCard item={data.continueItem} />}
-    <section aria-label="Summary" className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
-      <StatCard label="Subjects enrolled" value={data.subjects.length} hint="Approved enrollments" icon={Book} />
-      <StatCard label="Lessons completed" value={data.stats.lessonsCompleted} hint="Across your subjects" icon={Check} />
-      <StatCard label="Average progress" value={`${data.stats.averageCompletion}%`} hint="Across current terms" icon={ChartColumn} />
-      <Link href="/student/calendar" className="rounded-none hover:ring-1 hover:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><StatCard label="Due soon" value={data.stats.dueSoon} hint="Within the next 7 days" icon={Clock} /></Link>
+    {data.continueItem ? <ContinueCard item={data.continueItem} /> : data.subjects.length > 0 ? <CaughtUpCard /> : null}
+    <section aria-label="Summary" className="border bg-border">
+      <div className="grid grid-cols-2 gap-px lg:grid-cols-4">
+        <div className="bg-card px-5 py-4">
+          <p className="text-xs text-muted-foreground">Subjects enrolled</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{data.subjects.length}</p>
+        </div>
+        <div className="bg-card px-5 py-4">
+          <p className="text-xs text-muted-foreground">Lessons completed</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{data.stats.lessonsCompleted}</p>
+        </div>
+        <div className="bg-card px-5 py-4">
+          <p className="text-xs text-muted-foreground">Average progress</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{data.stats.averageCompletion}%</p>
+        </div>
+        <Link href="/student/calendar" className="block bg-card px-5 py-4 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+          <span className="block text-xs text-muted-foreground">Due soon</span>
+          <span className="mt-1 block text-2xl font-bold tabular-nums">{data.stats.dueSoon}</span>
+        </Link>
+      </div>
     </section>
-    {data.subjects.length === 0 ? <NoEnrollments /> : <section className="pt-3">
+    {data.subjects.length === 0 ? <NoEnrollments /> : <section id="subjects" className="pt-3">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div><h2 className="text-lg font-bold">Your subjects</h2><p className="mt-1 text-xs text-muted-foreground">
           {query ? `Results for “${query}”` : "Track progress across your enrolled subjects."}</p></div>
         <Link href={query ? "/student" : "/student/subjects"} className="flex shrink-0 items-center gap-2 rounded-none text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {query ? "Clear search" : "View all"} <ArrowRight size={16} /></Link>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data.subjects.map((subject) => subject.title.toLowerCase().includes(query.toLowerCase()) &&
           <SubjectCard key={subject.id} subject={subject} />)}
       </div>
-      {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <p className="mt-4 text-sm text-muted-foreground" role="status">No enrolled subjects match your search.</p>}
+      {!data.subjects.some(subject => subject.title.toLowerCase().includes(query.toLowerCase())) && <Empty className="mt-4 w-full">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><SearchX aria-hidden /></EmptyMedia>
+          <EmptyTitle>No subjects match “{query}”</EmptyTitle>
+          <EmptyDescription>Try a different search, or browse all your subjects.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button nativeButton={false} render={<Link href="/student" />}>Clear search</Button>
+        </EmptyContent>
+      </Empty>}
     </section>}
   </main>;
 }

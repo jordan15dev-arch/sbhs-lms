@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { PHASE5_BASE_URL, PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared";
@@ -48,6 +49,56 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     const studentPage = await studentContext.newPage();
     await studentPage.goto("/student");
     await expect(studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+
+    // Refreshed student dashboard: summary strip replaces the 4 StatCards.
+    const summary = studentPage.getByRole("region", { name: "Summary" });
+    await expect(summary.getByText("Subjects enrolled")).toBeVisible();
+    await expect(summary.getByText("Lessons completed")).toBeVisible();
+    await expect(summary.getByText("Average progress")).toBeVisible();
+    await expect(summary.getByText("Due soon")).toBeVisible();
+
+    // Exactly one continue state: Resume link, caught-up panel, or no subjects.
+    const continueStates = studentPage
+      .getByRole("link", { name: /Resume lesson/ })
+      .or(studentPage.getByText(/nothing new to resume this term/i))
+      .or(studentPage.getByText("No subjects yet"));
+    await expect(continueStates.first()).toBeVisible();
+
+    // Due callout in the header appears iff the strip count is non-zero.
+    const dueText = await summary.getByText("Due soon").locator("..").innerText();
+    const dueCount = Number(dueText.match(/\d+/)?.[0] ?? "-1");
+    const dueCallout = studentPage.getByRole("link", { name: /\d+ due in the next 7 days/i });
+    if (dueCount > 0) {
+      await expect(dueCallout).toBeVisible();
+      await expect(dueCallout).toHaveAttribute("href", "/student/calendar");
+    } else {
+      await expect(dueCallout).toHaveCount(0);
+    }
+
+    // Axe: no serious/critical violations on /student (same tags as a11y-visual.spec.ts).
+    const results = await new AxeBuilder({ page: studentPage })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      results.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
+    ).toEqual([]);
+
+    // No page-level horizontal overflow at desktop width.
+    const overflow = await studentPage.evaluate(() => {
+      const el = document.scrollingElement;
+      return el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : null;
+    });
+    if (overflow) {
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    }
+
+    // Search no-results panel (new behaviour; fails against the old plain paragraph).
+    // EmptyTitle renders a div (existing primitive pattern), so assert by text.
+    await studentPage.goto("/student?q=zzz-no-match");
+    await expect(studentPage.getByText(/No subjects match/).first()).toBeVisible();
+    await expect(studentPage.getByRole("link", { name: /Clear search/ }).first()).toBeVisible();
+    await studentPage.goto("/student");
+
     await studentPage.screenshot({
       path: path.join(shotDir, "shell-student-desktop.png"),
     });
