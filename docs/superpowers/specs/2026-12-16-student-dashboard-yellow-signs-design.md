@@ -26,8 +26,8 @@ Direction contract lives in `.impeccable/surfaces/src-app-protected-student-page
 - **Signature move:** edge-locked arrow — the Resume/due arrows sit in
   black pictogram squares flush to the panel edge they point past.
   One message per band.
-- **Layout (phone):** date eyebrow → greeting → yellow NEXT band
-  (subject kicker, monumental lesson title, module/segment line, black
+- **Layout (phone):** greeting with the date integrated into its sub-line (term chip beside the greeting when uniform) → yellow NEXT band
+  (“Next:” in the heading, monumental subject, module/segment line, black
   Resume pill) → yellow DUE band (only when `dueSoon > 0`; wayfinding to the calendar) → black
   Summary band (three labeled counts) → subject sign rows: black square
   with monumental gate number (index), subject name, teacher · term,

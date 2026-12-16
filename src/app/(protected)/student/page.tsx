@@ -59,23 +59,25 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
       className="-mx-4 -my-6 bg-[var(--sign-ground)] px-4 py-6 text-[var(--sign-fg)] [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] sm:-mx-8 sm:px-8 dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]"
     >
       <header>
-        {termChip && (
-          <div className="flex justify-end">
-            <span className="bg-[var(--sign-panel)] px-3 py-1.5 text-xs font-bold text-[var(--sign-paper)]">
-              {termChip}
-            </span>
-          </div>
-        )}
-        <h1 className="mt-3 text-4xl font-extrabold leading-tight [font-family:var(--font-display)]">
-          {greeting}
-          {name && `, ${name}`}
-        </h1>
-        <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-4xl font-extrabold leading-tight [font-family:var(--font-display)]">
+              {greeting}
+              {name && `, ${name}`}
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
           <time dateTime={now.toISOString()}>
             {now.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone })}
           </time>{" "}
-          — Here’s what’s happening with your learning today.
-        </p>
+              — Here’s what’s happening with your learning today.
+            </p>
+          </div>
+          {termChip && (
+            <span className="shrink-0 bg-[var(--sign-panel)] px-3 py-1.5 text-xs font-bold text-[var(--sign-paper)]">
+              {termChip}
+            </span>
+          )}
+        </div>
       </header>
 
       <div className="mt-6 flex flex-col gap-4">
@@ -90,15 +92,19 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
             href="/student/calendar"
             className="group flex min-h-14 items-stretch overflow-hidden bg-[var(--sign-yellow)] text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
           >
-            <span className="flex flex-1 items-center gap-2.5 px-5 py-3.5 text-sm font-bold">
-              <Clock size={18} aria-hidden className="shrink-0" />
+            <span className="flex flex-1 items-center gap-3 px-5 py-3.5 text-sm font-bold">
+              <span
+                aria-hidden
+                className="flex size-9 shrink-0 items-center justify-center bg-[var(--sign-black)] text-[var(--sign-yellow)]"
+              >
+                <Clock size={17} />
+              </span>
               {data.stats.dueSoon} due in the next 7 days
-            </span>
-            <span
-              aria-hidden
-              className="flex w-12 shrink-0 items-center justify-center bg-[var(--sign-black)] text-[var(--sign-yellow)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-            >
-              <ArrowRight size={22} strokeWidth={2.5} />
+              <ArrowRight
+                size={18}
+                aria-hidden
+                className="ml-auto shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+              />
             </span>
           </Link>
         )}
@@ -109,14 +115,12 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
         >
           {stats.map((stat) => (
             <div key={stat.label} className="min-w-0">
-              <p className="text-3xl font-black tabular-nums text-[var(--sign-paper)] [font-family:var(--font-display)]">
+              <p className="text-2xl font-extrabold tabular-nums text-[var(--sign-paper)] [font-family:var(--font-display)]">
                 {stat.value}
               </p>
-              {stat.sub && (
-                <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-[var(--sign-paper)]/80">
-                  {stat.sub}
-                </p>
-              )}
+              <p className="mt-1 min-h-5 text-sm font-extrabold uppercase tracking-wide text-[var(--sign-paper)]">
+                {stat.sub ?? ""}
+              </p>
               <p className="mt-1 text-xs font-bold uppercase tracking-wide text-[var(--sign-paper)]/70">
                 {stat.label}
               </p>
