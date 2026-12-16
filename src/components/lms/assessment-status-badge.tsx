@@ -11,8 +11,8 @@ export function AssessmentStatusBadge({ status }: { status: DisplayStatus }) {
   return (
     <Badge
       variant={variant}
-      // Destructive red at 12px on /10 tint is 4.0:1 in light mode (axe);
-      // darken the light-mode text, keep the bright dark-mode token.
+      // Destructive red at 12px on /10 tint is 4.0:1 in light mode (axe)
+      // and 4.48:1 in dark; darken light text, lighten dark text.
       className={variant === "destructive" ? "text-[#B91C1C] dark:text-[#FF9AA0]" : undefined}
     >
       {displayStatusLabel(status)}
