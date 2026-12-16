@@ -58,7 +58,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
             </span>
           )}
         </div>
-        <h1 className="mt-3 text-[32px] font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+        <h1 className="mt-3 text-4xl font-extrabold leading-tight [font-family:var(--font-display)]">
           {greeting}
           {name && `, ${name}`}
         </h1>
@@ -79,7 +79,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
             href="/student/calendar"
             className="group flex min-h-14 items-stretch overflow-hidden bg-[var(--sign-black)] text-[var(--sign-paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
           >
-            <span className="flex flex-1 items-center gap-2.5 px-5 py-3.5 text-[15px] font-bold">
+            <span className="flex flex-1 items-center gap-2.5 px-5 py-3.5 text-sm font-bold">
               <Clock size={18} aria-hidden className="shrink-0 text-[var(--sign-yellow)]" />
               {data.stats.dueSoon} due in the next 7 days
             </span>
@@ -101,7 +101,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
               <p className="text-3xl font-black tabular-nums text-[var(--sign-yellow)] [font-family:var(--font-display)]">
                 {stat.value}
               </p>
-              <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-[var(--sign-paper)]/70">
+              <p className="mt-1 text-xs font-bold uppercase tracking-wide text-[var(--sign-paper)]/70">
                 {stat.label}
               </p>
             </div>

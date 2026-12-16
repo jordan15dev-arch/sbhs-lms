@@ -21,7 +21,7 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
       className="flex overflow-hidden bg-[var(--sign-yellow)] text-[var(--sign-black)] shadow-[0_10px_24px_rgba(11,11,11,0.18)]"
     >
       <div className="min-w-0 flex-1 p-5 sm:p-6">
-        <h2 className="[font-family:var(--font-display)] text-[28px] font-extrabold leading-[1.05] sm:text-4xl">
+        <h2 className="[font-family:var(--font-display)] text-4xl font-extrabold leading-[1.05]">
           {item.subject}
         </h2>
         <p className="mt-1.5 text-lg font-bold leading-snug">

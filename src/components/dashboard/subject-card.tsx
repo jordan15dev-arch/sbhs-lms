@@ -46,13 +46,13 @@ export function SubjectCard({
               {subject.percent}
               <span className="text-base font-bold">%</span>
             </span>
-            <span className="mt-1 block text-[11px] font-bold uppercase tracking-wide text-[var(--sign-muted)]">
+            <span className="mt-1 block text-xs font-bold uppercase tracking-wide text-[var(--sign-muted)]">
               {status}
             </span>
           </span>
         </span>
 
-        <span className="mt-3 block text-[13px] text-[var(--sign-muted)]">
+        <span className="mt-3 block text-sm text-[var(--sign-muted)]">
           <span className="font-bold text-[var(--sign-fg)]">Next:</span>{" "}
           {subject.next ?? "No remaining lessons this term"}
         </span>
