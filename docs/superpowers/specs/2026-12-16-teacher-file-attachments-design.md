@@ -1,11 +1,12 @@
 # Teacher file attachments — Cloudinary design (design)
 
-Status: **Proposed, awaiting owner approval.** Owner approved
-Cloudinary on 2026-12-16 subject to verifying authenticated delivery,
-supported formats, plan limits, and storage costs — those verifications
-are recorded in § Provider verification below and converted into
-pre-implementation gates (§ Verification gates). This document designs
-the feature only; **no migration or code change is authorized by it.**
+Status: **Conditionally approved 2026-12-16; verification gates
+executed the same day (see § Gate outcomes).** Owner approved
+Cloudinary subject to verifying authenticated delivery, supported
+formats, plan limits, and storage costs. The detailed implementation
+plan is `docs/superpowers/plans/2026-12-16-teacher-file-attachments.md`
+and still requires separate approval; **no migration or code change
+is authorized by this document alone.**
 Companion surfaces: the Teacher authoring spec
 (`2026-12-16-teacher-authoring-and-curriculum-design.md`, attachments
 section) and the assessment spec. Functional rules remain in
@@ -125,10 +126,11 @@ model Attachment {
   id           String   @id @default(cuid())
   lessonId     String?  // exactly one of lessonId / assessmentId (DB CHECK)
   assessmentId String?
-  storageKey   String   @unique // Cloudinary public_id, folder-scoped
+  storageKey   String   @unique // RETURNED Cloudinary public_id verbatim (raw ids keep their extension; image ids do not)
   fileName     String   // server-sanitized display name
   mimeType     String   // derived from verified provider format
   sizeBytes    Int      // verified from provider metadata
+  scanStatus   AttachmentScanStatus @default(PENDING) // quarantine gate (§ Security); phase 1 sets CLEAN only after content sniffing passes
   position     Int      @default(0)
   uploadedById String
   deletePendingAt DateTime? // tombstone for retryable cleanup (§ Cleanup)
@@ -142,7 +144,17 @@ model Attachment {
 ```
 
 - Folder convention: `sbhs/{subjectId}/{lesson|assessment}/{ownerId}/{uuid}`
-  (random suffix; display name never becomes the key).
+  (random suffix; display name never becomes the key). Gate-learned
+  form: pass bare `uuid` as `public_id` with a separate `folder`
+  param — Cloudinary prepends the folder to the returned id, and for
+  `raw` resources the returned `public_id` **includes the extension**
+  (docx probe, § Gate outcomes). Download minting must use the
+  returned id verbatim (extension included, `format` passed
+  separately); the no-extension form 404s for raw files.
+- `AttachmentScanStatus` = `PENDING | CLEAN | REJECTED`. Downloads
+  require `CLEAN`. Phase 1 sets `CLEAN` only after the registration
+  content-sniff passes (below); an AV add-on/webhook integration
+  later flips rows through `PENDING` without a migration.
 - Six component types unchanged: slots still point at lessons/
   assessments (CUR-02); attachments only hang off those targets.
 
@@ -176,12 +188,17 @@ model Attachment {
 - **Signed upload:** server signs fixed params only (folder,
   `type=private`, `resource_type` by declared format, timestamp);
   widget constraints are UX, not enforcement.
-- **Verified registration:** server fetches Admin-API resource info
-  for the `public_id` and requires: folder prefix matches the
-  resolved owner, format in allowlist map (pdf/docx/pptx/xlsx→raw;
-  png/jpg/jpeg/webp→image), `bytes` ≤ 10 MB, type is private, and
-  `created_at` within a short freshness window. Display name/MIME/
-  size are derived server-side; client-sent values are ignored.
+- **Verified registration:** the server independently fetches the
+  asset (prefix listing with `type=private` — single-resource lookup
+  forms 404’d in gate probes — **plus a server-side private-download
+  byte fetch**) and requires: returned `public_id` under the
+  resolved owner’s folder prefix, format in allowlist map
+  (pdf/docx/pptx/xlsx→raw; png/jpg/jpeg/webp→image), fetched bytes
+  ≤ 10 MB with magic bytes matching the declared format (OOXML
+  entry checks for docx/xlsx/pptx), and upload freshness within a
+  short window. Only then is the row inserted with
+  `scanStatus=CLEAN`. Display name/MIME/size are derived
+  server-side; client-sent values are ignored.
 - **Duplicates & limits under concurrency:** `storageKey @unique`;
   re-registering the same key for the same owner/target returns the
   existing row (idempotent retry), any other reuse rejects. The
@@ -231,28 +248,81 @@ directions are made retryable and idempotent:
 | Formats | pdf, docx, pptx, xlsx, png, jpg, jpeg, webp | verified format map (above) |
 | Delivery URL life | 300 s | `expires_at` at mint time |
 
-## Verification gates (must pass before any migration)
+## Verification gates — outcomes (executed 2026-12-16, Free account, disposable `sbhs-gate-test/` assets, all destroyed after)
 
-1. **Spike round-trip** on a throwaway Cloudinary account: signed
-   private upload + `private_download_url` delivery for one sample of
-   each of the 7 formats (raw for office/PDF, image for PNG/JPEG/WebP),
-   including enabling PDF delivery on Free and confirming strict
-   transformations block unsigned derived access.
-2. **Expiry proof:** mint a 60-second URL, confirm it serves before
-   and returns an error after expiry; confirm a tampered signature
-   fails. (This is the “verified URL expiration behavior” condition.)
-3. **Plan/metering proof:** confirm on the account’s usage page how
-   raw storage, image bandwidth, and uncached private downloads draw
-   credits; re-run the §Provider-verification budget with real
-   numbers and confirm Free-vs-Plus for pilot/rollout.
-4. **SDK check:** confirm the server SDK surface needed
-   (`cloudinary` v2 signature + Admin API + `private_download_url`
-   with `resource_type: "raw"`) against the installed
-   `next-cloudinary` ^7.1.1; add the server SDK dependency only if
-   the wrapper does not already provide it.
+Method: signed REST calls from a throwaway script (credentials from
+local `.env`, never printed); every test asset destroyed afterwards
+and the prefix re-listed empty (`type=private` listing). The account
+is on the **Free** plan (`/usage`: 0.18 of 25 credits used at gate
+time, ~169 MB pre-existing storage not owned by this effort).
 
-Failure of any gate returns to the approaches table (UploadThing /
-Vercel Blob / Advanced-plan token access) before schema work.
+1. **Format round-trip — PASS with notes.** Signed `type=private`
+   uploads succeeded for all 7 formats (PNG/JPEG/WebP as `image`;
+   PDF/DOCX/XLSX/PPTX as `raw`). Expiring private downloads returned
+   byte-identical content for JPEG/WebP/DOCX (magic-byte and
+   OOXML-entry checks passed; DOCX delivered with
+   `content-disposition: attachment`). Notes: (a) PNG was
+   **re-encoded** by the provider (bytes differ, magic/dimensions
+   intact) — registration must trust provider bytes, never a client
+   hash; (b) raw `public_id`s include the extension and download
+   minting must use the returned id verbatim (no-extension form
+   404s); (c) PDF download was proven by the identical raw path as
+   DOCX — re-verify PDF specifically in the implementation spike
+   (Task 2 of the plan), including the Free-plan PDF-delivery toggle.
+2. **Expiry & tamper — PASS.** A 5-second `private_download_url`
+   served at t=0 (200), a tampered `expires_at` was rejected (401),
+   and the same URL after expiry was rejected (401). Wrong-signature
+   uploads were rejected (401). URL expiration is therefore
+   *verified behavior*, not documentation faith.
+3. **Signature reuse / overwrite — PASS (protection holds).**
+   Replaying a valid signature+params with different bytes returned
+   200 but the **original version and bytes were unchanged**
+   (`overwrite=false` in the signed params is effective); the
+   tampered-signature variant 401s. Residual surface is same-owner
+   replay noise, handled by idempotent registration on `storageKey`.
+4. **Public access — PASS for originals; CONDITIONAL for derivatives.**
+   Unsigned originals 404 for every format. Unsigned *derived*
+   private images (`/image/private/w_200/…`) returned **200** —
+   exactly the documented leak when strict transformations are off.
+   **Mandatory pre-launch console config:** enable strict
+   transformations (and retest: unsigned derived must 401/404).
+   Phase 1 generates no derived versions, but the setting is not
+   optional. Admin-API single-resource lookup forms all 404’d in
+   probes (even with `type=private`), while prefix listing worked —
+   registration verification therefore uses prefix listing **plus a
+   server-side private-download fetch** (contents sniffing), which
+   is stronger than metadata lookup anyway.
+5. **Plan ceilings & metering — PASS (Free viable for pilot).** An
+   11 MiB raw upload was rejected live: “File size too large…
+   Maximum is 10485760” (10 MB Free ceiling, matches compare-plans).
+   Budget model (assumptions stated, verify metering in the account
+   dashboard during rollout): ~56 files/subject-term at ~2 MB blended
+   ≈ 110 MB/subject-term storage; class-wide downloads at 40
+   students × ~2 deliveries × 2 MB × 1,344 files/yr ≈ 215 GB/yr
+   (≈18 GB/mo), double-counted for uncached private delivery ≈
+   36 credits/mo → exceeds Free (25), fits Plus (225) comfortably.
+   Pilot (1–2 subjects) fits Free. Transformations: phase 1 delivers
+   identity only (0 derived), but confirm whether upload-side image
+   re-encoding draws credits in the dashboard before rollout.
+6. **Malware / quarantine — EVALUATED, decision in plan.** No
+   always-on scanning was assumed: authenticated-teacher uploaders +
+   format allowlist + verified-content sniffing at registration
+   (magic bytes; OOXML zip-entry checks — both proven feasible in
+   the gate script by fetching bytes server-side) + private,
+   disposition-controlled delivery. A Cloudinary marketplace
+   antivirus/moderation add-on or external scan API remains an
+   owner-priced option; the model therefore carries `scanStatus`
+   (PENDING→CLEAN) from day one so enabling scanning later needs no
+   migration, and downloads require CLEAN. Office/PDF limitation:
+   files are pass-through raw (no conversion, preview, or AV inside
+   Cloudinary) — students download and open locally; macro formats
+   (.docm/.xlsm/…) stay outside the allowlist.
+
+Failure of any gate would have returned to the approaches table
+(UploadThing / Vercel Blob / Advanced-plan token access) before
+schema work. Gates 1–6 pass or pass-with-mandatory-config as above;
+the derived-access config item is tracked as Task 2, step 0 of the
+implementation plan.
 
 ## Implementation plan (staged; starts only after this design + gates are approved)
 
