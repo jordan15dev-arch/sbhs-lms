@@ -153,7 +153,7 @@ export default async function TeacherAssessmentPage({
 
         <section
           aria-label="Overview"
-          className="grid grid-cols-2 gap-4 bg-[var(--sign-panel)] px-5 py-4 text-[var(--sign-paper)] sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-4 self-start bg-[var(--sign-panel)] px-5 py-4 text-[var(--sign-paper)] sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4"
         >
           {overviewStats.map((stat) => (
             <div key={stat.label} className="min-w-0">

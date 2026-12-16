@@ -170,7 +170,9 @@ export function DashboardShell({
       className={sign ? signSidebarClass : undefined}
       style={
         {
-          "--sidebar-width": "clamp(220px,15vw,278px)",
+          // Sign nav items are bolder/larger; give long subject titles
+          // room instead of truncating (Teacher sign variant only).
+          "--sidebar-width": sign ? "clamp(240px,17vw,300px)" : "clamp(220px,15vw,278px)",
           "--sidebar-width-mobile": "18rem",
         } as CSSProperties
       }

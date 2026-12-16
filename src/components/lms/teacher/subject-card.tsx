@@ -42,8 +42,8 @@ export function TeacherSubjectCard({
               )}
             </span>
             <span className="mt-0.5 block text-xs text-[var(--sign-muted)]">
-              {gradeLevelLabel(subject.gradeLevel)} · {termLabel(subject.currentTerm)} term ·{" "}
-              {subject.moduleCount} module{subject.moduleCount === 1 ? "" : "s"} this term
+              {gradeLevelLabel(subject.gradeLevel)} · {termLabel(subject.currentTerm)} ·{" "}
+              {subject.moduleCount} module{subject.moduleCount === 1 ? "" : "s"}
             </span>
           </span>
           <span className="shrink-0 text-right">
