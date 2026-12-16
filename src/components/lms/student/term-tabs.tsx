@@ -29,16 +29,16 @@ export function TermTabs({
             href={`/student/subjects/${subjectId}?term=${term}`}
             aria-current={term === current ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none",
+              "inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none",
               term === current
-                ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)]"
-                : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)]"
+                ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
+                : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
             )}
           >
             {termLabel(term)}
             {finalized ? (
               <>
-                <Check size={14} aria-hidden className="shrink-0" />
+                <Check size={14} aria-hidden className="shrink-0" />{" "}
                 <span className="sr-only">(finalized)</span>
               </>
             ) : null}

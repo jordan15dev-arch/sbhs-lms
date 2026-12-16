@@ -33,7 +33,10 @@ export const instant = false;
  */
 function isModuleComplete(module: ModuleView): boolean {
   if (module.requiredTotal !== undefined) {
-    return module.requiredCompleted === module.requiredTotal;
+    return (
+      module.requiredTotal > 0 &&
+      module.requiredCompleted === module.requiredTotal
+    );
   }
   const turnedIn = (a: ModuleView["assessments"][number]) =>
     a.submission?.status === "SUBMITTED" ||
@@ -42,7 +45,8 @@ function isModuleComplete(module: ModuleView): boolean {
     module.lessons.length > 0 &&
     module.lessons.every(
       (lesson) => lesson.isRead && lesson.assessments.every(turnedIn)
-    )
+    ) &&
+    module.assessments.every(turnedIn)
   );
 }
 
@@ -54,10 +58,10 @@ const sectionDescClass = "text-sm text-[var(--sign-muted)]";
 const signLinkClass =
   "inline-flex min-h-11 items-center font-bold text-[var(--sign-fg)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
 const filterChipClass = (active: boolean) =>
-  `inline-flex min-h-11 items-center border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none ${
+  `inline-flex min-h-11 items-center border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none ${
     active
-      ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)]"
-      : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)]"
+      ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
+      : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
   }`;
 
 /** One subject for a student: term tabs, grade, modules, exam, history. */
@@ -258,7 +262,7 @@ export default async function StudentSubjectPage({
                             required
                             {module.requiredCompleted === module.requiredTotal ? (
                               <>
-                                <Check size={14} aria-hidden className="shrink-0" />
+                                <Check size={14} aria-hidden className="shrink-0" />{" "}
                                 <span className="sr-only">(complete)</span>
                               </>
                             ) : null}
@@ -291,7 +295,7 @@ export default async function StudentSubjectPage({
                               {lesson.position}. {lesson.title}
                               {lesson.isRead ? (
                                 <>
-                                  <Check size={16} aria-hidden className="shrink-0" />
+                                  <Check size={16} aria-hidden className="shrink-0" />{" "}
                                   <span className="sr-only">(completed)</span>
                                 </>
                               ) : null}

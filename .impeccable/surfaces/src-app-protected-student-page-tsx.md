@@ -12,7 +12,7 @@ Mode: **Operate** (phone-first task completion; world lends type, palette, densi
 
 ## Scope and boundaries
 - In: `/student` page (header, next-lesson band, due band, summary band, subject sign rows, search/no-enrollments states) PLUS the student shell chrome around all `/student/*` routes and student Settings (2026-12-16 shell spec: black sign bar, always-visible destinations, tokens on shell root) PLUS the subjects catalogue and subject detail pages (2026-12-16 subjects spec: grade tiles, sign panels/rows/chips), light+dark.
-- Out: data/queries, authorization, Teacher/Admin shells and pages, lesson/assessment-taking pages' inner content (they inherit sign ground + chrome only), grading/progress computation.
+- Out: data/queries, authorization, Teacher/Admin shells and pages, lesson/assessment-taking pages' own content (they inherit sign ground + chrome plus the restyled shared student components), grading/progress computation.
 - Replaces the Day Planner scoped look on this page; DESIGN.md exception note updated to match.
 
 ## Job and audience

@@ -95,12 +95,12 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
               key={label}
               href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
               aria-current={active || undefined}
-              className={`inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none ${
+              className={`inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none ${
                 active && colors
-                  ? `border-transparent ${colors.tileClass}`
+                  ? `border-transparent ${colors.tileClass} ${colors.focusRingClass}`
                   : active
-                    ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)]"
-                    : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)]"
+                    ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
+                    : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
               }`}
             >
               {colors && !active ? (

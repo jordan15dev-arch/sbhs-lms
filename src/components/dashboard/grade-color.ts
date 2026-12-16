@@ -12,24 +12,30 @@ export type GradeColor = {
   tileClass: string;
   /** Small swatch/dot fill. */
   swatchClass: string;
+  /** Inset focus ring paired to the tile text color (visible on the fill). */
+  focusRingClass: string;
 };
 
 const GRADE_COLORS: Record<GradeLevelValue, GradeColor> = {
   GRADE_7: {
     tileClass: "bg-[#15803D] text-[var(--sign-paper)]",
     swatchClass: "bg-[#15803D]",
+    focusRingClass: "focus-visible:ring-[var(--sign-paper)]",
   },
   GRADE_8: {
     tileClass: "bg-[#FFCC00] text-[var(--sign-black)]",
     swatchClass: "bg-[#FFCC00]",
+    focusRingClass: "focus-visible:ring-[var(--sign-black)]",
   },
   GRADE_9: {
     tileClass: "bg-[#B91C1C] text-[var(--sign-paper)]",
     swatchClass: "bg-[#B91C1C]",
+    focusRingClass: "focus-visible:ring-[var(--sign-paper)]",
   },
   GRADE_10: {
     tileClass: "bg-[#1D4ED8] text-[var(--sign-paper)]",
     swatchClass: "bg-[#1D4ED8]",
+    focusRingClass: "focus-visible:ring-[var(--sign-paper)]",
   },
 };
 

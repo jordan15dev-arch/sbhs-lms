@@ -48,7 +48,7 @@ export function CategoryBreakdown({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={result.percent ?? 0}
-              className="h-1.5 w-full bg-[var(--sign-ground)]"
+              className="h-1.5 w-full overflow-hidden bg-[var(--sign-ground)]"
             >
               <div
                 className="h-full bg-[var(--sign-fg)]"
