@@ -45,6 +45,7 @@ model User {
   enrollments       Enrollment[]
   submissions       Submission[] @relation("SubmissionStudent")
   gradedSubmissions Submission[] @relation("SubmissionGrader")
+  attachmentsUploaded Attachment[] @relation("AttachmentUploader")
   termGrades        TermGrade[]
   finalizedTerms    SubjectTerm[] @relation("SubjectTermFinalizer")
 }
@@ -235,6 +236,7 @@ model Lesson {
   module      Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   progress    LessonProgress[]
   assessments Assessment[]
+  attachments Attachment[]
 
   @@unique([moduleId, position])
   @@unique([id, moduleId])
@@ -369,6 +371,12 @@ enum StoredSubmissionStatus {
   GRADED
 }
 
+enum AttachmentScanStatus {
+  PENDING
+  CLEAN
+  REJECTED
+}
+
 model SubjectTerm {
   curriculumReadyAt DateTime?
   curriculumRevision Int @default(0)
@@ -419,6 +427,7 @@ model Assessment {
   module      Module?      @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   lesson      Lesson?      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   submissions Submission[]
+  attachments Attachment[]
 
   @@index([subjectTermId])
   @@index([moduleId])
@@ -433,6 +442,29 @@ enum ComponentKind {
   GENERALIZATION
   EVALUATION
   ASSIGNMENT
+}
+
+model Attachment {
+  id              String               @id @default(cuid())
+  lessonId        String?
+  assessmentId    String?
+  storageKey      String               @unique
+  fileName        String
+  mimeType        String
+  sizeBytes       Int
+  scanStatus      AttachmentScanStatus @default(PENDING)
+  position        Int                  @default(0)
+  uploadedById    String
+  deletePendingAt DateTime?
+  createdAt       DateTime             @default(now())
+
+  lesson     Lesson?     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  assessment Assessment? @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  uploadedBy User        @relation("AttachmentUploader", fields: [uploadedById], references: [id], onUpdate: Cascade)
+
+  @@index([lessonId, position])
+  @@index([assessmentId, position])
+  @@index([deletePendingAt])
 }
 
 model CurriculumSlot {
