@@ -47,3 +47,7 @@ export const signPrimaryButtonClass =
 /** Sign-styled field override for shared ui Input/Textarea instances. */
 export const signInputClass =
   "h-11 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 text-sm text-[var(--sign-fg)] focus-visible:border-[var(--sign-focus)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]";
+
+/** Sign-styled textarea/native-field override (shared Textarea instances). */
+export const signTextareaClass =
+  "min-h-20 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 py-2 text-sm text-[var(--sign-fg)] focus-visible:border-[var(--sign-focus)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]";

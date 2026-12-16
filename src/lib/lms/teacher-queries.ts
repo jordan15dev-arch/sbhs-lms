@@ -684,7 +684,7 @@ export type TeacherSubmissionRow = {
 };
 
 export type TeacherAssessmentPage = {
-  subject: { id: string; title: string };
+  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
   term: TermValue;
   subjectTerm: SubjectTermRow;
   finalized: boolean;
@@ -737,7 +737,7 @@ export async function getTeacherAssessmentPage(
           examWeight: true,
           finalizedAt: true,
           finalizedById: true,
-          subject: { select: { id: true, title: true } }
+          subject: { select: { id: true, title: true, gradeLevel: true } }
         }
       },
       module: { select: { id: true, title: true } },

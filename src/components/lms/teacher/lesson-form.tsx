@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { signInputClass, signPrimaryButtonClass, signTextareaClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,29 +33,31 @@ export function LessonForm({
       {moduleId ? <input type="hidden" name="moduleId" value={moduleId} /> : null}
       {lessonId ? <input type="hidden" name="lessonId" value={lessonId} /> : null}
 
-      <Label htmlFor={`lesson-title-${lessonId ?? "new"}`}>Title</Label>
+      <Label className="text-sm font-bold" htmlFor={`lesson-title-${lessonId ?? "new"}`}>Title</Label>
       <Input
         id={`lesson-title-${lessonId ?? "new"}`}
         name="title"
+        className={signInputClass}
         defaultValue={defaultTitle}
         required
       />
 
-      <Label htmlFor={`lesson-content-${lessonId ?? "new"}`}>
+      <Label className="text-sm font-bold" htmlFor={`lesson-content-${lessonId ?? "new"}`}>
         Content (Markdown)
       </Label>
       <Textarea
         id={`lesson-content-${lessonId ?? "new"}`}
         name="content"
+        className={signTextareaClass}
         defaultValue={defaultContent}
         rows={8}
       />
 
       {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+        <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className={signPrimaryButtonClass}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { DateTimeInput } from "@/components/lms/date-time-input";
+import { signInputClass, signPrimaryButtonClass, signTextareaClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,8 @@ const TYPE_LABELS: Record<AssessmentType, string> = {
   ASSIGNMENT: "Assignment",
   EXAM: "Exam"
 };
+
+const labelClass = "text-sm font-bold";
 
 export function AssessmentForm({
   action,
@@ -86,30 +89,31 @@ export function AssessmentForm({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`assessment-title-${assessmentId ?? "new"}`}>
+          <Label className={labelClass} htmlFor={`assessment-title-${assessmentId ?? "new"}`}>
             Title
           </Label>
           <Input
             id={`assessment-title-${assessmentId ?? "new"}`}
             name="title"
+            className={signInputClass}
             defaultValue={defaults?.title ?? ""}
             required
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`assessment-type-${assessmentId ?? "new"}`}>
+          <Label className={labelClass} htmlFor={`assessment-type-${assessmentId ?? "new"}`}>
             Type
           </Label>
           {isTerm ? (
-            <Input id={`assessment-type-${assessmentId ?? "new"}`} value="Exam" readOnly disabled />
+            <Input id={`assessment-type-${assessmentId ?? "new"}`} value="Exam" readOnly disabled className={signInputClass} />
           ) : (
             <select
               id={`assessment-type-${assessmentId ?? "new"}`}
               name="type"
               defaultValue={type}
               disabled={locked}
-              className="h-8 w-full min-w-0 rounded-none border border-input bg-transparent px-2.5 py-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-11 w-full min-w-0 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 text-sm text-[var(--sign-fg)] outline-none focus-visible:border-[var(--sign-focus)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {SCOPE_TYPE_OPTIONS.map((option) => (
                 <option key={option} value={option}>
@@ -123,12 +127,13 @@ export function AssessmentForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`assessment-instructions-${assessmentId ?? "new"}`}>
+        <Label className={labelClass} htmlFor={`assessment-instructions-${assessmentId ?? "new"}`}>
           Instructions (Markdown, optional)
         </Label>
         <Textarea
           id={`assessment-instructions-${assessmentId ?? "new"}`}
           name="instructions"
+          className={signTextareaClass}
           defaultValue={defaults?.instructions ?? ""}
           rows={4}
         />
@@ -136,23 +141,25 @@ export function AssessmentForm({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`assessment-due-${assessmentId ?? "new"}`}>
+          <Label className={labelClass} htmlFor={`assessment-due-${assessmentId ?? "new"}`}>
             Due date (Philippine Standard Time, optional)
           </Label>
           <DateTimeInput
             id={`assessment-due-${assessmentId ?? "new"}`}
             name="dueAt"
+            className={signInputClass}
             value={defaults?.dueAt ?? null}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`assessment-max-${assessmentId ?? "new"}`}>
+          <Label className={labelClass} htmlFor={`assessment-max-${assessmentId ?? "new"}`}>
             Max score
           </Label>
           <Input
             id={`assessment-max-${assessmentId ?? "new"}`}
             name="maxScore"
+            className={signInputClass}
             type="number"
             min={0.01}
             step={0.01}
@@ -164,15 +171,16 @@ export function AssessmentForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`assessment-accept-${assessmentId ?? "new"}`}>
+        <Label className={labelClass} htmlFor={`assessment-accept-${assessmentId ?? "new"}`}>
           Accept until (Philippine Standard Time, optional hard cutoff)
         </Label>
         <DateTimeInput
           id={`assessment-accept-${assessmentId ?? "new"}`}
           name="acceptUntil"
+          className={signInputClass}
           value={defaults?.acceptUntil ?? null}
         />
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-[var(--sign-muted)]">
           Leave blank to keep accepting late work until the term is finalized.
           Set it equal to the due date for a strict deadline, or later for a
           grace period.
@@ -180,16 +188,16 @@ export function AssessmentForm({
       </div>
 
       {locked ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-[var(--sign-muted)]">
           Type and max score are locked because submissions already exist.
         </p>
       ) : null}
 
       {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+        <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${signPrimaryButtonClass} w-full sm:w-auto`}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

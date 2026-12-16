@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { signInputClass, signPrimaryButtonClass, signTextareaClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +30,7 @@ export function GradeForm({
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="submissionId" value={submissionId} />
 
-      <Label htmlFor={`score-${submissionId}`}>Score (0–{maxScore})</Label>
+      <Label className="text-sm font-bold" htmlFor={`score-${submissionId}`}>Score (0–{maxScore})</Label>
       <Input
         id={`score-${submissionId}`}
         name="score"
@@ -37,23 +38,25 @@ export function GradeForm({
         min={0}
         max={maxScore}
         step={0.01}
+        className={signInputClass}
         defaultValue={score ?? ""}
         required
       />
 
-      <Label htmlFor={`feedback-${submissionId}`}>Feedback</Label>
+      <Label className="text-sm font-bold" htmlFor={`feedback-${submissionId}`}>Feedback</Label>
       <Textarea
         id={`feedback-${submissionId}`}
         name="feedback"
+        className={signTextareaClass}
         defaultValue={feedback ?? ""}
         rows={2}
       />
 
       {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+        <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${signPrimaryButtonClass} w-full`}>
         {pending ? "Saving…" : "Save grade"}
       </Button>
     </form>

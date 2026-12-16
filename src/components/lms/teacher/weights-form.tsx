@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 
+import { signInputClass, signPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,11 +42,12 @@ export function WeightsForm({
       <div className="grid gap-3 sm:grid-cols-2">
         {FIELDS.map((field) => (
           <div key={field.key} className="flex flex-col gap-1.5">
-            <Label htmlFor={`weight-${field.name}`}>{field.label}</Label>
+            <Label className="text-sm font-bold" htmlFor={`weight-${field.name}`}>{field.label}</Label>
             <Input
               id={`weight-${field.name}`}
               name={field.name}
               type="number"
+              className={signInputClass}
               min={0}
               step={1}
               value={values[field.key]}
@@ -64,18 +66,18 @@ export function WeightsForm({
       <p
         className={
           sum === 100
-            ? "text-muted-foreground text-xs"
-            : "text-destructive text-xs"
+            ? "text-xs text-[var(--sign-muted)]"
+            : "text-xs font-bold text-destructive"
         }
       >
         Total: {sum}% {sum === 100 ? "" : "(must equal 100)"}
       </p>
 
       {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+        <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={disabled || pending}>
+      <Button type="submit" disabled={disabled || pending} className={signPrimaryButtonClass}>
         {pending ? "Saving…" : "Save weights"}
       </Button>
     </form>

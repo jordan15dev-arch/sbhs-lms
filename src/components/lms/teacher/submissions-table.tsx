@@ -23,38 +23,40 @@ export function SubmissionsTable({
 }) {
   if (submissions.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-[var(--sign-muted)]">
         No submissions yet. Students appear here once they save or submit work.
       </p>
     );
   }
 
   return (
-    <Table>
+    <Table className="text-sm">
       <TableHeader>
-        <TableRow>
-          <TableHead>Student</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Submitted</TableHead>
-          <TableHead>Answer</TableHead>
-          <TableHead>Score</TableHead>
-          <TableHead>Grade</TableHead>
+        <TableRow className="bg-[var(--sign-ground)] hover:bg-[var(--sign-ground)]">
+          <TableHead className="h-11 px-3 font-bold">Student</TableHead>
+          <TableHead className="h-11 px-3 font-bold">Status</TableHead>
+          <TableHead className="h-11 px-3 font-bold">Submitted</TableHead>
+          <TableHead className="h-11 px-3 font-bold">Answer</TableHead>
+          <TableHead className="h-11 px-3 font-bold">Score</TableHead>
+          <TableHead className="h-11 px-3 font-bold">Grade</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {submissions.map((submission) => (
           <TableRow key={submission.id}>
-            <TableCell>
-              <div>{submission.studentName}</div>
-              <div className="text-muted-foreground">
+            <TableCell className="px-3 py-2.5">
+              <div className="font-bold">{submission.studentName}</div>
+              <div className="text-xs text-[var(--sign-muted)]">
                 {submission.studentEmail}
               </div>
             </TableCell>
-            <TableCell>
+            <TableCell className="px-3 py-2.5">
               <AssessmentStatusBadge status={submission.displayStatus} />
             </TableCell>
-            <TableCell>{formatDateTime(submission.submittedAt)}</TableCell>
-            <TableCell className="max-w-56">
+            <TableCell className="px-3 py-2.5 tabular-nums">
+              {formatDateTime(submission.submittedAt)}
+            </TableCell>
+            <TableCell className="max-w-56 px-3 py-2.5 whitespace-normal">
               {submission.content ? (
                 <p className="line-clamp-4 whitespace-pre-wrap">
                   {submission.content}
@@ -62,7 +64,7 @@ export function SubmissionsTable({
               ) : null}
               {submission.linkUrl ? (
                 <a
-                  className="block truncate underline underline-offset-4"
+                  className="inline-block max-w-full font-bold break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
                   href={submission.linkUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -72,12 +74,16 @@ export function SubmissionsTable({
               ) : null}
               {!submission.content && !submission.linkUrl ? "—" : null}
             </TableCell>
-            <TableCell>
-              {submission.status === "GRADED"
-                ? formatScore(submission.score, maxScore)
-                : "—"}
+            <TableCell className="px-3 py-2.5">
+              {submission.status === "GRADED" ? (
+                <span className="text-base font-extrabold tabular-nums">
+                  {formatScore(submission.score, maxScore)}
+                </span>
+              ) : (
+                "—"
+              )}
             </TableCell>
-            <TableCell>
+            <TableCell className="px-3 py-2.5">
               {finalized || readOnly ? (
                 submission.feedback ? (
                   <p className="max-w-56 whitespace-pre-wrap">
@@ -87,9 +93,9 @@ export function SubmissionsTable({
                   "—"
                 )
               ) : submission.status === "IN_PROGRESS" ? (
-                <span className="text-muted-foreground text-xs">Draft</span>
+                <span className="text-xs text-[var(--sign-muted)]">Draft</span>
               ) : (
-                <div className="min-w-44">
+                <div className="min-w-48">
                   <GradeForm
                     action={action}
                     submissionId={submission.id}

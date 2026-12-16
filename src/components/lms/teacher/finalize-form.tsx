@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 
+import { signPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,7 +31,7 @@ export function FinalizeForm({
 
   if (finalized) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-[var(--sign-muted)]">
         This term is finalized and read-only.
       </p>
     );
@@ -80,11 +81,12 @@ export function FinalizeForm({
       ) : null}
 
       {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+        <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
       <Button
         type="submit"
+        className={signPrimaryButtonClass}
         disabled={
           pending || pendingGrading > 0 || missingCategories.length > 0
         }

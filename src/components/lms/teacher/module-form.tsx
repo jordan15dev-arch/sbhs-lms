@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { signInputClass, signPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,19 +33,20 @@ export function ModuleForm({
       {term ? <input type="hidden" name="term" value={term} /> : null}
       {moduleId ? <input type="hidden" name="moduleId" value={moduleId} /> : null}
 
-      <Label htmlFor={`module-title-${moduleId ?? "new"}`}>Title</Label>
+      <Label className="text-sm font-bold" htmlFor={`module-title-${moduleId ?? "new"}`}>Title</Label>
       <Input
         id={`module-title-${moduleId ?? "new"}`}
         name="title"
+        className={signInputClass}
         defaultValue={defaultTitle}
         required
       />
 
       {state.ok === false ? (
-        <p className="text-destructive text-xs">{state.error}</p>
+        <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className={signPrimaryButtonClass}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>
