@@ -165,6 +165,14 @@ async function seed(db: Client, password: string) {
     `INSERT INTO "Lesson" (id, title, position, content, "moduleId")
      VALUES ('phase5-lesson-prelim-1', 'Phase5 Lesson 1', 1, 'Synthetic lesson content for Phase 1A impersonation verification.', 'phase5-module-prelim-1')`,
   );
+  // Seeded CLEAN attachment for teacher/student attachment UI specs.
+  // The storageKey is a gate-test style key; minting is offline, so
+  // the download href renders without any provider asset existing.
+  await db.query(
+    `INSERT INTO "Attachment" (id, "lessonId", "storageKey", "fileName", "mimeType", "sizeBytes", "scanStatus", position, "uploadedById", "createdAt")
+     VALUES ('phase5-attachment-seed', 'phase5-lesson-prelim-1', 'sbhs/phase5-subject-published/lesson/phase5-lesson-prelim-1/gate-seed-worksheet.pdf', 'Gate worksheet.pdf', 'application/pdf', 2048, 'CLEAN', 0, 'phase5-teacher', $1)`,
+    [new Date(now)],
+  );
   await db.query(
     `INSERT INTO "Assessment" (id, "subjectTermId", "moduleId", scope, type, title, instructions, "maxScore", position, "createdAt", "updatedAt")
      VALUES ('phase5-assessment-prelim-1', 'phase5-term-prelim', 'phase5-module-prelim-1', 'MODULE', 'ACTIVITY', 'Phase5 Activity 1', 'Answer the synthetic Phase 1A activity.', 100, 1, $1, $1)`,
@@ -254,6 +262,10 @@ export default async function globalSetup() {
       BETTER_AUTH_URL: PHASE5_BASE_URL,
       PHASE5_TEST_PASSWORD: password,
       PHASE5_BASE_URL,
+      // Teacher attachments E2E (FIL/*): uploads sign + register for
+      // real, but no scanner is configured in the harness, so rows
+      // must land PENDING/quarantined — never CLEAN (FIL-03).
+      ATTACHMENTS_ENABLED: "true",
     };
     process.env.DATABASE_URL = PHASE5_DATABASE_URL;
     process.env.BETTER_AUTH_SECRET = secret;

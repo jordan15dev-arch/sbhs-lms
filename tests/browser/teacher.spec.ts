@@ -236,6 +236,55 @@ test("impersonated student cannot write (draft, confirm, lesson progress) but ca
   }
 });
 
+test("teacher attachments: upload quarantines pending scan, students see only clean files", async ({ browser }) => {
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    await apiSignIn(context, PHASE5_EMAILS.teacher);
+    const page = await context.newPage();
+    await page.goto("/teacher/lessons/phase5-lesson-prelim-1");
+    await expect(page.getByText("Gate worksheet.pdf")).toBeVisible();
+
+    // Real signed upload to the disposable test cloud. No scanner is
+    // configured in the harness, so the row must land PENDING
+    // (quarantined) — never CLEAN on format validation alone (FIL-03).
+    await page.getByLabel(/Choose files to upload/).setInputFiles({
+      name: "e2e.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await expect(page.getByText("e2e.png")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Awaiting scan/)).toBeVisible({ timeout: 30_000 });
+
+    // Cleanup through the real delete path (tombstone + provider destroy).
+    await page.getByRole("button", { name: /Remove e2e\.png/ }).click();
+    await expect(page.getByText("e2e.png")).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await context.close();
+  }
+
+  // Enrolled student: seeded CLEAN file visible with a signed download
+  // link; quarantined files are never listed.
+  const studentContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    await apiSignIn(studentContext, PHASE5_EMAILS.student1);
+    const studentPage = await studentContext.newPage();
+    await studentPage.goto(
+      "/student/subjects/phase5-subject-published/modules/phase5-module-prelim-1/lessons/phase5-lesson-prelim-1",
+    );
+    await expect(studentPage.getByText("Gate worksheet.pdf")).toBeVisible();
+    await expect(studentPage.getByText(/Awaiting scan/)).toHaveCount(0);
+    const download = studentPage.getByRole("link", { name: "Download" }).first();
+    await expect(download).toBeVisible();
+    await expect(download).toHaveAttribute("href", /signature=/);
+  } finally {
+    await studentContext.close();
+  }
+});
+
 test("role-aware navigation: student-only routes are enforced server-side for teachers", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
