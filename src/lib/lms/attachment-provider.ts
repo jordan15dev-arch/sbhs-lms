@@ -37,6 +37,13 @@ export const ATTACHMENT_FORMATS: Record<
   webp: { resourceType: "image", deliveryType: "authenticated", mimeType: "image/webp" },
 };
 
+export function formatFromMimeType(mimeType: string): AttachmentFormat | null {
+  const entry = (Object.entries(ATTACHMENT_FORMATS) as [AttachmentFormat, { mimeType: string }][]).find(
+    ([, info]) => info.mimeType === mimeType,
+  );
+  return entry ? entry[0] : null;
+}
+
 export function attachmentFormatFromName(fileName: string): AttachmentFormat | null {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
   return ext in ATTACHMENT_FORMATS ? (ext as AttachmentFormat) : null;

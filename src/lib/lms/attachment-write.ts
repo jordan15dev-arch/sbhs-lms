@@ -5,6 +5,7 @@ import {
   ATTACHMENT_FORMATS,
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MAX_PER_OWNER,
+  formatFromMimeType,
   attachmentsEnabled,
   destroyProviderAssets,
   fetchAttachmentBytes,
@@ -172,12 +173,7 @@ function sanitizeFileName(raw: string, fallbackExt: string): string {
   return cleaned || `attachment.${fallbackExt}`;
 }
 
-export function formatFromMimeType(mimeType: string): AttachmentFormat | null {
-  const entry = (Object.entries(ATTACHMENT_FORMATS) as [AttachmentFormat, { mimeType: string }][]).find(
-    ([, info]) => info.mimeType === mimeType,
-  );
-  return entry ? entry[0] : null;
-}
+export { formatFromMimeType };
 
 /**
  * Advisory pre-check + signing for a direct browser upload. The
