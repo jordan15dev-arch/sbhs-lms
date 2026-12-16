@@ -80,7 +80,7 @@ Page order on `src/app/(protected)/student/page.tsx`:
 
 Unchanged: sidebar/top-bar/header search (`student-shell.tsx`), navigation items, greeting computation (Asia/Manila), `?q` semantics, all queries and authorization, dark mode tokens.
 
-Responsive behaviour: single column at 375px in the same order (header → continue → strip → subjects); strip 2×2 on small screens, one row from `sm` up; subjects 1 → 2 → 3 columns.
+Responsive behaviour: single column at 375px in the same order (header → continue → strip → subjects); strip 2×2 below `lg`, one row from `lg` up (per plan); subjects 1 → 2 → 3 columns.
 
 ## UX guidance applied / rejected (UI/UX Pro Max, verified by search)
 
