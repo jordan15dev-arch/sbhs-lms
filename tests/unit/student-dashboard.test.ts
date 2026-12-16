@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
 import { SubjectCard } from "@/components/dashboard/subject-card";
 import { subjectStatusLabel } from "@/components/dashboard/subject-status";
+import { gradeColor } from "@/components/dashboard/grade-color";
 
 test("0% is Not started", () => {
   assert.equal(subjectStatusLabel(0), "Not started");
@@ -96,6 +97,20 @@ test("SubjectCard gate number follows row sequence for any title", () => {
   assert.match(html, />04</);
   assert.match(html, /Cookery NCII/);
   assert.match(html, /Not started/);
+});
+
+test("gradeColor maps grades 7-10 to green/yellow/red/blue tiles", () => {
+  assert.match(gradeColor("GRADE_7").tileClass, /#15803D/);
+  assert.match(gradeColor("GRADE_8").tileClass, /#FFCC00/);
+  assert.match(gradeColor("GRADE_9").tileClass, /#B91C1C/);
+  assert.match(gradeColor("GRADE_10").tileClass, /#1D4ED8/);
+  assert.match(gradeColor("GRADE_8").swatchClass, /#FFCC00/);
+});
+
+test("gradeColor defaults unknown grades to green", () => {
+  const fallback = gradeColor("GRADE_11" as never);
+  assert.match(fallback.tileClass, /#15803D/);
+  assert.equal(fallback.swatchClass, "bg-[#15803D]");
 });
 
 test("CaughtUpCard says nothing new to resume this term and links to subjects", () => {

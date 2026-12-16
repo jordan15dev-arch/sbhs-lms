@@ -7,6 +7,7 @@ import {
   unavailableNotice
 } from "@/components/lms/student/notice-banner";
 import { GRADE_LEVELS, gradeLevelLabel, isGradeLevelValue } from "@/lib/lms/grade-level";
+import { gradeColor } from "@/components/dashboard/grade-color";
 
 import { Badge } from "@/components/ui/badge";
 import { EnrollButton } from "@/components/lms/student/enroll-button";
@@ -72,13 +73,23 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
       <nav aria-label="Filter by grade level" className="flex flex-wrap gap-2">
         {[{ value: null, label: "All grades" }, ...GRADE_LEVELS.map(value => ({ value, label: gradeLevelLabel(value) }))].map(({ value, label }) => {
           const active = grade === value;
+          const colors = value ? gradeColor(value) : null;
           return (
             <Link
               key={label}
               href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
               aria-current={active || undefined}
-              className={`inline-flex h-8 items-center pointer-coarse:h-11 border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted"}`}
+              className={`inline-flex h-8 items-center gap-1.5 pointer-coarse:h-11 border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+                active && colors
+                  ? `${colors.tileClass} border-transparent`
+                  : active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-input bg-background hover:bg-muted"
+              }`}
             >
+              {colors ? (
+                <span aria-hidden className={`size-2.5 shrink-0 ${colors.swatchClass}`} />
+              ) : null}
               {label}
             </Link>
           );
@@ -108,6 +119,10 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                 <CardHeader>
                   <h2 className="font-heading text-sm font-medium">{subject.title}</h2>
                   <CardDescription>
+                    <span
+                      aria-hidden
+                      className={`mr-1.5 inline-block size-2.5 align-[-1px] ${gradeColor(subject.gradeLevel).swatchClass}`}
+                    />
                     {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher.name} · {lessonCount} lessons
                   </CardDescription>
                 </CardHeader>

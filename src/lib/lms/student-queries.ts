@@ -27,6 +27,7 @@ import {
   TERM_ORDER,
   type TermValue
 } from "./terms";
+import type { GradeLevelValue } from "./grade-level";
 
 export const DEFAULT_WEIGHTS: Weights = {
   activities: 20,
@@ -290,6 +291,7 @@ export type StudentSubjectPage = {
     id: string;
     title: string;
     description: string | null;
+    gradeLevel: GradeLevelValue;
     teacherName: string;
     enrolledAt: Date;
   };
@@ -572,6 +574,7 @@ export async function getStudentSubjectPage(
       id: enrollment.subject.id,
       title: enrollment.subject.title,
       description: enrollment.subject.description,
+      gradeLevel: enrollment.subject.gradeLevel,
       teacherName: enrollment.subject.teacher.name,
       enrolledAt: enrollment.enrolledAt
     },

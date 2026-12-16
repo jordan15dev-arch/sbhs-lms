@@ -4,11 +4,15 @@ import type { SubjectCardData } from "@/features/performance/student";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { termLabel } from "@/lib/lms/terms";
 import { subjectStatusLabel } from "./subject-status";
+import { gradeColor } from "./grade-color";
 
 /**
- * Yellow Signs subject row: a wayfinding sign card — black pictogram
- * square carries the row's gate number (sequence), the percent is a
- * labeled figure, never a score. Yellow stays reserved for direction.
+ * Yellow Signs subject row: a wayfinding sign card — the pictogram
+ * square carries the row's gate number (sequence) on the subject's
+ * grade color (7 green / 8 yellow / 9 red / 10 blue, default green;
+ * grade also appears as text in the meta line), the percent is a
+ * labeled figure, never a score. Yellow wayfinding bands stay reserved
+ * for direction; the Grade 8 tile is categorical identity, not a band.
  */
 export function SubjectCard({
   subject,
@@ -26,7 +30,7 @@ export function SubjectCard({
     >
       <span
         aria-hidden
-        className="flex w-14 shrink-0 items-center justify-center bg-[var(--sign-panel)] [font-family:var(--font-display)] text-xl font-black text-[var(--sign-paper)] sm:w-16 sm:text-2xl"
+        className={`flex w-14 shrink-0 items-center justify-center [font-family:var(--font-display)] text-xl font-black sm:w-16 sm:text-2xl ${gradeColor(subject.gradeLevel).tileClass}`}
       >
         {gate}
       </span>

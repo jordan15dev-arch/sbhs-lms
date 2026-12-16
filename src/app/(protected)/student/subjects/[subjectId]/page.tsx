@@ -11,6 +11,8 @@ import {
   unavailableNotice
 } from "@/components/lms/student/notice-banner";
 import { TermTabs } from "@/components/lms/student/term-tabs";
+import { gradeColor } from "@/components/dashboard/grade-color";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -143,7 +145,12 @@ export default async function StudentSubjectPage({
           )}
         </div>
         <p className="text-sm text-muted-foreground">
-          {data.subject.teacherName} · {termLabel(data.selectedTerm)}
+          <span
+            aria-hidden
+            className={`mr-1.5 inline-block size-2.5 align-[-1px] ${gradeColor(data.subject.gradeLevel).swatchClass}`}
+          />
+          {gradeLevelLabel(data.subject.gradeLevel)} · {data.subject.teacherName} ·{" "}
+          {termLabel(data.selectedTerm)}
         </p>
         <TermTabs
           subjectId={subjectId}
