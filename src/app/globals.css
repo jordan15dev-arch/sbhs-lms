@@ -8,6 +8,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -115,6 +116,37 @@
   --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.56 0.021 213.5);
+}
+
+/* Student dashboard "Day Planner" scoped exception (see DESIGN.md).
+   Tokens apply only inside .dp-scope (the /student page surface);
+   global tokens, the shell, and Teacher/Admin are unaffected. */
+.dp-scope {
+  --dp-canvas: #faf7f2;
+  --dp-card: #ffffff;
+  --dp-ink: #1a2332;
+  --dp-muted: #5b6b7f;
+  --dp-primary: #0e7c66;
+  --dp-primary-deep: #0a5f4f;
+  --dp-cta: #ffc24d;
+  --dp-on-cta: #3d2c00;
+  --dp-focus: #0e7c66;
+  --dp-shadow-hero: 0 12px 26px rgba(14, 124, 102, 0.35);
+  --dp-shadow-tile: 0 3px 10px rgba(26, 35, 50, 0.07);
+}
+
+.dark .dp-scope {
+  --dp-canvas: #0f1722;
+  --dp-card: #1b2635;
+  --dp-ink: #edf2f7;
+  --dp-muted: #9db2c8;
+  --dp-primary: #2fa88c;
+  --dp-primary-deep: #14705a;
+  --dp-cta: #ffc24d;
+  --dp-on-cta: #3d2c00;
+  --dp-focus: #7fd8be;
+  --dp-shadow-hero: 0 12px 26px rgba(0, 0, 0, 0.45);
+  --dp-shadow-tile: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
 
 @layer base {
