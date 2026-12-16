@@ -7,8 +7,14 @@ import {
 
 /** Badge carrying the derived display status, never the stored enum. */
 export function AssessmentStatusBadge({ status }: { status: DisplayStatus }) {
+  const variant = DISPLAY_STATUS_BADGE[status];
   return (
-    <Badge variant={DISPLAY_STATUS_BADGE[status]}>
+    <Badge
+      variant={variant}
+      // Destructive red at 12px on /10 tint is 4.0:1 in light mode (axe)
+      // and 4.48:1 in dark; darken light text, lighten dark text.
+      className={variant === "destructive" ? "text-[#B91C1C] dark:text-[#FF9AA0]" : undefined}
+    >
       {displayStatusLabel(status)}
     </Badge>
   );

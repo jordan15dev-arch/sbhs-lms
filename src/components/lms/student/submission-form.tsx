@@ -11,6 +11,15 @@ import type { ActionResult, FormAction } from "@/lib/lms/action-result";
 
 type FieldName = "content" | "link";
 
+const signFieldClass =
+  "border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-sm text-[var(--sign-fg)] focus-visible:border-[var(--sign-line)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]";
+const signPrimaryButtonClass =
+  "min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+// No "outline" variant on these buttons: its dark: input tokens outrank the
+// sign tokens in dark mode; the sign class supplies border and background.
+const signOutlineButtonClass =
+  "min-h-11 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] hover:text-[var(--sign-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+
 /** Which fields a server error refers to, so alerts can be tied to them. */
 function errorTargets(error: string): FieldName[] {
   const message = error.toLowerCase();
@@ -164,8 +173,14 @@ export function SubmissionForm({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`content-${assessmentId}`}>Answer</Label>
+        <Label
+          htmlFor={`content-${assessmentId}`}
+          className="text-sm font-bold text-[var(--sign-fg)]"
+        >
+          Answer
+        </Label>
         <Textarea
+          className={signFieldClass}
           id={`content-${assessmentId}`}
           value={content}
           disabled={submitted}
@@ -186,14 +201,20 @@ export function SubmissionForm({
           rows={8}
           placeholder="Type your answer here…"
         />
-        <p id={contentHintId} className="text-muted-foreground text-xs">
+        <p id={contentHintId} className="text-xs text-[var(--sign-muted)]">
           Write your answer here. Save a draft to come back later.
         </p>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`link-${assessmentId}`}>Link (optional)</Label>
+        <Label
+          htmlFor={`link-${assessmentId}`}
+          className="text-sm font-bold text-[var(--sign-fg)]"
+        >
+          Link (optional)
+        </Label>
         <Input
+          className={`min-h-11 px-3 ${signFieldClass}`}
           id={`link-${assessmentId}`}
           type="url"
           value={link}
@@ -211,7 +232,7 @@ export function SubmissionForm({
           }}
           placeholder="https://…"
         />
-        <p id={linkHintId} className="text-muted-foreground text-xs">
+        <p id={linkHintId} className="text-xs text-[var(--sign-muted)]">
           Paste a link to your document or file, for example https://…
         </p>
       </div>
@@ -227,13 +248,16 @@ export function SubmissionForm({
           ref={statusRef}
           tabIndex={-1}
           role="status"
-          className="border px-2.5 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 py-2.5 text-sm outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
         >
           Submitted — turning in is final. Your answers are saved as turned
           in.
         </div>
       ) : showDraftSaved ? (
-        <div role="status" className="border px-2.5 py-2 text-sm">
+        <div
+          role="status"
+          className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 py-2.5 text-sm"
+        >
           Draft saved · {draftSavedAt}
         </div>
       ) : null}
@@ -252,7 +276,7 @@ export function SubmissionForm({
                 <input type="hidden" name="linkUrl" value={link} />
                 <Button
                   type="submit"
-                  variant="outline"
+                  className={signOutlineButtonClass}
                   disabled={draftPending || submitPending}
                 >
                   {draftPending ? "Saving…" : "Save draft"}
@@ -263,6 +287,7 @@ export function SubmissionForm({
             {confirming ? null : (
               <Button
                 type="button"
+                className={signPrimaryButtonClass}
                 disabled={submitPending || draftPending}
                 onClick={() => setConfirming(true)}
               >
@@ -277,15 +302,15 @@ export function SubmissionForm({
               tabIndex={-1}
               role="group"
               aria-labelledby={reviewTitleId}
-              className="flex flex-col gap-3 border p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex flex-col gap-3 border-2 border-[var(--sign-line)] bg-[var(--sign-ground)] p-3 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
             >
-              <p id={reviewTitleId} className="text-sm font-medium">
+              <p id={reviewTitleId} className="text-sm font-bold">
                 Review your submission
               </p>
 
               {content.trim().length > 0 ? (
                 <div className="flex flex-col gap-1">
-                  <span className="text-muted-foreground text-xs">Answer</span>
+                  <span className="text-xs text-[var(--sign-muted)]">Answer</span>
                   <p className="max-h-40 overflow-y-auto whitespace-pre-wrap text-sm">
                     {content}
                   </p>
@@ -298,7 +323,7 @@ export function SubmissionForm({
 
               {link.trim().length > 0 ? (
                 <p className="text-sm break-all">
-                  <span className="text-muted-foreground text-xs">Link: </span>
+                  <span className="text-xs text-[var(--sign-muted)]">Link: </span>
                   {link}
                 </p>
               ) : null}
@@ -322,13 +347,17 @@ export function SubmissionForm({
                   />
                   <input type="hidden" name="content" value={content} />
                   <input type="hidden" name="linkUrl" value={link} />
-                  <Button type="submit" disabled={submitPending || isEmpty}>
+                  <Button
+                    type="submit"
+                    className={signPrimaryButtonClass}
+                    disabled={submitPending || isEmpty}
+                  >
                     {submitPending ? "Submitting…" : "Confirm submit"}
                   </Button>
                 </form>
                 <Button
                   type="button"
-                  variant="outline"
+                  className={signOutlineButtonClass}
                   disabled={submitPending}
                   onClick={() => setConfirming(false)}
                 >

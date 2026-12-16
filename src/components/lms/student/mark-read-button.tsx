@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { Check } from "lucide-react";
 
 import { markLessonRead, unmarkLessonRead } from "@/lib/lms/student-actions";
 
@@ -11,9 +12,22 @@ function MarkReadSubmit({ read }: { read: boolean }) {
       type="submit"
       aria-pressed={read}
       disabled={pending}
-      className="inline-flex min-h-7 items-center rounded-none border border-border bg-card px-3 py-1.5 text-xs pointer-coarse:min-h-11 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex min-h-11 items-center gap-1.5 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 text-sm font-bold text-[var(--sign-fg)] transition-colors duration-200 hover:bg-[var(--sign-ground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
     >
-      {pending ? (read ? "Undoing…" : "Marking…") : read ? "Read ✓ — undo" : "Mark as read"}
+      {pending ? (
+        read ? (
+          "Undoing…"
+        ) : (
+          "Marking…"
+        )
+      ) : read ? (
+        <>
+          <Check size={16} aria-hidden className="shrink-0" />
+          Read — undo <span className="sr-only">(completed)</span>
+        </>
+      ) : (
+        "Mark as read"
+      )}
     </button>
   );
 }
@@ -33,7 +47,12 @@ export function MarkReadButton({
   allowUndo?: boolean;
 }) {
   if (read && !allowUndo) {
-    return <span className="text-muted-foreground text-xs">Read ✓</span>;
+    return (
+      <span className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[var(--sign-fg)]">
+        <Check size={16} aria-hidden className="shrink-0" />
+        Read <span className="sr-only">(completed)</span>
+      </span>
+    );
   }
 
   return (

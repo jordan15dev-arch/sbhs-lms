@@ -1,19 +1,117 @@
 import Link from "next/link";
-import { ArrowRight, Book } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ContinueItem } from "@/features/performance/student";
 
+const MAX_SEGMENTS = 12;
+
+/**
+ * Yellow Signs wayfinding band: the next lesson is the sign to follow.
+ * Yellow is reserved for wayfinding (this band + the due band) only.
+ */
 export function ContinueCard({ item }: { item: ContinueItem }) {
-  return <section aria-label="Continue learning" className="relative isolate flex min-h-[168px] flex-wrap items-center gap-5 overflow-hidden rounded-none border bg-card p-6 text-card-foreground">
-    <Book size={56} className="rounded-none bg-primary p-4 text-primary-foreground" aria-hidden />
-    <div className="min-w-0 flex-1 basis-56">
-      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-none bg-primary px-2 py-1 font-semibold text-primary-foreground">Continue learning</span>
-        {item.subject} · Module {item.module}</div>
-      <h2 className="my-2 text-xl font-semibold">{item.title}</h2>
-      <div className="max-w-sm"><div className="h-1.5 overflow-hidden rounded-none bg-muted" role="progressbar" aria-label={`${item.completed} of ${item.total} lessons complete`} aria-valuemin={0} aria-valuemax={item.total} aria-valuenow={item.completed}>
-        <div className="h-full rounded-none bg-primary" style={{ width: `${100 * item.completed / item.total}%` }} /></div>
-        <p className="mt-2 text-xs">{item.completed} of {item.total} lessons complete</p></div>
-    </div>
-    <Link href={item.href} className="flex items-center gap-2 rounded-none bg-primary px-4 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-      Resume lesson <ArrowRight size={16} /></Link>
-  </section>;
+  const segments = item.total > 0 ? Math.min(item.total, MAX_SEGMENTS) : 0;
+  const filled =
+    item.total > 0 && item.completed > 0
+      ? Math.max(1, Math.min(segments, Math.round((segments * item.completed) / item.total)))
+      : 0;
+
+  return (
+    <section
+      aria-label="Continue learning"
+      className="flex overflow-hidden bg-[var(--sign-yellow)] text-[var(--sign-black)]"
+    >
+      <div className="min-w-0 flex-1 p-5 sm:p-6">
+        <h2 className="[font-family:var(--font-display)] text-4xl font-extrabold leading-[1.05]">
+          Next: {item.subject}
+        </h2>
+        <p className="mt-1.5 text-lg font-bold leading-snug">
+          Module {item.module} — {item.title}
+        </p>
+
+        <div
+          className="mt-4 flex max-w-xs gap-1.5"
+          role="progressbar"
+          aria-label={`${item.completed} of ${item.total} lessons complete`}
+          aria-valuemin={0}
+          aria-valuemax={item.total}
+          aria-valuenow={item.completed}
+        >
+          {Array.from({ length: segments }, (_, i) => (
+            <span
+              key={i}
+              data-seg={i < filled ? "on" : ""}
+              aria-hidden
+              className="h-2 flex-1 bg-black/25 transition-[background-color] duration-300 motion-reduce:transition-none"
+              style={i < filled ? { backgroundColor: "var(--sign-black)" } : undefined}
+            />
+          ))}
+        </div>
+        <p className="mt-2 text-sm font-semibold text-black/70">
+          {item.completed} of {item.total} lessons complete
+        </p>
+
+        <Link
+          href={item.href}
+          className="mt-5 inline-flex min-h-11 items-center gap-2 bg-[var(--sign-black)] px-6 text-base font-bold text-[var(--sign-yellow)] transition duration-200 hover:brightness-125 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-black)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-yellow)]"
+        >
+          <span
+            aria-hidden
+            className="flex size-6 items-center justify-center border border-[var(--sign-yellow)]"
+          >
+            <ArrowRight size={15} />
+          </span>
+          Resume lesson
+        </Link>
+      </div>
+
+      {/* Edge-locked arrow square: the wayfinding pictogram. */}
+      <div
+        aria-hidden
+        className="flex w-12 shrink-0 items-center justify-center bg-[var(--sign-black)] text-[var(--sign-yellow)] sm:w-16"
+      >
+        <ArrowRight size={28} strokeWidth={2.5} />
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Shown when the student has enrolled subjects but no next lesson to resume
+ * in the current term (term complete or finalized). Copy is scoped to
+ * "this term" — it makes no claim about grades or earlier terms.
+ */
+export function CaughtUpCard() {
+  return (
+    <section
+      aria-label="Continue learning"
+      className="flex overflow-hidden bg-[var(--sign-panel)] text-[var(--sign-paper)]"
+    >
+      <div className="min-w-0 flex-1 p-5 sm:p-6">
+        <h2 className="[font-family:var(--font-display)] text-2xl font-extrabold leading-tight sm:text-3xl">
+          Nothing new to resume this term
+        </h2>
+        <p className="mt-2 max-w-md text-sm text-[var(--sign-paper)]/75">
+          Pick a subject below to review earlier lessons, or browse the catalogue for more.
+        </p>
+        <Link
+          href="/student/subjects"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 bg-[var(--sign-yellow)] px-6 text-base font-bold text-[var(--sign-black)] transition duration-200 hover:brightness-105 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)]"
+        >
+          <span
+            aria-hidden
+            className="flex size-6 items-center justify-center border border-[var(--sign-black)]"
+          >
+            <ArrowRight size={15} />
+          </span>
+          Browse subjects
+        </Link>
+      </div>
+      <div
+        aria-hidden
+        className="flex w-12 shrink-0 items-center justify-center bg-[var(--sign-yellow)] text-[var(--sign-black)] sm:w-16"
+      >
+        <ArrowRight size={28} strokeWidth={2.5} />
+      </div>
+    </section>
+  );
 }
