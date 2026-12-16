@@ -115,8 +115,9 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
       studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ }),
     ).toBeVisible({ timeout: 15_000 });
     // Yellow Signs shell (2026-12-16): no sidebar/toggle for students;
-    // destinations are always visible in the bottom bar, search sits in
-    // the sign bar's second row on phones.
+    // destinations are always visible in the bottom bar. Search was
+    // distilled out of the sign bar into the dashboard subjects header
+    // (2026-12-16 distill) — still on this page, below the summary.
     await expect(
       studentPage.getByRole("button", { name: /toggle sidebar/i }),
     ).toHaveCount(0);
@@ -128,10 +129,14 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     });
 
     // Within the same student session (no second sign-in — repeated API
-    // sign-ins rate-limit): Settings keeps the student sign-bar shell and
-    // the Student account label, Back link gone.
+    // sign-ins rate-limit): the single account menu button holds
+    // Settings + Sign out (distill, 2026-12-16); Settings keeps the
+    // student sign-bar shell and the Student account label, Back link gone.
     await studentPage.setViewportSize({ width: 1280, height: 800 });
-    await studentPage.goto("/settings/account");
+    await studentPage.getByRole("button", { name: /account menu/ }).click();
+    await expect(studentPage.getByRole("link", { name: "Settings" })).toBeVisible();
+    await expect(studentPage.getByRole("link", { name: "Sign out" })).toBeVisible();
+    await studentPage.getByRole("link", { name: "Settings" }).click();
     await expect(studentPage.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(
       studentPage.getByRole("link", { name: "Subjects" }),

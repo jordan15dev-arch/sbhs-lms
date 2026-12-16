@@ -4,6 +4,7 @@ import { ArrowRight, Clock, SearchX } from "lucide-react";
 import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
 import { NoEnrollments } from "@/components/dashboard/no-enrollments";
 import { SubjectCard } from "@/components/dashboard/subject-card";
+import { SubjectSearch } from "@/components/dashboard/subject-search";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -140,12 +141,15 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
                     : "Track progress across your enrolled subjects."}
                 </p>
               </div>
-              <Link
-                href={query ? "/student" : "/student/subjects"}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] transition-colors duration-200 hover:bg-[var(--sign-ground)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
-              >
-                {query ? "Clear search" : "View all"} <ArrowRight size={16} aria-hidden />
-              </Link>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                <SubjectSearch />
+                <Link
+                  href={query ? "/student" : "/student/subjects"}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-2 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] transition-colors duration-200 hover:bg-[var(--sign-ground)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
+                >
+                  {query ? "Clear search" : "View all"} <ArrowRight size={16} aria-hidden />
+                </Link>
+              </div>
             </div>
             <div className="grid gap-3 xl:grid-cols-2">
               {data.subjects.map(

@@ -1,24 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Book,
   BookOpen,
   CalendarDays,
+  ChevronDown,
   CircleHelp,
   GraduationCap,
   Home,
   LogOut,
-  Search,
+  Settings as SettingsIcon,
   ShieldCheck,
-  X,
   type LucideIcon,
 } from "lucide-react";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { AppRole } from "@/lib/roles";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BrandMark } from "./brand-mark";
 import type { DashboardNavItem, ShellIcon } from "./dashboard-shell";
 import { ThemeToggle } from "./theme-toggle";
@@ -29,14 +38,17 @@ import { STUDENT_NAV_ITEMS, workspaceLinksForRoles } from "./workspace-config";
  * replacing the shared DashboardShell sidebar/top-bar for `/student/*`
  * and student Settings only. Teacher/Admin keep DashboardShell.
  *
- * The enrolled-subjects search is the former header search verbatim
- * (Suspense fallback, ?q seeding, clear button, /student form action)
- * and renders only for students — for teacher/admin viewers the
- * catalogue is read-only, so the student-only control is omitted.
- * The `--sign-*` tokens live on this shell root (arbitrary properties;
- * Turbopack drops variable-only CSS rules) so every student page
- * shares the sign ground. Authorization stays in the server layouts;
- * workspace links are only supplied for verified roles.
+ * Distilled 2026-12-16: the enrolled-subjects search moved out of the
+ * bar into the dashboard subjects header (`subject-search.tsx`) — it
+ * only ever filtered that one list — and the separate account link +
+ * Sign out link merged into one account menu button (Better Auth UI
+ * UserButton pattern: identity label, Settings, Sign out), sign-styled
+ * and fed by the verified server user props instead of a second client
+ * session fetch. The `--sign-*` tokens live on this shell root
+ * (arbitrary properties; Turbopack drops variable-only CSS rules) so
+ * every student page shares the sign ground. Authorization stays in
+ * the server layouts; workspace links are only supplied for verified
+ * roles.
  */
 
 const SHELL_ICONS: Partial<Record<ShellIcon, LucideIcon>> = {
@@ -49,57 +61,73 @@ const SHELL_ICONS: Partial<Record<ShellIcon, LucideIcon>> = {
   admin: ShieldCheck,
 };
 
-const searchFormClass =
-  "flex min-w-0 flex-1 items-center gap-2 border-2 border-[var(--sign-paper)]/40 bg-[var(--sign-black)] px-3 focus-within:border-[var(--sign-yellow)] focus-within:outline-none";
-const searchInputClass =
-  "h-11 w-full bg-transparent py-2 text-sm font-medium text-[var(--sign-paper)] outline-none placeholder:text-[var(--sign-paper)]/60";
-const searchClearClass =
-  "grid size-11 shrink-0 place-items-center text-[var(--sign-paper)] hover:bg-[var(--sign-yellow)] hover:text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)]";
+const accountItemClass =
+  "min-h-11 gap-2.5 px-3 text-sm font-bold text-[var(--sign-paper)] focus:bg-[var(--sign-yellow)] focus:text-[var(--sign-black)] data-[highlighted]:bg-[var(--sign-yellow)] data-[highlighted]:text-[var(--sign-black)]";
 
-/** Header search seeded from `?q` so the active query stays visible. */
-function SearchField() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const query = searchParams.get("q") ?? "";
-
+/**
+ * Single account entry point (UserButton pattern): identity label,
+ * Settings, Sign out. Tokens are re-declared on the popup because the
+ * menu portal renders at the body, outside the shell root's variables.
+ */
+function AccountMenu({
+  user,
+  initials,
+}: {
+  user: { name: string; image?: string | null; roleLabel: string };
+  initials: string;
+}) {
   return (
-    <form action="/student" role="search" className={searchFormClass}>
-      <Search size={18} aria-hidden className="shrink-0 text-[var(--sign-paper)]" />
-      <input
-        key={query}
-        name="q"
-        type="search"
-        aria-label="Search enrolled subjects"
-        placeholder="Search your enrolled subjects…"
-        defaultValue={query}
-        className={searchInputClass}
-      />
-      {query ? (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => router.push("/student")}
-          className={searchClearClass}
-        >
-          <X size={16} aria-hidden />
-        </button>
-      ) : null}
-    </form>
-  );
-}
-
-function SearchFallback() {
-  return (
-    <form action="/student" role="search" className={searchFormClass}>
-      <Search size={18} aria-hidden className="shrink-0 text-[var(--sign-paper)]" />
-      <input
-        name="q"
-        type="search"
-        aria-label="Search enrolled subjects"
-        placeholder="Search your enrolled subjects…"
-        className={searchInputClass}
-      />
-    </form>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 px-1 text-[var(--sign-paper)] transition-colors duration-200 hover:bg-[var(--sign-paper)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)] motion-reduce:transition-none"
+      >
+        <span aria-hidden className="shrink-0">
+          <Avatar className="size-10 rounded-none bg-[var(--sign-paper)]">
+            <AvatarImage src={user.image ?? undefined} alt="" className="rounded-none" />
+            <AvatarFallback className="rounded-none bg-[var(--sign-paper)] text-sm font-extrabold text-[var(--sign-black)]">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+        </span>
+        <span className="hidden min-w-0 text-left leading-tight sm:block">
+          <span className="block max-w-40 truncate text-sm font-bold">{user.name}</span>
+          <span className="block truncate text-xs font-bold text-[var(--sign-paper)]/70">
+            {user.roleLabel}
+          </span>
+        </span>
+        <span className="sr-only sm:hidden">
+          {user.name}, {user.roleLabel}
+        </span>
+        <span className="sr-only">, account menu</span>
+        <ChevronDown size={16} aria-hidden className="hidden shrink-0 sm:block" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        className="w-64 min-w-56 border-2 border-[var(--sign-line)] bg-[var(--sign-panel)] text-[var(--sign-paper)] shadow-none ring-0 [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]"
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-3 py-2.5">
+            <span className="block truncate text-sm font-bold text-[var(--sign-paper)]">
+              {user.name}
+            </span>
+            <span className="block truncate text-xs font-bold text-[var(--sign-paper)]/70">
+              {user.roleLabel}
+            </span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator className="bg-[var(--sign-paper)]/20" />
+        <DropdownMenuItem render={<Link href="/settings/account" />} className={accountItemClass}>
+          <SettingsIcon size={16} aria-hidden className="shrink-0" />
+          Settings
+        </DropdownMenuItem>
+        <DropdownMenuSeparator className="bg-[var(--sign-paper)]/20" />
+        <DropdownMenuItem render={<Link href="/auth/sign-out" />} className={accountItemClass}>
+          <LogOut size={16} aria-hidden className="shrink-0" />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -158,7 +186,6 @@ export function StudentShell({
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  const isStudent = roles.includes("student");
   const workspaceLinks = workspaceLinksForRoles(roles).filter(
     (link) => !link.href.startsWith("/student"),
   );
@@ -184,60 +211,17 @@ export function StudentShell({
             <BrandMark href="/student" variant="sign" />
           </div>
 
-          {isStudent ? (
-            <div className="order-3 w-full sm:order-none sm:w-auto sm:min-w-0 sm:max-w-md sm:flex-1">
-              <Suspense fallback={<SearchFallback />}>
-                <SearchField />
-              </Suspense>
-            </div>
-          ) : null}
-
           {workspaceLinks.length > 0 ? (
-            <div className="order-4 flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto">
+            <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto">
               {workspaceLinks.map((item) => (
                 <WorkspaceChip key={item.href} item={item} />
               ))}
             </div>
           ) : null}
 
-          <div className="order-2 ml-auto flex shrink-0 items-center gap-1 sm:order-none sm:ml-0 sm:gap-2">
+          <div className="order-2 ml-auto flex shrink-0 items-center gap-1 sm:order-none sm:gap-2">
             <ThemeToggle variant="sign" />
-            <Link
-              href="/settings/account"
-              className="flex min-h-11 items-center gap-2.5 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)]"
-            >
-              <span aria-hidden className="shrink-0">
-                <Avatar className="size-10 rounded-none bg-[var(--sign-paper)]">
-                  <AvatarImage
-                    src={user.image ?? undefined}
-                    alt=""
-                    className="rounded-none"
-                  />
-                  <AvatarFallback className="rounded-none bg-[var(--sign-paper)] text-sm font-extrabold text-[var(--sign-black)]">
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-              </span>
-              <span className="hidden min-w-0 text-left leading-tight sm:block">
-                <span className="block max-w-40 truncate text-sm font-bold">
-                  {user.name}
-                </span>
-                <span className="block truncate text-xs font-bold text-[var(--sign-paper)]/70">
-                  {user.roleLabel}
-                </span>
-              </span>
-              <span className="sr-only sm:hidden">
-                {user.name}, {user.roleLabel}
-              </span>
-            </Link>
-            <Link
-              href="/auth/sign-out"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2 text-sm font-bold text-[var(--sign-paper)] transition-colors duration-200 hover:bg-[var(--sign-yellow)] hover:text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)] motion-reduce:transition-none lg:min-w-0 lg:justify-start"
-            >
-              <LogOut size={18} aria-hidden className="shrink-0" />
-              <span className="hidden lg:inline">Sign out</span>
-              <span className="sr-only lg:hidden">Sign out</span>
-            </Link>
+            <AccountMenu user={user} initials={initials} />
           </div>
         </div>
       </header>
