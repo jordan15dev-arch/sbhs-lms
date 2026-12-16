@@ -1,7 +1,7 @@
 # Student Dashboard — “Day Planner” Redesign
 
 **Date:** 2026-12-16
-**Status:** Awaiting owner approval
+**Status:** Superseded 2026-12-16 by `2026-12-16-student-dashboard-yellow-signs-design.md` (owner chose the Yellow Signs world via impeccable decision round)
 **Scope:** Student dashboard page (`/student`) only
 
 ## Intent and why
