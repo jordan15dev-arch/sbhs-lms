@@ -7,8 +7,8 @@ import { parseRoles } from "@/lib/roles";
 export const instant = false;
 
 /**
- * Every /student/* route renders in the shared DashboardShell (student
- * configuration), for students directly and for teacher/admin catalogue
+ * Every /student/* route renders in the Yellow Signs StudentShell
+ * (2026-12-16), for students directly and for teacher/admin catalogue
  * viewers alike — the former AcademicShell fallback is gone. Page-level
  * gates still decide access (e.g. the dashboard requires a student);
  * the shell only reflects the viewer's effective role.
