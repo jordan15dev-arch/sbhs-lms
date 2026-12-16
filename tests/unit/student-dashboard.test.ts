@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
 import { SubjectCard } from "@/components/dashboard/subject-card";
 import { subjectStatusLabel } from "@/components/dashboard/subject-status";
 
@@ -36,4 +37,23 @@ test("SubjectCard renders the status label as text and in the progressbar name",
   );
   assert.match(html, /In progress/);
   assert.match(html, /Term progress 57% \(In progress\)/);
+});
+
+test("ContinueCard keeps progressbar semantics and a 44px Resume target", () => {
+  const html = renderToStaticMarkup(
+    createElement(ContinueCard, {
+      item: { title: "Fractions", href: "/student/subjects/s1/modules/m1/lessons/l1", subject: "Mathematics", module: 4, completed: 3, total: 6 },
+    }),
+  );
+  assert.match(html, /role="progressbar"/);
+  assert.match(html, /aria-valuenow="3"/);
+  assert.match(html, /Resume lesson/);
+  const resumeClass = html.match(/<a[^>]*class="([^"]*)"[^>]*>[\s\S]*?Resume lesson/)?.[1] ?? "";
+  assert.match(resumeClass, /min-h-11/);
+});
+
+test("CaughtUpCard says nothing new to resume this term and links to subjects", () => {
+  const html = renderToStaticMarkup(createElement(CaughtUpCard));
+  assert.match(html, /nothing new to resume this term/i);
+  assert.match(html, /href="\/student\/subjects"/);
 });
