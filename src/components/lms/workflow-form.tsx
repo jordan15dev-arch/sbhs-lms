@@ -6,12 +6,14 @@ import type { ActionResult, FormAction } from "@/lib/lms/action-result";
 
 type ButtonVariant = "default" | "outline" | "secondary" | "ghost" | "destructive" | "link";
 
-export function WorkflowForm({ action, fields, label, successMessage, buttonVariant, children }: {
+export function WorkflowForm({ action, fields, label, successMessage, buttonVariant, buttonClassName, children }: {
   action: FormAction; fields: Record<string, string>; label: string;
   successMessage?: string;
   // Optional so existing callers (teacher curriculum panel) render exactly
   // as before; Admin row utilities pass "outline" (Phase 3, D1).
   buttonVariant?: ButtonVariant;
+  // Additive: extra classes for the submit button (sign surfaces).
+  buttonClassName?: string;
   children?: ReactNode;
 }) {
   const [result, dispatch, pending] = useActionState<ActionResult, FormData>(
@@ -27,7 +29,7 @@ export function WorkflowForm({ action, fields, label, successMessage, buttonVari
   return <form action={dispatch} className="flex flex-wrap items-center gap-3 text-sm">
     {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     {children}
-    <Button type="submit" variant={buttonVariant} disabled={pending}>{label}</Button>
+    <Button type="submit" variant={buttonVariant} className={buttonClassName} disabled={pending}>{label}</Button>
     {!result.ok && <span role="alert" className="text-xs text-destructive">{result.error}</span>}
   </form>;
 }
