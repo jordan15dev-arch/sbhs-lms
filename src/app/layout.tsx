@@ -26,6 +26,8 @@ const sign = Fira_Sans({
   weight: ["600", "700", "800", "900"],
 });
 
+const applicationName = "San Bartolome High School LMS";
+
 export const metadata: Metadata = {
   applicationName,
   title: { default: applicationName, template: `%s | ${applicationName}` },
