@@ -9,15 +9,7 @@ import {
 import { GRADE_LEVELS, gradeLevelLabel, isGradeLevelValue } from "@/lib/lms/grade-level";
 import { gradeColor } from "@/components/dashboard/grade-color";
 
-import { Badge } from "@/components/ui/badge";
 import { EnrollButton } from "@/components/lms/student/enroll-button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader
-} from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { prisma } from "@/server/db/prisma";
 import { parseRoles } from "@/lib/roles";
@@ -27,6 +19,28 @@ import { enrollInSubject } from "./actions";
 // Reads the session cookie, so this route can't be prerendered into the
 // static shell — let it block and render per request instead.
 export const instant = false;
+
+/** Enrollment status as a sign chip (text always carries the state). */
+function StatusChip({ kind }: { kind: "enrolled" | "awaiting" | "rejected" }) {
+  const labels = {
+    enrolled: "Enrolled",
+    awaiting: "Awaiting approval",
+    rejected: "Request rejected",
+  } as const;
+  const styles = {
+    enrolled: "bg-[var(--sign-panel)] text-[var(--sign-paper)]",
+    awaiting: "border-2 border-[var(--sign-line)] text-[var(--sign-fg)]",
+    rejected:
+      "border-2 border-[#B91C1C] text-[#B91C1C] dark:border-[#FF9AA0] dark:text-[#FF9AA0]",
+  } as const;
+  return (
+    <span
+      className={`inline-flex min-h-7 items-center px-2.5 text-xs font-extrabold uppercase tracking-wide ${styles[kind]}`}
+    >
+      {labels[kind]}
+    </span>
+  );
+}
 
 /** Subject catalogue for students: published subjects only. */
 export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/student/subjects">) {
@@ -58,13 +72,15 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   });
 
   return (
-    <main id="main-content" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-lg">Browse subjects</h1>
+    <main id="main-content" className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+          Browse subjects
+        </h1>
         <p className="text-sm text-[var(--sign-muted)]">
           Request enrollment. An administrator verifies access to each subject.
         </p>
-      </div>
+      </header>
 
       {notice === "unavailable" ? (
         <NoticeBanner message={unavailableNotice} />
@@ -79,15 +95,15 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
               key={label}
               href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
               aria-current={active || undefined}
-              className={`inline-flex h-8 items-center gap-1.5 pointer-coarse:h-11 border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+              className={`inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none ${
                 active && colors
-                  ? `${colors.tileClass} border-transparent`
+                  ? `border-transparent ${colors.tileClass}`
                   : active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-background hover:bg-muted"
+                    ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)]"
+                    : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)]"
               }`}
             >
-              {colors ? (
+              {colors && !active ? (
                 <span aria-hidden className={`size-2.5 shrink-0 ${colors.swatchClass}`} />
               ) : null}
               {label}
@@ -97,7 +113,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
       </nav>
 
       {subjects.length === 0 ? (
-        <Empty className="w-full">
+        <Empty className="w-full border-2 border-solid border-[var(--sign-line)] bg-[var(--sign-card)]">
           <EmptyHeader>
             <EmptyTitle>{grade ? `No ${gradeLevelLabel(grade)} subjects published yet` : "No subjects published yet"}</EmptyTitle>
             <EmptyDescription>
@@ -115,45 +131,60 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
             const status = subject.enrollments[0]?.reviewStatus;
 
             return (
-              <Card key={subject.id}>
-                <CardHeader>
-                  <h2 className="font-heading text-sm font-medium">{subject.title}</h2>
-                  <CardDescription>
-                    <span
-                      aria-hidden
-                      className={`mr-1.5 inline-block size-2.5 align-[-1px] ${gradeColor(subject.gradeLevel).swatchClass}`}
-                    />
-                    {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher.name} · {lessonCount} lessons
-                  </CardDescription>
-                </CardHeader>
+              <article
+                key={subject.id}
+                className="flex overflow-hidden border-2 border-[var(--sign-line)] bg-[var(--sign-card)]"
+              >
+                <div
+                  aria-hidden
+                  className={`flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:w-20 ${gradeColor(subject.gradeLevel).tileClass}`}
+                >
+                  <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+                    Grade
+                  </span>
+                  <span className="text-3xl font-black leading-none [font-family:var(--font-display)]">
+                    {subject.gradeLevel.slice("GRADE_".length)}
+                  </span>
+                </div>
 
-                {subject.description ? (
-                  <CardContent>{subject.description}</CardContent>
-                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
+                  <div>
+                    <h2 className="text-lg font-extrabold leading-tight [font-family:var(--font-display)]">
+                      {subject.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--sign-muted)]">
+                      {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher.name} · {lessonCount} lessons
+                    </p>
+                  </div>
 
-                <CardFooter className="justify-between gap-2">
-                  {status === "REJECTED" ? (
-                  <>
-                    <Badge variant="secondary">Request rejected</Badge>
-                    <form action={enrollInSubject}>
-                      <input type="hidden" name="subjectId" value={subject.id} />
-                      <EnrollButton label="Request again" />
-                    </form>
-                  </>
-                ) : status ? (
-                    <Badge variant="secondary">{{ APPROVED: "Enrolled", PENDING: "Awaiting approval", REJECTED: "Request rejected" }[status]}</Badge>
-                  ) : isStudent ? (
-                    <form action={enrollInSubject}>
-                      <input type="hidden" name="subjectId" value={subject.id} />
-                      <EnrollButton />
-                    </form>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      Students can request enrollment
-                    </span>
-                  )}
-                </CardFooter>
-              </Card>
+                  {subject.description ? (
+                    <p className="text-sm text-[var(--sign-muted)]">{subject.description}</p>
+                  ) : null}
+
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
+                    {status === "REJECTED" ? (
+                      <>
+                        <StatusChip kind="rejected" />
+                        <form action={enrollInSubject}>
+                          <input type="hidden" name="subjectId" value={subject.id} />
+                          <EnrollButton label="Request again" />
+                        </form>
+                      </>
+                    ) : status ? (
+                      <StatusChip kind={status === "APPROVED" ? "enrolled" : "awaiting"} />
+                    ) : isStudent ? (
+                      <form action={enrollInSubject} className="ml-auto">
+                        <input type="hidden" name="subjectId" value={subject.id} />
+                        <EnrollButton />
+                      </form>
+                    ) : (
+                      <span className="text-xs font-bold text-[var(--sign-muted)]">
+                        Students can request enrollment
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
