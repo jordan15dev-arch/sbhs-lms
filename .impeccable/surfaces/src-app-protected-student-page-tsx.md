@@ -11,8 +11,8 @@ Status: Direction chosen by owner via impeccable decision page (bolder round, ch
 Mode: **Operate** (phone-first task completion; world lends type, palette, density, one signature move only).
 
 ## Scope and boundaries
-- In: `/student` page (header, next-lesson band, due band, summary band, subject sign rows, search/no-enrollments states) PLUS the student shell chrome around all `/student/*` routes and student Settings (2026-12-16 shell spec: black sign bar, always-visible destinations, tokens on shell root) PLUS the subjects catalogue and subject detail pages (2026-12-16 subjects spec: grade tiles, sign panels/rows/chips) and the deadlines page (2026-12-16 deadlines spec: day-group sign panels, grade-tile rows), light+dark.
-- Out: data/queries, authorization, Teacher/Admin shells and pages, lesson/assessment-taking pages' own content (they inherit sign ground + chrome plus the restyled shared student components), grading/progress computation.
+- In: `/student` page (header, next-lesson band, due band, summary band, subject sign rows, search/no-enrollments states) PLUS the student shell chrome around all `/student/*` routes and student Settings (2026-12-16 shell spec: black sign bar, always-visible destinations, tokens on shell root) PLUS the subjects catalogue and subject detail pages (2026-12-16 subjects spec: grade tiles, sign panels/rows/chips), the deadlines page (2026-12-16 deadlines spec: day-group sign panels, grade-tile rows), and the module, lesson, and assessment-taking pages (2026-12-16 learning spec: grade-tile headers, sign panels, sign form controls), light+dark.
+- Out: data/queries (except additive `gradeLevel` selects), authorization, Teacher/Admin shells and pages, the Help page's own content (still shared grammar), grading/progress computation.
 - Replaces the Day Planner scoped look on this page; DESIGN.md exception note updated to match.
 
 ## Job and audience
