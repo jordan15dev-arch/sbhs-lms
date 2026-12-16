@@ -23,7 +23,7 @@ Unit/SSR tests for bands/rows/states; tsc+ESLint clean; compiled-CSS token verif
 
 ## Constraints (builder must not re-decide)
 - Real data only: `continueItem`, `subjects[]` (percent/status/next), aggregate `dueSoon` count — NO per-subject due dates (sketch-only invention, not built).
-- Yellow (`#FFCC00`) means wayfinding only: next band + due band + current destination sign. Progress/summary stay black/white.
+- Yellow (`#FFCC00`) means wayfinding only: next band + due band + current destination sign — plus the Grade 8 pictogram tile/swatch, categorical identity always paired with grade text (owner-directed grade colors 7 green / 8 yellow / 9 red / 10 blue, default green). Progress/summary stay black/white.
 - Progress is never a grade: percents stay labeled, tabular, secondary to status text.
 - WCAG 2.2 AA both modes; text carries meaning (never color/number alone); 44px targets; visible focus.
 - Exactly one continue state (next band / caught-up band / no-enrollments).

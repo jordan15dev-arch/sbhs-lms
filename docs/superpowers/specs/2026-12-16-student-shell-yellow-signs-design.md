@@ -135,3 +135,25 @@ account and Sign out controls. Distilled:
 - Resulting bar: brand · workspace chips (dual-role only) · theme ·
   account menu. One row for single-role viewers at every width;
   dual-role workspace chips keep their own row below it.
+
+## Grade color addendum (2026-12-16, owner-requested polish)
+
+Subjects carry categorical grade colors wherever students scan them:
+**Grade 7 green `#15803D`, Grade 8 yellow `#FFCC00`, Grade 9 red
+`#B91C1C`, Grade 10 blue `#1D4ED8`, default green** for anything
+unknown (`gradeColor()` in `src/components/dashboard/grade-color.ts`).
+
+- Dashboard subject rows: gate-number tile takes the grade color
+  (contrast numeral per grade); grade also rendered as text in the
+  meta line — color is never the sole carrier.
+- Catalogue (`/student/subjects`): grade filter chips carry a swatch;
+  the active grade chip fills with its grade color. Card meta lines
+  carry a swatch beside the grade text.
+- Subject detail header: grade label + swatch added to the meta line
+  (`gradeLevel` plumbed through `StudentSubjectPage` type).
+- Yellow-note: the Grade 8 tile/swatch is categorical identity, not a
+  wayfinding band; reservation for bands/destination unchanged.
+- Polish fixes landed with it: catalogue/detail header text moved to
+  `--sign-muted` (shared muted token was 4.28:1 on the sign ground),
+  and the destructive assessment badge darkens/lightens per mode
+  (was 4.0:1 light / 4.48:1 dark at 12px).
