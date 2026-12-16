@@ -133,10 +133,13 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     // Settings + Sign out (distill, 2026-12-16); Settings keeps the
     // student sign-bar shell and the Student account label, Back link gone.
     await studentPage.setViewportSize({ width: 1280, height: 800 });
+    await expect(
+      studentPage.getByRole("banner").getByLabel("Search enrolled subjects"),
+    ).toHaveCount(0);
     await studentPage.getByRole("button", { name: /account menu/ }).click();
-    await expect(studentPage.getByRole("link", { name: "Settings" })).toBeVisible();
-    await expect(studentPage.getByRole("link", { name: "Sign out" })).toBeVisible();
-    await studentPage.getByRole("link", { name: "Settings" }).click();
+    await expect(studentPage.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect(studentPage.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    await studentPage.getByRole("menuitem", { name: "Settings" }).click();
     await expect(studentPage.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(
       studentPage.getByRole("link", { name: "Subjects" }),

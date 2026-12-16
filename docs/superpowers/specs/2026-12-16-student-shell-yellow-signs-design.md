@@ -110,3 +110,27 @@ student chrome with a terminal sign bar; keep everything else.
 - Windows Playwright harness still cannot run here (hardcoded
   PostgreSQL 18 paths); Chrome screenshots + assertions are the
   local evidence, noted as such.
+
+## Distill addendum (2026-12-16, owner-requested)
+
+The sign bar read as congested: a full search field plus separate
+account and Sign out controls. Distilled:
+
+- **Search leaves the chrome.** It only ever filtered the dashboard's
+  enrolled-subject list, so it now lives in that list's header
+  (`subject-search.tsx`, behaviour verbatim: `?q` seeding, clear,
+  no-results state). On every other student page it previously just
+  bounced to `/student?q=…` — a misleading affordance, now removed.
+  The sign bar carries no search at any width.
+- **One account button.** The avatar/account link and the separate
+  Sign out link merge into a single menu trigger (avatar tile +
+  name/role on `sm+`), following the Better Auth UI `UserButton`
+  pattern already copied in this repo (`user/user-button.tsx`):
+  identity label, Settings, separator, Sign out. It is sign-styled
+  (black panel popup, yellow highlight = current position) and fed by
+  the verified server user props — the stock component's rounded
+  skin, second client session fetch, and loss of the effective role
+  label were judged regressions against the pinned Yellow Signs
+  world. Menu items are real anchors (`<a role="menuitem">`).
+- Resulting bar: brand · workspace chips (dual-role only) · theme ·
+  account menu. One row at every width.
