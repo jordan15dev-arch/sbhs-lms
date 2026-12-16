@@ -542,7 +542,7 @@ export async function getTeacherTermPage(
 }
 
 export type TeacherModulePage = {
-  subject: { id: string; title: string };
+  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
   module: {
     id: string;
     title: string;
@@ -565,7 +565,7 @@ export async function getTeacherModulePage(
       title: true,
       position: true,
       term: true,
-      subject: { select: { id: true, title: true } },
+      subject: { select: { id: true, title: true, gradeLevel: true } },
       lessons: {
         orderBy: { position: "asc" },
         select: { id: true, title: true, position: true }
@@ -602,7 +602,7 @@ export async function getTeacherModulePage(
 }
 
 export type TeacherLessonPage = {
-  subject: { id: string; title: string };
+  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
   module: { id: string; title: string; term: TermValue };
   lesson: {
     id: string;
@@ -630,7 +630,7 @@ export async function getTeacherLessonPage(
           id: true,
           title: true,
           term: true,
-          subject: { select: { id: true, title: true } }
+          subject: { select: { id: true, title: true, gradeLevel: true } }
         }
       },
       assessments: {

@@ -4,17 +4,19 @@ import { connection } from "next/server";
 
 import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
 import { LessonForm } from "@/components/lms/teacher/lesson-form";
-import { Badge } from "@/components/ui/badge";
+import { SignGradeTile } from "@/components/sign/grade-tile";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+  signChipOutlineClass,
+  signChipSolidClass,
+  signLinkClass,
+  signPanelClass,
+  signSectionDescClass,
+  signSectionTitleClass,
+} from "@/components/sign/sign-classes";
 import { hasAnyRole } from "@/lib/roles";
 import { requireSubjectManager } from "@/lib/lms/access";
 import { assessmentTypeLabel, formatDateTime } from "@/lib/lms/format";
+import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { getTeacherLessonPage } from "@/lib/lms/teacher-queries";
 import { termLabel } from "@/lib/lms/terms";
 
@@ -54,119 +56,116 @@ export default async function TeacherLessonPage({
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-medium">{lesson.title}</h1>
-          <Badge variant="outline">{termLabel(module.term)}</Badge>
-          {finalized ? <Badge variant="secondary">finalized</Badge> : null}
+      <header className="flex flex-col gap-4">
+        <div className="flex items-start gap-4">
+          <SignGradeTile gradeLevel={data.subject.gradeLevel} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+                {lesson.title}
+              </h1>
+              <span className={signChipOutlineClass}>{termLabel(module.term)}</span>
+              {finalized ? <span className={signChipSolidClass}>finalized</span> : null}
+            </div>
+            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
+              <Link className={signLinkClass} href={`/teacher/modules/${module.id}`}>
+                {data.subject.title} · {gradeLevelLabel(data.subject.gradeLevel)} ·{" "}
+                {module.title}
+              </Link>
+            </p>
+          </div>
         </div>
-        <p className="text-sm text-muted-foreground">
-          <Link
-            className="underline underline-offset-4"
-            href={`/teacher/modules/${module.id}`}
-          >
-            {data.subject.title} · {module.title}
-          </Link>
-        </p>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Lesson details</CardTitle>
-            <CardDescription>
+        <section className={signPanelClass} aria-label="Lesson details">
+          <div className="flex flex-col gap-1.5">
+            <h2 className={signSectionTitleClass}>Lesson details</h2>
+            <p className={signSectionDescClass}>
               Content is Markdown and renders for students.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isAdminViewer ? (
-              <p className="whitespace-pre-wrap text-sm">
-                {lesson.content ?? "No content yet."}
-              </p>
-            ) : (
-              <LessonForm
-                action={updateLesson}
-                lessonId={lesson.id}
-                defaultTitle={lesson.title}
-                defaultContent={lesson.content ?? ""}
-                submitLabel="Save lesson"
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Add a lesson assessment</CardTitle>
-            <CardDescription>
-              Activities, quizzes and assignments attached to this lesson.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!readOnly ? (
-              <AssessmentForm
-                action={createAssessment}
-                subjectTermId={subjectTerm.id}
-                term={module.term}
-                scope="LESSON"
-                moduleId={module.id}
-                lessonId={lesson.id}
-                defaults={{ maxScore: 20 }}
-                submitLabel="Create assessment"
-              />
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                {finalized
-                  ? "This term is finalized; no new assessments can be added."
-                  : "Assessments are created by the assigned teacher."}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Lesson assessments</CardTitle>
-          <CardDescription>
-            {data.assessments.length} assessment
-            {data.assessments.length === 1 ? "" : "s"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {data.assessments.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No lesson assessments yet.
+            </p>
+          </div>
+          {isAdminViewer ? (
+            <p className="whitespace-pre-wrap text-sm">
+              {lesson.content ?? "No content yet."}
             </p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {data.assessments.map((assessment) => (
-                <li
-                  key={assessment.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
-                >
-                  <div className="flex flex-col">
-                    <a
-                      className="font-medium underline-offset-4 hover:underline"
-                      href={`/teacher/assessments/${assessment.id}`}
-                    >
-                      {assessment.title}
-                    </a>
-                    <span className="text-muted-foreground text-xs">
-                      {assessmentTypeLabel(assessment.type)} ·{" "}
-                      {assessment.maxScore} points · due{" "}
-                      {formatDateTime(assessment.dueAt)}
-                    </span>
-                  </div>
-                  <Badge variant="outline">
-                    {assessment.pendingCount} pending
-                  </Badge>
-                </li>
-              ))}
-            </ul>
+            <LessonForm
+              action={updateLesson}
+              lessonId={lesson.id}
+              defaultTitle={lesson.title}
+              defaultContent={lesson.content ?? ""}
+              submitLabel="Save lesson"
+            />
           )}
-        </CardContent>
-      </Card>
+        </section>
+
+        <section className={signPanelClass} aria-label="Add a lesson assessment">
+          <div className="flex flex-col gap-1.5">
+            <h2 className={signSectionTitleClass}>Add a lesson assessment</h2>
+            <p className={signSectionDescClass}>
+              Activities, quizzes and assignments attached to this lesson.
+            </p>
+          </div>
+          {!readOnly ? (
+            <AssessmentForm
+              action={createAssessment}
+              subjectTermId={subjectTerm.id}
+              term={module.term}
+              scope="LESSON"
+              moduleId={module.id}
+              lessonId={lesson.id}
+              defaults={{ maxScore: 20 }}
+              submitLabel="Create assessment"
+            />
+          ) : (
+            <p className="text-sm text-[var(--sign-muted)]">
+              {finalized
+                ? "This term is finalized; no new assessments can be added."
+                : "Assessments are created by the assigned teacher."}
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section className={signPanelClass} aria-label="Lesson assessments">
+        <div className="flex flex-col gap-1.5">
+          <h2 className={signSectionTitleClass}>Lesson assessments</h2>
+          <p className={signSectionDescClass}>
+            {data.assessments.length} assessment
+            {data.assessments.length === 1 ? "" : "s"}
+          </p>
+        </div>
+        {data.assessments.length === 0 ? (
+          <p className="text-sm text-[var(--sign-muted)]">No lesson assessments yet.</p>
+        ) : (
+          <ul className="flex flex-col">
+            {data.assessments.map((assessment) => (
+              <li
+                key={assessment.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sign-line)] py-2.5 text-sm first:pt-0 last:border-b-0 last:pb-0"
+              >
+                <div className="flex flex-col">
+                  <Link
+                    className={signLinkClass}
+                    href={`/teacher/assessments/${assessment.id}`}
+                  >
+                    {assessment.title}
+                  </Link>
+                  <span className="text-xs text-[var(--sign-muted)]">
+                    {assessmentTypeLabel(assessment.type)} ·{" "}
+                    {assessment.maxScore} points · due{" "}
+                    {formatDateTime(assessment.dueAt)}
+                  </span>
+                </div>
+                <span className={signChipOutlineClass}>
+                  {assessment.pendingCount} pending
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }
