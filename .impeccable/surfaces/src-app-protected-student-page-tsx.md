@@ -11,19 +11,19 @@ Status: Direction chosen by owner via impeccable decision page (bolder round, ch
 Mode: **Operate** (phone-first task completion; world lends type, palette, density, one signature move only).
 
 ## Scope and boundaries
-- In: `/student` only — header, next-lesson band, due band, summary band, subject sign rows, search/no-enrollments states, light+dark.
-- Out: data/queries, authorization, shell/navigation, Teacher/Admin, other student pages, grading/progress computation.
+- In: `/student` page (header, next-lesson band, due band, summary band, subject sign rows, search/no-enrollments states) PLUS the student shell chrome around all `/student/*` routes and student Settings (2026-12-16 shell spec: black sign bar, always-visible destinations, tokens on shell root), light+dark.
+- Out: data/queries, authorization, Teacher/Admin shells and pages, other student pages' inner content (they inherit sign ground + chrome only), grading/progress computation.
 - Replaces the Day Planner scoped look on this page; DESIGN.md exception note updated to match.
 
 ## Job and audience
 Junior High student (Grades 7–10, mostly phone) opening the dashboard between classes. Headline job: resume the next lesson in seconds. Secondary: see due count, scan subjects and progress.
 
 ## Proof targets
-Unit/SSR tests for bands/rows/states; tsc+ESLint clean; compiled-CSS token verification (Turbopack drops variable-only rules — tokens live as arbitrary properties on `<main>`); demo-stack sign-in render check; impeccable detect on changed files; Windows Playwright run still owed (harness is Windows-only).
+Unit/SSR tests for bands/rows/states; tsc+ESLint clean; compiled-CSS token verification (Turbopack drops variable-only rules — tokens live as arbitrary properties on the shell root since the 2026-12-16 shell build); demo-stack sign-in render check + Chrome screenshots (phone/desktop × light/dark); impeccable detect on changed files; Windows Playwright run still owed (harness is Windows-only).
 
 ## Constraints (builder must not re-decide)
 - Real data only: `continueItem`, `subjects[]` (percent/status/next), aggregate `dueSoon` count — NO per-subject due dates (sketch-only invention, not built).
-- Yellow (`#FFCC00`) means wayfinding only: next band + due band. Progress/summary stay black/white.
+- Yellow (`#FFCC00`) means wayfinding only: next band + due band + current destination sign. Progress/summary stay black/white.
 - Progress is never a grade: percents stay labeled, tabular, secondary to status text.
 - WCAG 2.2 AA both modes; text carries meaning (never color/number alone); 44px targets; visible focus.
 - Exactly one continue state (next band / caught-up band / no-enrollments).
