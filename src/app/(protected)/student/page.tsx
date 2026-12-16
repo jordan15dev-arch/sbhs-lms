@@ -54,10 +54,7 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
   ];
 
   return (
-    <main
-      id="main-content"
-      className="-mx-4 -my-6 bg-[var(--sign-ground)] px-4 py-6 text-[var(--sign-fg)] [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] sm:-mx-8 sm:px-8 dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]"
-    >
+    <main id="main-content">
       <header>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
