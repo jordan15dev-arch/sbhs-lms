@@ -6,10 +6,10 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins";
-import { adminAc, userAc } from "better-auth/plugins/admin/access";
+import type { BetterAuthPlugin } from "@better-auth/core";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type {
-  adminAuditPlugin as AdminAuditPluginType,
+  adminPlugins,
   sbhsDatabaseHooks as SbhsDatabaseHooksType,
 } from "@/server/auth/admin-audit-plugin";
 
@@ -31,7 +31,7 @@ type AdminPathToAction = typeof import("@/server/auth/admin-audit-plugin")["admi
 function buildTestAuth(
   prismaClient: PrismaClient,
   hooks: typeof SbhsDatabaseHooksType,
-  plugin: typeof AdminAuditPluginType,
+  plugins: ReturnType<typeof adminPlugins>,
 ) {
   return betterAuth({
     baseURL: ORIGIN,
@@ -40,14 +40,7 @@ function buildTestAuth(
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     disabledPaths: ["/admin/set-role", "/admin/update-user"],
     databaseHooks: hooks,
-    plugins: [
-      admin({
-        defaultRole: "student",
-        adminRoles: ["admin"],
-        roles: { teacher: userAc, student: userAc, admin: adminAc },
-      }),
-      plugin,
-    ],
+    plugins: [...plugins],
   });
 }
 
@@ -86,7 +79,7 @@ before(async () => {
     await db.exec(await readFile(`${directory}/${migration}/migration.sql`, "utf8"));
   }
 
-  instance = buildTestAuth(prisma, plugin.sbhsDatabaseHooks, plugin.adminAuditPlugin);
+  instance = buildTestAuth(prisma, plugin.sbhsDatabaseHooks, plugin.adminPlugins());
 
   admin1 = await signUp("admin1@example.org");
   admin2 = await signUp("admin2@example.org");
@@ -156,7 +149,25 @@ test("admin path mapping covers every audited endpoint", () => {
 test("production dispatch selects all ten application handlers and closes both domain-only routes", async () => {
   const { auth } = await import("@/server/auth/auth");
   const { adminAuditPlugin } = await import("@/server/auth/admin-audit-plugin");
-  const replacements = Object.entries(adminAuditPlugin.endpoints!);
+  const replacements = Object.entries(adminAuditPlugin.endpoints);
+  const plugins: readonly BetterAuthPlugin[] = auth.options.plugins;
+  const keys = new Set<string>();
+  const routes = new Map<string, Set<string>>();
+  for (const plugin of plugins) {
+    for (const [key, endpoint] of Object.entries(plugin.endpoints ?? {})) {
+      assert.ok(!keys.has(key), `duplicate API key ${key} in ${plugin.id}`);
+      keys.add(key);
+      if (!endpoint.path) continue;
+      const methods = routes.get(endpoint.path) ?? new Set<string>();
+      for (const method of [endpoint.options.method ?? "*"].flat()) {
+        assert.ok(!methods.has(method) && !methods.has("*") && !(method === "*" && methods.size),
+          `duplicate ${method} ${endpoint.path} in ${plugin.id}`);
+        methods.add(method);
+      }
+      routes.set(endpoint.path, methods);
+    }
+  }
+  for (const key of Object.keys(admin().endpoints)) assert.ok(keys.has(key), `missing admin API: ${key}`);
   assert.equal(replacements.length, 10);
   for (const [key, endpoint] of replacements) {
     const selected = (auth.api as unknown as Record<string, { options: unknown; path: string }>)[key];
@@ -188,7 +199,8 @@ test("admin endpoints are audited and guarded end to end", async () => {
   assert.equal((await audits("USER_BANNED")).length, 1);
 
   // Unban + set-password (no secret material in the audit row).
-  assert.equal((await post("/admin/unban-user", adminCookie, { userId: student1.id })).status, 200);
+  await instance.api.unbanUser({ headers: { cookie: adminCookie }, body: { userId: student1.id } });
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: student1.id } })).banned, false);
   assert.equal((await audits("USER_UNBANNED")).length, 1);
   const newPassword = "N3wPassword456!";
   assert.equal((await post("/admin/set-user-password", adminCookie, { userId: student1.id, newPassword })).status, 200);
@@ -275,6 +287,10 @@ test("admin endpoints are audited and guarded end to end", async () => {
   assert.equal((await audits("USER_CREATED")).length, 2);
 
   // Impersonate + stop: both audited, actor stays the admin.
+  await assert.rejects(instance.api.impersonateUser({
+    headers: { cookie: adminCookie }, body: { userId: admin2.id },
+  }), { status: "FORBIDDEN" });
+  assert.equal((await audits("IMPERSONATED")).length, 0);
   const impersonated = await post("/admin/impersonate-user", adminCookie, { userId: student1.id });
   assert.ok(impersonated.status === 200, `impersonate failed: ${impersonated.status} ${await impersonated.text()}`);
   const impAudits = await audits("IMPERSONATED");

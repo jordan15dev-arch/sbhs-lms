@@ -7,8 +7,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { ADMIN_GUARD_LOCK_KEY, bootstrapFirstAdmin } from "@/lib/lms/admin-domain";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { admin } from "better-auth/plugins";
-import { adminAc, userAc } from "better-auth/plugins/admin/access";
 
 /**
  * Phase 1B concurrency on a real PostgreSQL server (the PGlite harness
@@ -53,14 +51,7 @@ test("PostgreSQL admin audit concurrency (Phase 1B)", async t => {
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     disabledPaths: ["/admin/set-role", "/admin/update-user"],
     databaseHooks: plugin.sbhsDatabaseHooks,
-    plugins: [
-      admin({
-        defaultRole: "student",
-        adminRoles: ["admin"],
-        roles: { teacher: userAc, student: userAc, admin: adminAc },
-      }),
-      plugin.adminAuditPlugin,
-    ],
+    plugins: [...plugin.adminPlugins()],
   });
 
   async function signUp(email: string) {

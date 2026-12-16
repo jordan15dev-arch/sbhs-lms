@@ -3,19 +3,17 @@ import { passkey } from "@better-auth/passkey";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
-  admin,
   magicLink,
   multiSession,
   organization,
   username,
 } from "better-auth/plugins";
-import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { createElement } from "react";
 import { render } from "react-email";
 import { Resend } from "resend";
 import { ResetPasswordEmail } from "@/components/auth/email/reset-password";
 import { prisma } from "@/server/db/prisma";
-import { adminAuditPlugin, sbhsDatabaseHooks } from "./admin-audit-plugin";
+import { adminPlugins, sbhsDatabaseHooks } from "./admin-audit-plugin";
 
 /** App name shown in the outgoing auth emails. */
 const EMAIL_APP_NAME = "SBHS LMS";
@@ -212,15 +210,6 @@ export const auth = betterAuth({
     ]),
     multiSession(),
     organization(),
-    admin({
-      defaultRole: "student",
-      adminRoles: ["admin"],
-      roles: {
-        teacher: userAc,
-        student: userAc,
-        admin: adminAc,
-      },
-    }),
-    adminAuditPlugin,
+    ...adminPlugins(),
   ],
 });

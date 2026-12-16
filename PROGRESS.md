@@ -10,6 +10,16 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-16 — Better Auth admin endpoint ownership (local)
+
+Better Auth 1.7.28 detected ten duplicate POST routes because both `admin` and
+`sbhs-admin-audit` declared them. `adminPlugins()` now registers the audited
+handlers once, alongside the stock admin plugin's `getUser`, `listUsers`,
+`listUserSessions`, `userHasPermission`, and guarded `setRole`. The application
+and both admin test fixtures share this composition. The production registry
+test checks API names and method/path ownership before dispatch. There is no
+logger change, schema migration, or production deployment.
+
 | Priority | Implementation | Automated verification | Deployed | Manual verification |
 | --- | --- | --- | --- | --- |
 | 1 — Academic access and approval | Implemented | 34/34 regression suite includes access review | Yes, `2274bb9` | No production workflow recorded |

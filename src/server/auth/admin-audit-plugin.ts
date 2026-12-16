@@ -11,6 +11,7 @@ import {
 import { parseUserOutput, parseSessionOutput } from "better-auth/db";
 import { deleteSessionCookie, expireCookie, setSessionCookie } from "better-auth/cookies";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
+import { admin } from "better-auth/plugins";
 import { getCurrentAdapter, runWithTransaction } from "@better-auth/core/context";
 import { z } from "zod";
 import type { AuditAction } from "@/generated/prisma/client";
@@ -23,9 +24,8 @@ import { academicRoles, singleRole } from "@/lib/roles";
 /**
  * Atomic administrative mutations + audit (ADR 0001 Â§3â€“Â§5, Phase 1B).
  *
- * Strategy (Better Auth 1.7.28, empirically verified): this plugin is listed
- * AFTER the library `admin()` plugin, so its endpoints â€” same keys, same
- * paths â€” override the library's by the plugin endpoint merge. Each override
+ * The stock admin plugin registers only the endpoints retained in
+ * adminPlugins() below. Each application-owned endpoint
  * replicates the library endpoint's authorization checks and response shape,
  * then runs its writes through `runWithTransaction(adapter, â€¦)` (real,
  * because the Prisma adapter is configured `transaction: true` in auth.ts).
@@ -340,7 +340,7 @@ const createAccountBody = z.strictObject({
   }).optional(),
 });
 
-export const adminAuditPlugin: BetterAuthPlugin = {
+export const adminAuditPlugin = {
   id: "sbhs-admin-audit",
   // Registered so the transaction-bound adapter can insert AuditEvents;
   // field set mirrors prisma/schema.prisma (+ id/createdAt DB defaults).
@@ -798,7 +798,22 @@ export const adminAuditPlugin: BetterAuthPlugin = {
       }),
     ),
   },
-};
+} satisfies BetterAuthPlugin;
+
+export function adminPlugins() {
+  const stock = admin({
+    defaultRole: "student",
+    adminRoles: ["admin"],
+    roles: ROLE_ACCESS,
+  });
+  // Keep stock initialization, schema and session hooks. New upstream routes
+  // require explicit review before they become available to either API.
+  const { getUser, listUsers, listUserSessions, userHasPermission, setRole } = stock.endpoints;
+  return [
+    { ...stock, endpoints: { getUser, listUsers, listUserSessions, userHasPermission, setRole } },
+    adminAuditPlugin,
+  ] as const;
+}
 
 /**
  * Database hooks mirroring production `databaseHooks` (exported so tests can
