@@ -29,13 +29,14 @@ Production is deployed on Vercel from `main` at `https://sbhs-lms-six.vercel.app
 | `src/app/` | App Router pages, layouts and route-level server actions. |
 | `src/app/(auth)/auth/[path]/` | Better Auth sign-in, sign-up, verification and related screens. |
 | `src/app/onboarding/role/` | Role selection; Student is a direct choice, Teacher creates a review request. |
-| `src/app/(protected)/` | Shared session-gated dashboard shell and role dispatcher. |
+| `src/app/(protected)/` | Session-gated workspaces with role-matched shells, plus the `/home` role dispatcher. |
 | `src/app/(protected)/admin/` | Teacher and enrollment review queue and approval history. |
 | `src/app/(protected)/teacher/` | Subject list, term, module, lesson and assessment authoring/grading. |
 | `src/app/(protected)/student/` | Subject list, subject/term view, module, lesson and assessment submission. |
 | `src/app/(protected)/admin/[path]/` | Better Auth admin user management UI. |
 | `src/app/(protected)/settings/[path]/` | Account settings screens. |
 | `src/components/lms/` | Teacher and student LMS presentation components. |
+| `src/components/sign/` | Shared Yellow Signs tokens/classes and the grade tile (student + teacher shells). |
 | `src/components/auth/`, `src/components/ui/` | Auth flows and shared UI primitives. |
 | `src/server/auth/auth.ts` | Better Auth server configuration and email callbacks. |
 | `src/lib/auth-client.ts` | Better Auth browser client. |
@@ -59,20 +60,22 @@ Next.js 16 conventions used here: dynamic route `params` are Promises, session-g
 
 | Route | Audience | Notes |
 | --- | --- | --- |
-| `/dashboard` | Any academic role | Redirects to student, then teacher, then admin. |
-| `/admin` | Admin | Unified workspace: paged review queues, users, subjects, audit history. |
-| `/dashboard/teacher` | Approved teacher or admin | Owned subjects and term status. |
-| `/dashboard/teacher/subjects/[subjectId]` | Subject manager | Redirects to the selected/current term. |
-| `/dashboard/teacher/subjects/[subjectId]/terms/[term]` | Subject manager | Modules, weights, curriculum panel, exam, finalization. |
-| `/dashboard/teacher/modules/[moduleId]` | Subject manager | Module and lesson authoring. |
-| `/dashboard/teacher/lessons/[lessonId]` | Subject manager | Lesson material and lesson assessments. |
-| `/dashboard/teacher/assessments/[assessmentId]` | Subject manager | Assessment editing and grading. |
-| `/dashboard/student` | Student | Progress summary and subject cards. |
-| `/dashboard/student/subjects` | Student | Published subject catalogue and enrollment request. |
-| `/dashboard/student/subjects/[subjectId]` | Approved student | Term tabs, grade card, modules, exam card. |
-| `/dashboard/student/subjects/[subjectId]/modules/[moduleId]` | Approved student | Lessons and module assessments. |
-| `/dashboard/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]` | Approved student | Material, mark-as-read and lesson assessments. |
-| `/dashboard/student/assessments/[assessmentId]` | Approved student | Instructions, status, draft/submit, score and feedback. |
+| `/home` | Any academic role | Role dispatcher: student, then teacher, then admin (legacy `/dashboard` name). |
+| `/admin` (+ `/reviews`, `/users`, `/subjects`, `/history`) | Admin | Unified workspace: paged review queues, users, subjects, audit history. |
+| `/teacher` | Approved teacher or admin (admin read-only) | Dashboard: totals, awaiting-grading queue, recent activity, owned subjects. |
+| `/teacher/subjects/[subjectId]` | Subject manager | Redirects to the current term (first non-finalized, else FINALS). |
+| `/teacher/subjects/[subjectId]/terms/[term]` | Subject manager | Weights, finalize, curriculum panel, term exam, modules. |
+| `/teacher/modules/[moduleId]` | Subject manager | Module details, lessons, module assessments. |
+| `/teacher/lessons/[lessonId]` | Subject manager | Lesson material and lesson assessments. |
+| `/teacher/assessments/[assessmentId]` | Subject manager | Assessment editing, overview counts, submissions grading. |
+| `/student` | Student | Progress summary and subject cards (student-only, server-enforced). |
+| `/student/subjects` | Any academic role | Published catalogue; enrollment controls for students only, read-only for teacher/admin. |
+| `/student/calendar` | Student | Upcoming deadlines (student-only, server-enforced). |
+| `/student/help` | Student | Student help (student-only, server-enforced). |
+| `/student/subjects/[subjectId]` | Approved student | Term tabs, grade card, modules, exam card. |
+| `/student/subjects/[subjectId]/modules/[moduleId]` | Approved student | Lessons and module assessments. |
+| `/student/subjects/[subjectId]/modules/[moduleId]/lessons/[lessonId]` | Approved student | Material, mark-as-read and lesson assessments. |
+| `/student/assessments/[assessmentId]` | Approved student | Instructions, status, draft/submit, score and feedback. |
 
 Term is a fixed enum: `PRELIM`, `MIDTERM`, `FINALS`. The UI synthesizes missing `SubjectTerm` rows around the application, but academic writes only use persisted terms; `ensureSubjectTerm` creates one for teacher authoring. The current term is the first non-finalized term in order, or `FINALS` when all three are finalized.
 
@@ -130,6 +133,7 @@ Authorization is repeated at several layers. A failure at any layer denies the o
 1. **Identity** — Better Auth session from the request headers. Password, Google, magic link and passkey sessions are treated identically.
 2. **Effective academic role** — `academicRoles()` requires `emailVerified`, rejects an active ban, and removes the `teacher` role unless `teacherReview === "APPROVED"`. Roles are read from the database, not trusted from JWT claims or form data.
 3. **Route/action gate** — `requireSession`, `requireSubjectManager` or `requireStudentEnrollment` in `src/lib/lms/access.ts`. A subject manager is the owning teacher or any admin. A student needs an `APPROVED` enrollment.
+4. **Viewer-role shell selection (presentation only)** — route layouts pick chrome by the viewer's effective role (student → `StudentShell`, teacher → Teacher sign shell, admin → Admin `DashboardShell`; Settings follows the same rule). Shell choice never grants access: the gates above still decide every read/write, and student-only routes reject non-students server-side regardless of which shell rendered. See the [teacher dashboard & navigation spec](../superpowers/specs/2026-12-16-teacher-dashboard-and-navigation-design.md) for the route × role table.
 4. **Transaction re-check** — academic writes call `withTermTransaction`, which locks the term, then re-reads the subject owner and the actor's role under `FOR SHARE`. Submission writes also lock the approved enrollment row under `FOR SHARE`, so a withdrawal or rejection cannot commit in the middle of a write.
 5. **Finalization guard** — `withWritableTerm` rejects writes when the term is already finalized. The same term row lock orders this check against finalization.
 

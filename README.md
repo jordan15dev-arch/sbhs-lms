@@ -72,14 +72,15 @@ Start with [docs/README.md](docs/README.md) for the full reading order.
 | Document | Owns |
 | --- | --- |
 | [docs/architecture/overview.md](docs/architecture/overview.md) | Stack, directory layout, data model, authorization layers, transaction guarantees. |
-| [docs/specifications/academic-workflows.md](docs/specifications/academic-workflows.md) | Current functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`) with sources and tests. |
+| [docs/specifications/academic-workflows.md](docs/specifications/academic-workflows.md) | Current functional requirements (`ACC`, `SUB`, `GRD`, `CUR`, `EXM`) with sources and tests — the single functional authority. |
+| Teacher as-built specs in `docs/superpowers/specs/2026-12-16-teacher-*.md` | Teacher dashboard/navigation, authoring/curriculum, and assessment/grading surfaces (paired with as-built plans in `docs/superpowers/plans/`); they cross-reference the requirements above instead of restating them. |
 | [docs/deployment/operations.md](docs/deployment/operations.md) | Setup, environment variables, migrations, deployment, backup, testing and UAT procedures. |
 | [ROADMAP.md](ROADMAP.md) | Priority status, preserved acceptance criteria, deferred work. |
 | [PROGRESS.md](PROGRESS.md) | Dated implementation, verification and deployment evidence. |
 | [AGENTS.md](AGENTS.md) | Repository rules for coding agents. |
 | [.env.example](.env.example) | Environment variable template. |
 
-Historical documents in `docs/superpowers/` and `login-flowchart.html` are archived. They explain the original December 2026 design but do not describe current behavior.
+Historical documents in `docs/superpowers/` (except the as-built Teacher specs/plans dated 2026-12-16) and `login-flowchart.html` are archived. They explain the original December 2026 design but do not describe current behavior.
 
 ## Agent reading order
 

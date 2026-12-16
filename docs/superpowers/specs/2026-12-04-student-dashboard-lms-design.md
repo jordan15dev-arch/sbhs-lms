@@ -5,6 +5,8 @@
 > This is the approved 2026-12-04 milestone design, preserved unchanged for rationale and history. Several rules were later hardened, especially verified email and administrative approval, `acceptUntil` cutoffs, Philippine-time deadline entry, `READ COMMITTED` row locking, Grade 10 component slots, readiness revisions and the durable exam-start marker.
 >
 > **Do not use this document to infer current behavior.** Use the [current academic workflow specification](../../specifications/academic-workflows.md), [architecture](../../architecture/overview.md), [progress](../../../PROGRESS.md) and [roadmap](../../../ROADMAP.md).
+>
+> **Addendum (2026-12-16):** routes below written as `/dashboard/teacher/…` now live under `/teacher/…` (student under `/student/…`), and §13's "Finalization: owner or admin only" is superseded — finalization and all teacher writes are owner-teacher only; administrators are read-only Academic Oversight (Option C). Current behavior: [academic-workflows.md](../../specifications/academic-workflows.md) ACC-05/GRD-03…05 and the as-built Teacher specs in this directory.
 
 - **Status:** Approved (historical)
 - **Date:** 2026-12-04
