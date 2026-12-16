@@ -33,11 +33,11 @@ test("admin browsing subjects and settings: Administrator label and admin links"
   // Student-only routes are enforced server-side for administrators
   // too: direct URLs redirect away instead of rendering student pages.
   await page.goto("/student/calendar");
-  await expect(page).toHaveURL(/\/onboarding\/role/);
+  await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Deadlines" })).toHaveCount(0);
 
   await page.goto("/student/help");
-  await expect(page).toHaveURL(/\/onboarding\/role/);
+  await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Help" })).toHaveCount(0);
 
   // Admin workspace navigation carries no student destinations.
