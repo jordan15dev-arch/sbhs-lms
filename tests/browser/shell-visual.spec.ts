@@ -50,12 +50,12 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     await studentPage.goto("/student");
     await expect(studentPage.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
 
-    // Refreshed student dashboard: summary strip replaces the 4 StatCards.
+    // Day-planner: Summary region holds the three stats; the due pill is
+    // independent and rendered only when there is something due.
     const summary = studentPage.getByRole("region", { name: "Summary" });
     await expect(summary.getByText("Subjects enrolled")).toBeVisible();
     await expect(summary.getByText("Lessons completed")).toBeVisible();
     await expect(summary.getByText("Average progress")).toBeVisible();
-    await expect(summary.getByText("Due soon")).toBeVisible();
 
     // Exactly one continue state present: Resume link, caught-up panel, or no subjects.
     // (Seed-dependent branch: with the current Phase5 seed this exercises the
@@ -66,18 +66,12 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
       (await studentPage.getByText("No subjects yet").count());
     expect(continueStateCount, "exactly one continue state").toBe(1);
 
-    // Due callout in the header appears iff the strip count is non-zero.
-    // Parse the Due-soon segment link itself (label + value in its accessible
-    // name) rather than relying on parent-element nesting.
-    const dueSegmentText = await summary.getByRole("link", { name: /Due soon/ }).innerText();
-    const dueCount = Number(dueSegmentText.match(/\d+/)?.[0] ?? "-1");
-    expect(dueCount, "due-soon count parsed from strip").toBeGreaterThanOrEqual(0);
-    const dueCallout = studentPage.getByRole("link", { name: /\d+ due in the next 7 days/i });
-    if (dueCount > 0) {
-      await expect(dueCallout).toBeVisible();
-      await expect(dueCallout).toHaveAttribute("href", "/student/calendar");
-    } else {
-      await expect(dueCallout).toHaveCount(0);
+    // Due pill (header) renders only when something is due; when present it
+    // must link to the calendar. (Due count is seed-dependent.)
+    const duePill = studentPage.getByRole("link", { name: /\d+ due in the next 7 days/i });
+    if ((await duePill.count()) > 0) {
+      await expect(duePill).toBeVisible();
+      await expect(duePill).toHaveAttribute("href", "/student/calendar");
     }
 
     // Subject cards show a text status label when subjects exist.
