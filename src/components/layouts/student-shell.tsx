@@ -119,14 +119,14 @@ function StudentNavLink({
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-14 flex-1 items-center justify-center gap-2 px-2 text-sm font-extrabold uppercase tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none sm:min-h-11 sm:flex-none sm:justify-start sm:px-4 ${
+      className={`inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-1.5 px-1 text-xs font-extrabold uppercase tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset motion-reduce:transition-none sm:min-h-11 sm:flex-none sm:justify-start sm:gap-2 sm:px-4 sm:text-sm ${
         active
           ? "bg-[var(--sign-yellow)] text-[var(--sign-black)]"
           : "text-[var(--sign-paper)] hover:bg-[var(--sign-paper)]/10 sm:text-[var(--sign-fg)] sm:hover:bg-[var(--sign-ground)]"
       }`}
     >
-      <Icon size={18} aria-hidden className="shrink-0" />
-      <span>{item.label}</span>
+      <Icon size={18} aria-hidden className="size-4 shrink-0 sm:size-[18px]" />
+      <span className="truncate">{item.label}</span>
     </Link>
   );
 }
