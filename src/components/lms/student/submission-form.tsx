@@ -15,6 +15,8 @@ const signFieldClass =
   "border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-sm text-[var(--sign-fg)] focus-visible:border-[var(--sign-line)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]";
 const signPrimaryButtonClass =
   "min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+// No "outline" variant on these buttons: its dark: input tokens outrank the
+// sign tokens in dark mode; the sign class supplies border and background.
 const signOutlineButtonClass =
   "min-h-11 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] hover:text-[var(--sign-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
 
@@ -274,7 +276,6 @@ export function SubmissionForm({
                 <input type="hidden" name="linkUrl" value={link} />
                 <Button
                   type="submit"
-                  variant="outline"
                   className={signOutlineButtonClass}
                   disabled={draftPending || submitPending}
                 >
@@ -356,7 +357,6 @@ export function SubmissionForm({
                 </form>
                 <Button
                   type="button"
-                  variant="outline"
                   className={signOutlineButtonClass}
                   disabled={submitPending}
                   onClick={() => setConfirming(false)}

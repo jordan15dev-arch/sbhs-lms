@@ -19,6 +19,8 @@ import type { FormAction } from "@/lib/lms/action-result";
 
 const signPrimaryButtonClass =
   "min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+// Cancel uses the default variant for the same reason: the outline variant's
+// dark: input tokens outrank the sign tokens; the sign class supplies chrome.
 const signOutlineButtonClass =
   "min-h-11 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] hover:text-[var(--sign-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
 // The dialog portals to the body, outside the shell root's variables, so the
@@ -83,7 +85,11 @@ export function StartExamForm({
             <li>After opening, you can save drafts, but turning in is final.</li>
           </ul>
           <AlertDialogFooter>
-            <AlertDialogCancel className={signOutlineButtonClass} disabled={pending}>
+            <AlertDialogCancel
+              variant="default"
+              className={signOutlineButtonClass}
+              disabled={pending}
+            >
               Go back
             </AlertDialogCancel>
             <form action={submitAction}>
