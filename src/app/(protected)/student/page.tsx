@@ -31,15 +31,10 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const name = user.name?.trim().split(/\s+/)[0];
 
-  const hasHero = Boolean(data.continueItem || data.subjects.length > 0);
   const firstSubject = data.subjects[0];
   const termChip = firstSubject
     ? `${termLabel(firstSubject.term)} · ${gradeLevelLabel(firstSubject.gradeLevel)}`
     : null;
-
-  // Ring geometry (r=46 in a 110 viewBox): circumference ≈ 289.
-  const RING_C = 289;
-  const ringOffset = RING_C - (RING_C * data.stats.averageCompletion) / 100;
 
   const stats: { label: string; value: string }[] = [
     { label: "Subjects enrolled", value: String(data.subjects.length) },
@@ -50,161 +45,130 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
   return (
     <main
       id="main-content"
-      className="-mx-4 -my-6 bg-[var(--dp-canvas)] px-4 py-6 text-[var(--dp-ink)] [--dp-canvas:#FAF7F2] [--dp-card:#FFFFFF] [--dp-ink:#1A2332] [--dp-muted:#5B6B7F] [--dp-primary:#0E7C66] [--dp-primary-deep:#0A5F4F] [--dp-cta:#FFC24D] [--dp-on-cta:#3D2C00] [--dp-focus:#0E7C66] [--dp-shadow-hero:0_12px_26px_rgba(14,124,102,0.35)] [--dp-shadow-tile:0_3px_10px_rgba(26,35,50,0.07)] sm:-mx-8 sm:px-8 dark:[--dp-canvas:#0F1722] dark:[--dp-card:#1B2635] dark:[--dp-ink:#EDF2F7] dark:[--dp-muted:#9DB2C8] dark:[--dp-primary:#2FA88C] dark:[--dp-primary-deep:#14705A] dark:[--dp-focus:#7FD8BE] dark:[--dp-shadow-hero:0_12px_26px_rgba(0,0,0,0.45)] dark:[--dp-shadow-tile:0_3px_10px_rgba(0,0,0,0.35)]"
+      className="-mx-4 -my-6 bg-[var(--sign-ground)] px-4 py-6 text-[var(--sign-fg)] [--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] sm:-mx-8 sm:px-8 dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00]"
     >
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <time className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--dp-muted)]">
+          <time className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--sign-muted)]">
             {now.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone })}
           </time>
           {termChip && (
-            <span className="rounded-full bg-[var(--dp-card)] px-3 py-1.5 text-xs font-bold text-[var(--dp-primary)] shadow-[var(--dp-shadow-tile)]">
+            <span className="bg-[var(--sign-black)] px-3 py-1.5 text-xs font-bold text-[var(--sign-yellow)]">
               {termChip}
             </span>
           )}
         </div>
-        <h1 className="mt-3 [font-family:var(--font-display)] text-3xl font-extrabold leading-tight sm:text-4xl">
+        <h1 className="mt-3 text-[32px] font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
           {greeting}
           {name && `, ${name}`}
         </h1>
-        <p className="mt-2 text-sm text-[var(--dp-muted)]">
+        <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
           Here’s what’s happening with your learning today.
         </p>
+      </header>
+
+      <div className="mt-6 flex flex-col gap-4">
+        {data.continueItem ? (
+          <ContinueCard item={data.continueItem} />
+        ) : data.subjects.length > 0 ? (
+          <CaughtUpCard />
+        ) : null}
+
         {data.stats.dueSoon > 0 && (
           <Link
             href="/student/calendar"
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#FDEBEC] px-4 text-sm font-bold text-[#B4232A] shadow-[var(--dp-shadow-tile)] transition duration-200 hover:brightness-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-canvas)] dark:bg-[#3A1F24] dark:text-[#FFB3B8]"
+            className="group flex min-h-14 items-stretch overflow-hidden bg-[var(--sign-black)] text-[var(--sign-paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
           >
-            <Clock size={16} aria-hidden />
-            {data.stats.dueSoon} due in the next 7 days
+            <span className="flex flex-1 items-center gap-2.5 px-5 py-3.5 text-[15px] font-bold">
+              <Clock size={18} aria-hidden className="shrink-0 text-[var(--sign-yellow)]" />
+              {data.stats.dueSoon} due in the next 7 days
+            </span>
+            <span
+              aria-hidden
+              className="flex w-12 shrink-0 items-center justify-center bg-[var(--sign-yellow)] text-[var(--sign-black)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+            >
+              <ArrowRight size={22} strokeWidth={2.5} />
+            </span>
           </Link>
-        )}
-      </header>
-
-      {/*
-        Layout: single column on phones (hero → summary → subjects).
-        On lg the summary moves to a right rail beside the hero via
-        explicit grid placement; the subjects column drops below the hero.
-      */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        {hasHero && (
-          <div className="lg:col-start-1 lg:row-start-1">
-            {data.continueItem ? (
-              <ContinueCard item={data.continueItem} />
-            ) : (
-              <CaughtUpCard />
-            )}
-          </div>
         )}
 
         <section
           aria-label="Summary"
-          className="rounded-[22px] bg-[var(--dp-card)] p-5 shadow-[var(--dp-shadow-tile)] lg:col-start-2 lg:row-start-1"
+          className="grid grid-cols-3 gap-2 bg-[var(--sign-black)] px-5 py-4 text-[var(--sign-paper)]"
         >
-          <div className="mb-4 hidden justify-center lg:flex">
-            <svg
-              width="132"
-              height="132"
-              viewBox="0 0 110 110"
-              role="img"
-              aria-label={`Average progress ${data.stats.averageCompletion}%`}
-            >
-              <circle cx="55" cy="55" r="46" fill="none" className="stroke-[var(--dp-canvas)]" strokeWidth="12" />
-              <circle
-                cx="55"
-                cy="55"
-                r="46"
-                fill="none"
-                className="stroke-[var(--dp-primary)]"
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray={RING_C}
-                strokeDashoffset={ringOffset}
-                transform="rotate(-90 55 55)"
-              />
-              <text
-                x="55"
-                y="62"
-                textAnchor="middle"
-                className="fill-[var(--dp-ink)] [font-family:var(--font-display)]"
-                fontWeight="800"
-                fontSize="24"
-              >
-                {data.stats.averageCompletion}%
-              </text>
-            </svg>
-          </div>
-          <ul className="grid grid-cols-3 gap-2 text-center">
-            {stats.map((stat) => (
-              <li key={stat.label}>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dp-muted)]">
-                  {stat.label}
-                </p>
-                <p className="mt-1 [font-family:var(--font-display)] text-2xl font-extrabold tabular-nums text-[var(--dp-ink)]">
-                  {stat.value}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {stats.map((stat) => (
+            <div key={stat.label} className="min-w-0">
+              <p className="text-3xl font-black tabular-nums text-[var(--sign-yellow)] [font-family:var(--font-display)]">
+                {stat.value}
+              </p>
+              <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-[var(--sign-paper)]/70">
+                {stat.label}
+              </p>
+            </div>
+          ))}
         </section>
 
-        <div className={`lg:col-start-1 ${hasHero ? "lg:row-start-2" : "lg:row-start-1"}`}>
-          {data.subjects.length === 0 ? (
-            <NoEnrollments />
-          ) : (
-            <section id="subjects">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="[font-family:var(--font-display)] text-xl font-extrabold">Your subjects</h2>
-                  <p className="mt-1 text-sm text-[var(--dp-muted)]">
-                    {query
-                      ? `Results for “${query}”`
-                      : "Track progress across your enrolled subjects."}
-                  </p>
-                </div>
-                <Link
-                  href={query ? "/student" : "/student/subjects"}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--dp-card)] px-4 text-sm font-bold text-[var(--dp-primary)] shadow-[var(--dp-shadow-tile)] transition duration-200 hover:brightness-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-canvas)]"
-                >
-                  {query ? "Clear search" : "View all"} <ArrowRight size={16} aria-hidden />
-                </Link>
+        {data.subjects.length === 0 ? (
+          <NoEnrollments />
+        ) : (
+          <section id="subjects" className="pt-2">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold [font-family:var(--font-display)]">
+                  Your subjects
+                </h2>
+                <p className="mt-1 text-sm text-[var(--sign-muted)]">
+                  {query
+                    ? `Results for “${query}”`
+                    : "Track progress across your enrolled subjects."}
+                </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {data.subjects.map(
-                  (subject, index) =>
-                    subject.title.toLowerCase().includes(query.toLowerCase()) && (
-                      <SubjectCard key={subject.id} subject={subject} index={index} />
-                    ),
-                )}
-              </div>
-              {!data.subjects.some((subject) =>
-                subject.title.toLowerCase().includes(query.toLowerCase()),
-              ) && (
-                <Empty
-                  role="status"
-                  className="mt-4 w-full rounded-[22px] bg-[var(--dp-card)] text-[var(--dp-ink)] shadow-[var(--dp-shadow-tile)]"
-                >
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <SearchX aria-hidden />
-                    </EmptyMedia>
-                    <EmptyTitle className="[font-family:var(--font-display)] text-base font-bold">
-                      No subjects match “{query}”
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      Try a different search, or browse all your subjects.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Button nativeButton={false} render={<Link href="/student" />}>
-                      Clear search
-                    </Button>
-                  </EmptyContent>
-                </Empty>
+              <Link
+                href={query ? "/student" : "/student/subjects"}
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-[var(--sign-black)] px-4 text-sm font-bold text-[var(--sign-yellow)] transition duration-200 hover:brightness-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
+              >
+                {query ? "Clear search" : "View all"} <ArrowRight size={16} aria-hidden />
+              </Link>
+            </div>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {data.subjects.map(
+                (subject, index) =>
+                  subject.title.toLowerCase().includes(query.toLowerCase()) && (
+                    <SubjectCard key={subject.id} subject={subject} index={index} />
+                  ),
               )}
-            </section>
-          )}
-        </div>
+            </div>
+            {!data.subjects.some((subject) =>
+              subject.title.toLowerCase().includes(query.toLowerCase()),
+            ) && (
+              <Empty
+                role="status"
+                className="mt-4 w-full border-2 border-[var(--sign-black)] bg-[var(--sign-card)] text-[var(--sign-fg)]"
+              >
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <SearchX aria-hidden />
+                  </EmptyMedia>
+                  <EmptyTitle className="text-base font-extrabold [font-family:var(--font-display)]">
+                    No subjects match “{query}”
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    Try a different search, or browse all your subjects.
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    nativeButton={false}
+                    className="bg-[var(--sign-black)] text-[var(--sign-yellow)] hover:bg-[var(--sign-black)]/85"
+                    render={<Link href="/student" />}
+                  >
+                    Clear search
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );

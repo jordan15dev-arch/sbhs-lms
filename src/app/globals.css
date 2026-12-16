@@ -118,8 +118,8 @@
 }
 
 /*
- * Student dashboard "Day Planner" scoped exception (see DESIGN.md):
- * its --dp-* tokens are applied as arbitrary properties on the
+ * Student dashboard "Yellow Signs" scoped exception (see DESIGN.md):
+ * its --sign-* tokens are applied as arbitrary properties on the
  * /student page's <main> element (see student/page.tsx) rather than
  * here — Turbopack's CSS pipeline drops variable-only rules and the
  * self-referential --font-display theme utility, while arbitrary

@@ -14,12 +14,12 @@ import {
 /** Shown when the student isn't enrolled in anything yet. */
 export function NoEnrollments() {
   return (
-    <Empty className="w-full rounded-[22px] bg-[var(--dp-card)] text-[var(--dp-ink)] shadow-[var(--dp-shadow-tile)]">
+    <Empty className="w-full border-2 border-[var(--sign-black)] bg-[var(--sign-card)] text-[var(--sign-fg)]">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <BookOpenIcon aria-hidden />
         </EmptyMedia>
-        <EmptyTitle className="[font-family:var(--font-display)] text-base font-bold">No subjects yet</EmptyTitle>
+        <EmptyTitle className="text-base font-extrabold [font-family:var(--font-display)]">No subjects yet</EmptyTitle>
         <EmptyDescription>
           No approved enrollments yet. Browse subjects to request access or check a request.
         </EmptyDescription>
@@ -27,6 +27,7 @@ export function NoEnrollments() {
       <EmptyContent>
         <Button
           nativeButton={false}
+          className="bg-[var(--sign-black)] text-[var(--sign-yellow)] hover:bg-[var(--sign-black)]/85"
           render={<Link href="/student/subjects" />}
         >
           Browse subjects
@@ -34,6 +35,7 @@ export function NoEnrollments() {
         <Button
           nativeButton={false}
           variant="outline"
+          className="border-[var(--sign-black)] text-[var(--sign-fg)]"
           render={<Link href="/student/help" />}
         >
           Read the Help page

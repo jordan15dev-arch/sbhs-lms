@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
 import { SubjectCard } from "@/components/dashboard/subject-card";
 import { subjectStatusLabel } from "@/components/dashboard/subject-status";
-import { subjectTheme } from "@/components/dashboard/subject-theme";
 
 test("0% is Not started", () => {
   assert.equal(subjectStatusLabel(0), "Not started");
@@ -41,7 +40,8 @@ test("SubjectCard renders the status label as text and in the progressbar name",
   assert.match(html, /Term progress 57% \(In progress\)/);
   assert.match(html, /role="progressbar"/);
   assert.match(html, /aria-label="Term progress 57% \(In progress\)"/);
-  assert.match(html, /style="background-color:#E3EFFC/);
+  assert.match(html, />01</); // gate number = row sequence, not a score
+  assert.match(html, /57/);
   assert.match(html, /Mathematics/);
 });
 
@@ -57,8 +57,10 @@ test("ContinueCard keeps progressbar semantics and a 44px Resume target", () => 
   const resumeClass = html.match(/<a[^>]*class="([^"]*)"[^>]*>[\s\S]*?Resume lesson/)?.[1] ?? "";
   assert.match(resumeClass, /min-h-11/);
   assert.match(html, /aria-label="Continue learning"/);
-  assert.match(html, /Up next/);
-  assert.match(html, /--dp-cta/);
+  assert.match(html, /Mathematics/);
+  assert.match(html, /Module 4/);
+  assert.match(html, /--sign-yellow/);
+  assert.match(html, /background-color:var\(--sign-black\)/);
   const segments = html.match(/data-seg=/g)?.length ?? 0;
   assert.ok(segments <= 12, "segments capped at 12");
   assert.ok(segments >= 1, "at least one segment renders");
@@ -77,18 +79,23 @@ test("ContinueCard caps segments for long modules but keeps exact text", () => {
   assert.ok(segments <= 12, "segments capped at 12 for long modules");
 });
 
-test("subjectTheme maps known subjects to their accent and icon", () => {
-  assert.equal(subjectTheme("Mathematics 10", 0).accent, "#1D5FC4");
-  assert.equal(subjectTheme("Science 10", 0).accent, "#0E7C66");
-  assert.equal(subjectTheme("English 10", 0).accent, "#6D28D9");
-});
-
-test("subjectTheme is deterministic and total for unknown titles", () => {
-  const a = subjectTheme("Cookery NCII", 3);
-  const b = subjectTheme("Cookery NCII", 3);
-  assert.equal(a.accent, b.accent);
-  assert.equal(a.Icon, b.Icon);
-  assert.ok(a.tint.startsWith("#"));
+test("SubjectCard gate number follows row sequence for any title", () => {
+  const html = renderToStaticMarkup(
+    createElement(SubjectCard, {
+      subject: {
+        id: "s9",
+        title: "Cookery NCII",
+        gradeLevel: "GRADE_10",
+        teacher: "Teacher Nine",
+        term: "FINALS",
+        percent: 0,
+      },
+      index: 3,
+    }),
+  );
+  assert.match(html, />04</);
+  assert.match(html, /Cookery NCII/);
+  assert.match(html, /Not started/);
 });
 
 test("CaughtUpCard says nothing new to resume this term and links to subjects", () => {
