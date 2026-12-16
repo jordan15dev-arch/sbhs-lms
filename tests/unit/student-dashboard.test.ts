@@ -56,6 +56,25 @@ test("ContinueCard keeps progressbar semantics and a 44px Resume target", () => 
   assert.match(html, /Resume lesson/);
   const resumeClass = html.match(/<a[^>]*class="([^"]*)"[^>]*>[\s\S]*?Resume lesson/)?.[1] ?? "";
   assert.match(resumeClass, /min-h-11/);
+  assert.match(html, /aria-label="Continue learning"/);
+  assert.match(html, /Up next/);
+  assert.match(html, /--dp-cta/);
+  const segments = html.match(/data-seg=/g)?.length ?? 0;
+  assert.ok(segments <= 12, "segments capped at 12");
+  assert.ok(segments >= 1, "at least one segment renders");
+});
+
+test("ContinueCard caps segments for long modules but keeps exact text", () => {
+  const html = renderToStaticMarkup(
+    createElement(ContinueCard, {
+      item: { title: "Long module", href: "/student/subjects/s1/modules/m1/lessons/l1", subject: "Science", module: 2, completed: 17, total: 30 },
+    }),
+  );
+  assert.match(html, /aria-valuenow="17"/);
+  assert.match(html, /aria-valuemax="30"/);
+  assert.match(html, /17 of 30 lessons complete/);
+  const segments = html.match(/data-seg=/g)?.length ?? 0;
+  assert.ok(segments <= 12, "segments capped at 12 for long modules");
 });
 
 test("subjectTheme maps known subjects to their accent and icon", () => {
@@ -76,4 +95,6 @@ test("CaughtUpCard says nothing new to resume this term and links to subjects", 
   const html = renderToStaticMarkup(createElement(CaughtUpCard));
   assert.match(html, /nothing new to resume this term/i);
   assert.match(html, /href="\/student\/subjects"/);
+  assert.match(html, /aria-label="Continue learning"/);
+  assert.match(html, /Pick a subject below/);
 });

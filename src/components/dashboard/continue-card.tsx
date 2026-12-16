@@ -1,21 +1,59 @@
 import Link from "next/link";
-import { ArrowRight, Book } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ContinueItem } from "@/features/performance/student";
 
+const MAX_SEGMENTS = 12;
+
 export function ContinueCard({ item }: { item: ContinueItem }) {
-  return <section aria-label="Continue learning" className="relative isolate flex flex-wrap items-center gap-5 overflow-hidden rounded-none border bg-card p-6 text-card-foreground">
-    <Book size={40} className="rounded-none bg-primary p-3 text-primary-foreground" aria-hidden />
-    <div className="min-w-0 flex-1 basis-56">
-      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-none bg-primary px-2 py-1 font-semibold text-primary-foreground">Continue learning</span>
-        {item.subject} · Module {item.module}</div>
-      <h2 className="my-2 text-xl font-semibold">{item.title}</h2>
-      <div className="max-w-sm"><div className="h-1.5 overflow-hidden rounded-none bg-muted" role="progressbar" aria-label={`${item.completed} of ${item.total} lessons complete`} aria-valuemin={0} aria-valuemax={item.total} aria-valuenow={item.completed}>
-        <div className="h-full rounded-none bg-primary" style={{ width: `${100 * item.completed / item.total}%` }} /></div>
-        <p className="mt-2 text-xs">{item.completed} of {item.total} lessons complete</p></div>
-    </div>
-    <Link href={item.href} className="flex min-h-11 items-center gap-2 rounded-none bg-primary px-4 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-      Resume lesson <ArrowRight size={16} /></Link>
-  </section>;
+  const segments = item.total > 0 ? Math.min(item.total, MAX_SEGMENTS) : 0;
+  const filled =
+    item.total > 0 && item.completed > 0
+      ? Math.max(1, Math.min(segments, Math.round((segments * item.completed) / item.total)))
+      : 0;
+
+  return (
+    <section
+      aria-label="Continue learning"
+      className="rounded-[22px] bg-gradient-to-br from-[var(--dp-primary)] to-[var(--dp-primary-deep)] p-5 text-white shadow-[var(--dp-shadow-hero)] sm:p-6"
+    >
+      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white">
+        Up next · {item.subject}
+      </p>
+      <h2 className="mt-2 font-display text-2xl font-extrabold leading-snug">
+        Module {item.module} — {item.title}
+      </h2>
+
+      <div
+        className="mt-4 flex gap-1.5"
+        role="progressbar"
+        aria-label={`${item.completed} of ${item.total} lessons complete`}
+        aria-valuemin={0}
+        aria-valuemax={item.total}
+        aria-valuenow={item.completed}
+      >
+        {Array.from({ length: segments }, (_, i) => (
+          <span
+            key={i}
+            data-seg={i < filled ? "on" : ""}
+            aria-hidden
+            className="h-2.5 flex-1 rounded-full bg-white/35 transition-[background-color] duration-300 motion-reduce:transition-none"
+            style={i < filled ? { backgroundColor: "#FFC24D" } : undefined}
+          />
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-white/90">
+        {item.completed} of {item.total} lessons complete
+      </p>
+
+      <Link
+        href={item.href}
+        style={{ backgroundColor: "var(--dp-cta)", color: "var(--dp-on-cta)" }}
+        className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-base font-extrabold shadow-[var(--dp-shadow-tile)] transition duration-200 hover:brightness-105 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-primary-deep)] sm:inline-flex"
+      >
+        Resume lesson <ArrowRight size={18} aria-hidden />
+      </Link>
+    </section>
+  );
 }
 
 /**
@@ -24,13 +62,30 @@ export function ContinueCard({ item }: { item: ContinueItem }) {
  * "this term" — it makes no claim about grades or earlier terms.
  */
 export function CaughtUpCard() {
-  return <section aria-label="Continue learning" className="relative isolate flex flex-wrap items-center gap-5 overflow-hidden rounded-none border bg-card p-6 text-card-foreground">
-    <div className="min-w-0 flex-1 basis-56">
-      <span className="rounded-none bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">Continue learning</span>
-      <h2 className="my-2 text-xl font-semibold">Nothing new to resume this term</h2>
-      <p className="text-sm text-muted-foreground">Pick a subject below to review earlier lessons, or browse the catalogue for more.</p>
-    </div>
-    <Link href="/student/subjects" className="flex min-h-11 items-center gap-2 rounded-none bg-primary px-4 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-      Browse subjects <ArrowRight size={16} /></Link>
-  </section>;
+  return (
+    <section
+      aria-label="Continue learning"
+      className="rounded-[22px] bg-[var(--dp-card)] p-5 text-[var(--dp-ink)] shadow-[var(--dp-shadow-tile)] sm:p-6"
+    >
+      <span
+        style={{ backgroundColor: "var(--dp-primary-deep)" }}
+        className="inline-block rounded-full px-3 py-1 text-xs font-bold text-white"
+      >
+        Continue learning
+      </span>
+      <h2 className="mt-3 font-display text-2xl font-extrabold leading-snug">
+        Nothing new to resume this term
+      </h2>
+      <p className="mt-1.5 max-w-md text-sm text-[var(--dp-muted)]">
+        Pick a subject below to review earlier lessons, or browse the catalogue for more.
+      </p>
+      <Link
+        href="/student/subjects"
+        style={{ backgroundColor: "var(--dp-primary-deep)" }}
+        className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-base font-extrabold text-white shadow-[var(--dp-shadow-tile)] transition duration-200 hover:brightness-110 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-canvas)] sm:inline-flex"
+      >
+        Browse subjects <ArrowRight size={18} aria-hidden />
+      </Link>
+    </section>
+  );
 }
