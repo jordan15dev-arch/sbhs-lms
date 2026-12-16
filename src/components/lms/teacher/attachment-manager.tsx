@@ -80,7 +80,6 @@ export function AttachmentManager({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<UploadState[]>([]);
-  const [registerState, registerAction] = useActionState(registerAttachmentAction, OK);
 
   async function uploadOne(file: File): Promise<void> {
     const format = formatOf(file.name);
@@ -148,7 +147,14 @@ export function AttachmentManager({
       fd.append("storageKey", storageKey);
       fd.append("format", format);
       fd.append("fileName", file.name);
-      registerAction(fd);
+      const result = await registerAttachmentAction(OK, fd);
+      if (result.ok) {
+        // Registration persisted the row; drop the in-progress entry
+        // (router.refresh in onFilesSelected re-reads the list).
+        setUploads((prev) => prev.filter((u) => u.name !== file.name));
+      } else {
+        setPhase({ phase: "error", error: result.error });
+      }
     } catch (error) {
       setPhase({
         phase: "error",
@@ -264,12 +270,6 @@ export function AttachmentManager({
           ))}
         </ul>
       )}
-
-      {registerState.ok === false ? (
-        <p role="alert" className="text-xs font-bold text-destructive">
-          {registerState.error}
-        </p>
-      ) : null}
 
       {canMutate ? (
         <div>
