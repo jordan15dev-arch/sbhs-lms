@@ -186,19 +186,29 @@ model Attachment {
   slot-mapped targets in designated terms (EXM-05/CUR-06).
   Oversight admins and impersonated sessions: download yes, mutate no.
 - **Signed upload:** server signs fixed params only (folder,
-  `type=private`, `resource_type` by declared format, timestamp);
-  widget constraints are UX, not enforcement.
+  delivery type by format — images `type=authenticated`, raw
+  documents `type=private` — timestamp); widget constraints are UX,
+  not enforcement. (Gate revision 2026-12-16: unsigned *derived*
+  versions of private images returned 200 with strict
+  transformations off, while `authenticated` images denied unsigned
+  originals **and** derivatives (401) yet still served expiring
+  `private_download_url(type=authenticated)` downloads (200) —
+  authenticated delivery removes the load-bearing dependency on the
+  console strict-transformations toggle, which remains recommended
+  defense-in-depth at rollout. Raw documents keep `type=private`:
+  they have no derived versions and unsigned originals are denied.)
 - **Verified registration:** the server independently fetches the
-  asset (prefix listing with `type=private` — single-resource lookup
+  asset (prefix listing per delivery type — single-resource lookup
   forms 404’d in gate probes — **plus a server-side private-download
   byte fetch**) and requires: returned `public_id` under the
   resolved owner’s folder prefix, format in allowlist map
   (pdf/docx/pptx/xlsx→raw; png/jpg/jpeg/webp→image), fetched bytes
   ≤ 10 MB with magic bytes matching the declared format (OOXML
   entry checks for docx/xlsx/pptx), and upload freshness within a
-  short window. Only then is the row inserted with
-  `scanStatus=CLEAN`. Display name/MIME/size are derived
-  server-side; client-sent values are ignored.
+  short window. The row is inserted `PENDING` and flips to `CLEAN`
+  only after the malware scan verdict (§ FIL-03); sniffing alone
+  never marks CLEAN. Display name/MIME/size are derived server-side;
+  client-sent values are ignored.
 - **Duplicates & limits under concurrency:** `storageKey @unique`;
   re-registering the same key for the same owner/target returns the
   existing row (idempotent retry), any other reuse rejects. The
