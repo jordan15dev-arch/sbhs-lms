@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
 import { SubjectCard } from "@/components/dashboard/subject-card";
 import { subjectStatusLabel } from "@/components/dashboard/subject-status";
+import { subjectTheme } from "@/components/dashboard/subject-theme";
 
 test("0% is Not started", () => {
   assert.equal(subjectStatusLabel(0), "Not started");
@@ -50,6 +51,20 @@ test("ContinueCard keeps progressbar semantics and a 44px Resume target", () => 
   assert.match(html, /Resume lesson/);
   const resumeClass = html.match(/<a[^>]*class="([^"]*)"[^>]*>[\s\S]*?Resume lesson/)?.[1] ?? "";
   assert.match(resumeClass, /min-h-11/);
+});
+
+test("subjectTheme maps known subjects to their accent and icon", () => {
+  assert.equal(subjectTheme("Mathematics 10", 0).accent, "#1D5FC4");
+  assert.equal(subjectTheme("Science 10", 0).accent, "#0E7C66");
+  assert.equal(subjectTheme("English 10", 0).accent, "#6D28D9");
+});
+
+test("subjectTheme is deterministic and total for unknown titles", () => {
+  const a = subjectTheme("Cookery NCII", 3);
+  const b = subjectTheme("Cookery NCII", 3);
+  assert.equal(a.accent, b.accent);
+  assert.equal(a.Icon, b.Icon);
+  assert.ok(a.tint.startsWith("#"));
 });
 
 test("CaughtUpCard says nothing new to resume this term and links to subjects", () => {
