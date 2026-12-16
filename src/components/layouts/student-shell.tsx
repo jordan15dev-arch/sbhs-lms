@@ -125,7 +125,11 @@ function StudentNavLink({
           : "text-[var(--sign-paper)] hover:bg-[var(--sign-paper)]/10 focus-visible:ring-[var(--sign-yellow)] sm:text-[var(--sign-fg)] sm:hover:bg-[var(--sign-ground)] sm:focus-visible:ring-[var(--sign-focus)]"
       }`}
     >
-      <Icon size={18} aria-hidden className="size-4 shrink-0 sm:size-[18px]" />
+      <Icon
+        size={18}
+        aria-hidden
+        className="hidden size-4 shrink-0 min-[400px]:block sm:size-[18px]"
+      />
       <span className="truncate">{item.label}</span>
     </Link>
   );
