@@ -12,7 +12,7 @@ export function AssessmentList({
 }) {
   if (assessments.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm">{emptyLabel}</p>
+      <p className="text-sm text-[var(--sign-muted)]">{emptyLabel}</p>
     );
   }
 

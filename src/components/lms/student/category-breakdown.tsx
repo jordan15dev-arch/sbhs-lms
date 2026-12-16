@@ -1,4 +1,3 @@
-import { Progress } from "@/components/ui/progress";
 import { categoryLabel } from "@/lib/lms/format";
 import type { CategoryResult, GradeResult } from "@/lib/lms/grades";
 
@@ -23,16 +22,16 @@ export function CategoryBreakdown({
         const result: CategoryResult = grade.categories[category];
 
         return (
-          <li key={category} className="flex flex-col gap-1">
+          <li key={category} className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-              <span className="font-medium">
+              <span className="font-bold text-[var(--sign-fg)]">
                 {categoryLabel(category)}
-                <span className="text-muted-foreground">
+                <span className="font-medium text-[var(--sign-muted)]">
                   {" "}
                   · {result.weight}%
                 </span>
               </span>
-              <span className="tabular-nums text-muted-foreground">
+              <span className="font-bold tabular-nums text-[var(--sign-muted)]">
                 {result.percent === null
                   ? "Not graded yet"
                   : `${result.percent}%`}
@@ -41,12 +40,21 @@ export function CategoryBreakdown({
                   : ""}
               </span>
             </div>
-            <Progress
-              value={result.percent ?? 0}
+            <div
+              role="progressbar"
               aria-label={`${categoryLabel(category)}: ${
                 result.percent === null ? "not graded" : `${result.percent}%`
               }`}
-            />
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={result.percent ?? 0}
+              className="h-1.5 w-full bg-[var(--sign-ground)]"
+            >
+              <div
+                className="h-full bg-[var(--sign-fg)]"
+                style={{ width: `${result.percent ?? 0}%` }}
+              />
+            </div>
           </li>
         );
       })}
