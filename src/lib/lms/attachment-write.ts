@@ -299,15 +299,25 @@ export async function registerAttachmentForTeacher(input: {
 
   const subjectTermId = await ensureWritableSubjectTermId(ctx, input.actorId, input.impersonated);
   const fileName = sanitizeFileName(input.fileName, input.format);
+  let inserted = false;
   const attachment = await withWritableTerm(
     subjectTermId,
     input.actorId,
     async (tx) => {
       await assertNotFrozenInTx(tx, ctx, subjectTermId);
-      const lockedExisting = existing
-        ? await tx.attachment.findUnique({ where: { storageKey: input.storageKey } })
-        : null;
+      // Unconditional re-read under the term lock: concurrent
+      // registrations of the same key serialize here, and every
+      // loser converges on the winner's row instead of P2002.
+      const lockedExisting = await tx.attachment.findUnique({
+        where: { storageKey: input.storageKey },
+      });
       if (lockedExisting) {
+        const sameOwner =
+          (input.owner.kind === "lesson" && lockedExisting.lessonId === input.owner.id) ||
+          (input.owner.kind === "assessment" && lockedExisting.assessmentId === input.owner.id);
+        if (!sameOwner || lockedExisting.uploadedById !== input.actorId) {
+          throw new AttachmentError("This file has already been registered.");
+        }
         return tx.attachment.update({
           where: { id: lockedExisting.id },
           data: { scanStatus: verdict.status === "clean" ? "CLEAN" : "PENDING" },
@@ -317,6 +327,7 @@ export async function registerAttachmentForTeacher(input: {
       if (count >= ATTACHMENT_MAX_PER_OWNER) {
         throw new AttachmentError(`This item already has the maximum of ${ATTACHMENT_MAX_PER_OWNER} attachments.`);
       }
+      inserted = true;
       return tx.attachment.create({
         data: {
           ...(input.owner.kind === "lesson"
@@ -334,7 +345,7 @@ export async function registerAttachmentForTeacher(input: {
     },
     input.impersonated,
   );
-  return { attachment, created: !existing };
+  return { attachment, created: inserted };
 }
 
 /**

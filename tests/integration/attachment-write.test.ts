@@ -309,5 +309,6 @@ test("attachment registration: verified, quarantined, capped, frozen, deletable"
   } finally {
     await prisma.$disconnect().catch(() => undefined);
     await server.stop();
+    await db.close();
   }
 });
