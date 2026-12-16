@@ -236,6 +236,45 @@ test("impersonated student cannot write (draft, confirm, lesson progress) but ca
   }
 });
 
+test("role-aware navigation: student-only routes are enforced server-side for teachers", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    await apiSignIn(context, PHASE5_EMAILS.teacher);
+    const page = await context.newPage();
+
+    // Teacher workspace navigation carries no student destinations.
+    await page.goto("/teacher");
+    await expect(page.getByRole("link", { name: "Deadlines" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Help", exact: true })).toHaveCount(0);
+
+    // Direct URLs do not bypass the gate: calendar and help are
+    // student-only server-side (academicPageSession(["student"]) ->
+    // forbidden redirect), not merely hidden links.
+    // academicPageSession(["student"]) forbids non-students; the
+    // onboarding dispatcher then bounces an approved teacher onward
+    // to /teacher instead of rendering the student page.
+    await page.goto("/student/calendar");
+    await expect(page).toHaveURL(/\/(onboarding\/role|teacher)/);
+    await expect(page.getByRole("heading", { name: "Deadlines" })).toHaveCount(0);
+
+    await page.goto("/student/help");
+    await expect(page).toHaveURL(/\/(onboarding\/role|teacher)/);
+    await expect(page.getByRole("heading", { name: "Help" })).toHaveCount(0);
+
+    // Student subject detail is gated by requireSession(["student"]).
+    await page.goto("/student/subjects/phase5-subject-published");
+    await expect(page).toHaveURL(/\/auth\/sign-in/);
+
+    // Teacher-side deadline management is preserved: due/accept-until
+    // controls stay on the teacher assessment page.
+    await page.goto("/teacher/assessments/phase5-assessment-prelim-1");
+    await expect(page.getByLabel(/Due date/)).toBeVisible();
+    await expect(page.getByLabel(/Accept until/)).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test("self-service account deletion endpoint is disabled", async ({ browser }) => {
   const context = await browser.newContext();
   try {

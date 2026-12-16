@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { connection } from "next/server";
+
+import { academicPageSession } from "@/lib/lms/access";
 
 export const metadata = { title: "Help" };
 
@@ -12,8 +15,14 @@ const bodyClass = "max-w-prose text-sm leading-relaxed text-[var(--sign-fg)]";
 const linkClass =
   "font-bold underline underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
 
-/** Student help: how terms, grades, deadlines, and the exam work. */
-export default function StudentHelpPage() {
+/**
+ * Student help: how terms, grades, deadlines, and the exam work.
+ * Student-only like the calendar: the session gate runs server-side
+ * (teacher/admin direct URLs redirect away), not just hidden nav.
+ */
+export default async function StudentHelpPage() {
+  await connection();
+  await academicPageSession(["student"]);
   return (
     <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
