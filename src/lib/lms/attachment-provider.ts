@@ -127,11 +127,12 @@ export type ProviderAssetInfo = {
 };
 
 /** Prefix listing (gate-proven verification path) for one delivery type. */
-export async function listProviderAssetsByPrefix(
-  resourceType: ResourceType,
-  deliveryType: "private" | "authenticated",
-  prefix: string,
-): Promise<ProviderAssetInfo[]> {
+export async function listProviderAssetsByPrefix(input: {
+  resourceType: ResourceType;
+  deliveryType: "private" | "authenticated";
+  prefix: string;
+}): Promise<ProviderAssetInfo[]> {
+  const { resourceType, deliveryType, prefix } = input;
   ensureConfigured();
   const result = await cloudinary.api.resources({
     resource_type: resourceType,
@@ -150,12 +151,15 @@ export async function listProviderAssetsByPrefix(
 }
 
 /** Idempotent provider destroy ("not found" counts as success upstream). */
-export async function destroyProviderAssets(
-  resourceType: ResourceType,
-  deliveryType: "private" | "authenticated",
-  storageKeys: string[],
-): Promise<void> {
-  if (!storageKeys.length) return;
+export async function destroyProviderAssets(input: {
+  resourceType: ResourceType;
+  deliveryType: "private" | "authenticated";
+  storageKeys: string[];
+}): Promise<void> {
+  if (!input.storageKeys.length) return;
   ensureConfigured();
-  await cloudinary.api.delete_resources(storageKeys, { resource_type: resourceType, type: deliveryType });
+  await cloudinary.api.delete_resources(input.storageKeys, {
+    resource_type: input.resourceType,
+    type: input.deliveryType,
+  });
 }
