@@ -91,23 +91,22 @@ and confirms readiness — all under the viewer/writer gates.
   `requireSubjectTeacher` inside `term-write.ts` transactions
   (ACC-05); forms never supply trusted identity, ownership, or term ids.
 
-## File attachments (proposed — not yet implemented)
+## File attachments (implemented locally 2026-12-16 — not deployed)
 
-Teacher file attachments are designed in
-`2026-12-16-teacher-file-attachments-design.md` (owner-approved
-provider direction: Cloudinary, subject to its verification gates;
-**no migration or code authorized yet**). Placement decided there:
+Teacher file attachments are implemented per
+`2026-12-16-teacher-file-attachments-design.md` (Cloudinary, Free
+tier; production launch still gated on scanner configuration and
+rollout approval). Placement decided there:
 attachments hang off lessons and assessments (multiple per owner,
 ordered) — never off modules or slots — so the six component types
 and CUR-02 mapping are unchanged. Formats for phase 1: PDF, DOCX,
 PPTX, XLSX, PNG, JPEG, WebP (10 MB/file, 10/owner proposed);
 private, server-authorized, expiring delivery; finalized-term and
 exam-start freezes apply; oversight is download-only. Student
-submission uploads and video remain out of scope. Until that design
-passes its gates and is implemented, the limitation stands: lesson
-content and assessment instructions are Markdown text only, and
-student submissions are text plus an optional HTTP(S) link
-(workflows §7).
+submission uploads and video remain out of scope. Lesson content and
+assessment instructions remain Markdown text **plus** the attachment
+lists; student submissions are still text plus an optional HTTP(S)
+link (workflows §7).
 
 ## Behaviour preserved (checklist)
 

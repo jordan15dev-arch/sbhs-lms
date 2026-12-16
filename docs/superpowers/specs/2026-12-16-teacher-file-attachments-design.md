@@ -1,12 +1,13 @@
 # Teacher file attachments — Cloudinary design (design)
 
-Status: **Conditionally approved 2026-12-16; verification gates
-executed the same day (see § Gate outcomes).** Owner approved
-Cloudinary subject to verifying authenticated delivery, supported
-formats, plan limits, and storage costs. The detailed implementation
-plan is `docs/superpowers/plans/2026-12-16-teacher-file-attachments.md`
-and still requires separate approval; **no migration or code change
-is authorized by this document alone.**
+Status: **Implemented locally 2026-12-16 (not deployed).** Owner
+approved Cloudinary and the implementation plan subject to the
+verification gates (executed same day, § Gate outcomes) and the
+conditions recorded in `docs/superpowers/plans/2026-12-16-teacher-file-attachments.md`:
+Free tier, official server SDK, mandatory malware-scan quarantine
+(never CLEAN on sniff alone), and staged local commits. Production
+launch remains gated on scanner configuration and separate rollout
+approval; this document alone authorizes no deployment.
 Companion surfaces: the Teacher authoring spec
 (`2026-12-16-teacher-authoring-and-curriculum-design.md`, attachments
 section) and the assessment spec. Functional rules remain in

@@ -22,7 +22,7 @@ These were listed in the original implementation plan as follow-ups. They are no
 
 | Requirement | Status | Note |
 | --- | --- | --- |
-| Real file uploads for submissions and learning materials | **Planned** | `next-cloudinary` is installed but no upload path is configured. Submissions are text plus an optional HTTP(S) link. |
+| Real file uploads for submissions and learning materials | **Teacher attachments implemented locally (2026-12-16, not deployed); student submission uploads still planned** | Teacher lesson/assessment attachments ship via Cloudinary signed uploads with quarantine scanning (FIL-01…06); student submissions remain text plus an optional HTTP(S) link. Production launch requires a configured malware scanner and rollout approval. |
 | Interactive quizzes with auto-scoring | **Planned** | Every assessment is teacher-graded. |
 | Notifications for upcoming or overdue work | **Planned** | No email or in-app notification system. |
 | Reopen or reconsider a finalized term | **Planned** | Finalized terms and snapshots are immutable. Reopening would require a new audited design. |
