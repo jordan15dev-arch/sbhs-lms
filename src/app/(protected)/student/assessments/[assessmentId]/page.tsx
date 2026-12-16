@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { AttachmentList } from "@/components/lms/student/attachment-list";
+import { listStudentAttachments } from "@/lib/lms/attachment-queries";
 import { ExamEligibilityPanel } from "@/components/lms/student/exam-eligibility-panel";
 import { StartExamForm } from "@/components/lms/student/start-exam-form";
 import { SubmissionForm } from "@/components/lms/student/submission-form";
@@ -89,6 +91,13 @@ export default async function StudentAssessmentPage({
     : assessment.dueAt
       ? "After the due date, work is marked late. Accepted until the term is finalized."
       : "Accepted until the term is finalized.";
+  // Exam attachments follow the same disclosure rule as the instructions
+  // body (EXM-02): designated exams reveal them only once eligible/started.
+  const showAttachments =
+    !data.eligibility || (!data.eligibility.reason && Boolean(submission));
+  const attachments = showAttachments
+    ? await listStudentAttachments({ kind: "assessment", id: assessmentId })
+    : [];
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
@@ -154,6 +163,16 @@ export default async function StudentAssessmentPage({
         <section aria-label="Instructions" className={panelClass}>
           <h2 className={sectionTitleClass}>Instructions</h2>
           <Markdown>{assessment.instructions}</Markdown>
+        </section>
+      ) : null}
+
+      {attachments.length > 0 ? (
+        <section aria-label="Attachments" className={panelClass}>
+          <div className="flex flex-col gap-1.5">
+            <h2 className={sectionTitleClass}>Attachments</h2>
+            <p className={sectionDescClass}>Files your teacher attached to this assessment.</p>
+          </div>
+          <AttachmentList attachments={attachments} />
         </section>
       ) : null}
 

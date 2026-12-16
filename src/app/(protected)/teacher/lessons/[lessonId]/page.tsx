@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { AttachmentManager } from "@/components/lms/teacher/attachment-manager";
+import { attachmentsEnabled } from "@/lib/lms/attachment-provider";
 import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
 import { LessonForm } from "@/components/lms/teacher/lesson-form";
 import { SignGradeTile } from "@/components/sign/grade-tile";
@@ -127,6 +129,21 @@ export default async function TeacherLessonPage({
           )}
         </section>
       </div>
+
+      <section className={signPanelClass} aria-label="Attachments">
+        <div className="flex flex-col gap-1.5">
+          <h2 className={signSectionTitleClass}>Attachments</h2>
+          <p className={signSectionDescClass}>
+            Files students can download with this lesson, after a malware scan.
+          </p>
+        </div>
+        <AttachmentManager
+          ownerKind="lesson"
+          ownerId={lesson.id}
+          attachments={data.attachments}
+          canMutate={attachmentsEnabled() && !readOnly}
+        />
+      </section>
 
       <section className={signPanelClass} aria-label="Lesson assessments">
         <div className="flex flex-col gap-1.5">

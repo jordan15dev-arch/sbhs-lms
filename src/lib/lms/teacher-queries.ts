@@ -15,6 +15,7 @@ import type { Weights } from "./grades";
 import { lockSubjectAccess } from "./term-write";
 import { requireSubjectManager } from "./access";
 import { hasAnyRole } from "../roles";
+import { listManagerAttachments, type AttachmentView } from "./attachment-queries";
 
 export type TeacherSubjectCard = {
   id: string;
@@ -602,6 +603,7 @@ export async function getTeacherModulePage(
 }
 
 export type TeacherLessonPage = {
+  attachments: AttachmentView[];
   subject: { id: string; title: string; gradeLevel: GradeLevelValue };
   module: { id: string; title: string; term: TermValue };
   lesson: {
@@ -650,6 +652,7 @@ export async function getTeacherLessonPage(
   );
 
   return {
+    attachments: await listManagerAttachments({ kind: "lesson", id: lesson.id }),
     subject: lesson.module.subject,
     module: {
       id: lesson.module.id,
@@ -684,6 +687,7 @@ export type TeacherSubmissionRow = {
 };
 
 export type TeacherAssessmentPage = {
+  attachments: AttachmentView[];
   subject: { id: string; title: string; gradeLevel: GradeLevelValue };
   term: TermValue;
   subjectTerm: SubjectTermRow;
@@ -793,6 +797,7 @@ export async function getTeacherAssessmentPage(
   );
 
   return {
+    attachments: await listManagerAttachments({ kind: "assessment", id: assessmentId }),
     subject: assessment.subjectTerm.subject,
     term: assessment.subjectTerm.term,
     subjectTerm: {

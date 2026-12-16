@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 
 import { AssessmentList } from "@/components/lms/student/assessment-list";
+import { AttachmentList } from "@/components/lms/student/attachment-list";
+import { listStudentAttachments } from "@/lib/lms/attachment-queries";
 import { MarkReadButton } from "@/components/lms/student/mark-read-button";
 import { Markdown } from "@/components/lms/markdown";
 import { gradeColor } from "@/components/dashboard/grade-color";
@@ -65,6 +67,7 @@ export default async function StudentLessonPage({
   }
 
   const now = new Date();
+  const attachments = await listStudentAttachments({ kind: "lesson", id: lessonId });
 
   return (
     <main id="main-content" className="flex flex-col gap-5">
@@ -172,6 +175,16 @@ export default async function StudentLessonPage({
           )}
         </div>
       </section>
+
+      {attachments.length > 0 ? (
+        <section aria-label="Attachments" className={panelClass}>
+          <div className="flex flex-col gap-1.5">
+            <h2 className={sectionTitleClass}>Attachments</h2>
+            <p className={sectionDescClass}>Files your teacher attached to this lesson.</p>
+          </div>
+          <AttachmentList attachments={attachments} />
+        </section>
+      ) : null}
 
       <section aria-label="Lesson assessments" className={panelClass}>
         <div className="flex flex-col gap-1.5">

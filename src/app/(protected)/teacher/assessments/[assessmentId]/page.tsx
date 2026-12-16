@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { AttachmentManager } from "@/components/lms/teacher/attachment-manager";
+import { attachmentsEnabled } from "@/lib/lms/attachment-provider";
 import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
 import { SubmissionsTable } from "@/components/lms/teacher/submissions-table";
 import { SignGradeTile } from "@/components/sign/grade-tile";
@@ -167,6 +169,22 @@ export default async function TeacherAssessmentPage({
           ))}
         </section>
       </div>
+
+      <section className={signPanelClass} aria-label="Attachments">
+        <div className="flex flex-col gap-1.5">
+          <h2 className={signSectionTitleClass}>Attachments</h2>
+          <p className={signSectionDescClass}>
+            Reference files for these instructions, downloadable by students
+            after a malware scan.
+          </p>
+        </div>
+        <AttachmentManager
+          ownerKind="assessment"
+          ownerId={assessment.id}
+          attachments={data.attachments}
+          canMutate={attachmentsEnabled() && !readOnly}
+        />
+      </section>
 
       <section className={signPanelClass} aria-label="Submissions">
         <div className="flex flex-col gap-1.5">
