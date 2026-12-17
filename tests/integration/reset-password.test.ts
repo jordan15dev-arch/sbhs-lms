@@ -6,7 +6,7 @@ import "dotenv/config";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { memoryAdapter, type MemoryDB } from "better-auth/adapters/memory";
 
-import { auth, emailAndPassword } from "@/server/auth/auth";
+import { auth, createEmailAndPassword } from "@/server/auth/auth";
 
 /** Base URL of the in-memory instance under test. */
 const BASE_URL = "http://localhost:3000";
@@ -43,12 +43,20 @@ type LogCapture = {
  */
 function installMailMock(): MailMock {
   const original = globalThis.fetch;
+  const originalKey = process.env.RESEND_API_KEY;
+  const originalFrom = process.env.EMAIL_FROM;
+  process.env.RESEND_API_KEY = "test-only-resend-key";
+  process.env.EMAIL_FROM = "SBHS LMS <no-reply@example.test>";
   const mock: MailMock = {
     sends: [],
     attempts: [],
     failNextSend: false,
     restore: () => {
       globalThis.fetch = original;
+      if (originalKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = originalKey;
+      if (originalFrom === undefined) delete process.env.EMAIL_FROM;
+      else process.env.EMAIL_FROM = originalFrom;
     },
   };
 
@@ -112,10 +120,9 @@ function captureLogs(): LogCapture {
     }
   };
 
-  methods.forEach((method, index) => {
+  methods.forEach((method) => {
     console[method] = (...args: unknown[]) => {
       lines.push(args.map(stringify).join(" "));
-      originals[index](...args);
     };
   });
 
@@ -129,21 +136,8 @@ function captureLogs(): LogCapture {
   };
 }
 
-/** Poll `read` until it yields a value, or fail after 10 seconds. */
-async function waitFor<T>(read: () => T | undefined, what: string): Promise<T> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const value = read();
-    if (value !== undefined) return value;
-    if (Date.now() >= deadline) {
-      throw new Error(`Timed out waiting for ${what}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-}
-
 /** Build a Better Auth instance backed by an in-memory database. */
-function createTestAuth() {
+function createTestAuth(verifyEmail = false) {
   // The memory adapter creates tables on insert but expects them to exist for
   // reads, so seed the core models up front.
   const db: MemoryDB = {
@@ -152,12 +146,18 @@ function createTestAuth() {
     account: [],
     verification: [],
   };
+  const tasks: (() => Promise<void>)[] = [];
   const instance = betterAuth({
     baseURL: BASE_URL,
     database: memoryAdapter(db),
-    emailAndPassword,
+    emailAndPassword: createEmailAndPassword((send) => tasks.push(send)),
+    emailVerification: verifyEmail ? auth.options.emailVerification : undefined,
   });
-  return { db, instance };
+  async function finishResponse() {
+    assert.equal(tasks.length, 1, "the reset request must schedule one delivery");
+    await tasks.shift()!();
+  }
+  return { db, instance, finishResponse };
 }
 
 /** Pull the one-time token Better Auth stored for the pending reset. */
@@ -174,7 +174,7 @@ function assertNoSecretsLogged(lines: string[], secrets: Array<string | undefine
     for (const line of lines) {
       assert.ok(
         !line.includes(secret),
-        `a log line leaked a secret (${line.slice(0, 120)}…)`,
+        "a log line contained sensitive email data",
       );
     }
   }
@@ -187,12 +187,12 @@ test("password reset is wired into the Better Auth server config", () => {
   assert.equal(options.emailAndPassword?.enabled, true);
 });
 
-test("complete password-reset flow: email sent, link honoured, password changed", async () => {
+test("emailed verification unlocks sign-in and the reset link changes the password", async () => {
   const mail = installMailMock();
   const logs = captureLogs();
 
   try {
-    const { db, instance } = createTestAuth();
+    const { instance, finishResponse } = createTestAuth(true);
     const email = "student@example.com";
     const oldPassword = "OldPassw0rd!23";
     const newPassword = "N3wPassw0rd!45";
@@ -202,14 +202,26 @@ test("complete password-reset flow: email sent, link honoured, password changed"
     });
     await assert.rejects(instance.api.signInEmail({ body: { email, password: oldPassword } }),
       /email not verified/i);
-    db.user[0].emailVerified = true;
+    const verification = mail.sends.find((message) => message.subject === "Verify your SBHS LMS email");
+    assert.ok(verification);
+    assert.equal(verification.to, email);
+    assert.equal(verification.from, process.env.EMAIL_FROM);
+    const verificationUrl = new URL(verification.text.split("\n\n")[1]);
+    assert.equal(verificationUrl.origin, BASE_URL);
+    assert.equal(verificationUrl.pathname, "/api/auth/verify-email");
+    const verified = await instance.handler(new Request(verificationUrl));
+    assert.ok(verified.ok || verified.status === 302, "emailed verification URL should be accepted");
+    const signIn = await instance.api.signInEmail({ body: { email, password: oldPassword } });
+    assert.equal(signIn.user.emailVerified, true);
 
     await instance.api.requestPasswordReset({
       body: { email, redirectTo: `${BASE_URL}/auth/reset-password` },
     });
 
-    // The mail goes out in the background, so poll for it.
-    const sent = await waitFor(() => mail.sends[0], "the reset email");
+    assert.ok(!mail.attempts.some((message) => message.subject.startsWith("Reset ")));
+    await finishResponse();
+    const sent = mail.sends.find((message) => message.subject.startsWith("Reset "));
+    assert.ok(sent, "scheduled work must finish the reset email delivery");
 
     assert.equal(sent.from, process.env.EMAIL_FROM);
     assert.equal(sent.to, email);
@@ -224,7 +236,7 @@ test("complete password-reset flow: email sent, link honoured, password changed"
     assert.ok(url, "plain-text part must contain the reset URL");
     assert.ok(
       url.startsWith(`${BASE_URL}/api/auth/reset-password/`),
-      `unexpected reset URL: ${url}`,
+      "unexpected reset URL origin or route",
     );
     assert.ok(sent.html.includes(url), "HTML part must link to the same URL");
 
@@ -269,7 +281,7 @@ test("a provider failure is logged without the reset token or API key", async ()
   const logs = captureLogs();
 
   try {
-    const { db, instance } = createTestAuth();
+    const { db, instance, finishResponse } = createTestAuth();
     const email = "leaky@example.com";
 
     await instance.api.signUpEmail({
@@ -278,22 +290,19 @@ test("a provider failure is logged without the reset token or API key", async ()
 
     mail.failNextSend = true;
     await instance.api.requestPasswordReset({ body: { email } });
+    await finishResponse();
 
-    const failure = await waitFor(
-      () => logs.lines.find((line) => line.includes("Password reset email failed")),
-      "the failure log line",
-    );
-    const attempted = await waitFor(
-      () => mail.attempts[0],
-      "the attempted send",
-    );
+    const failure = logs.lines.find((line) => line.includes("Password reset email failed"));
+    assert.ok(failure);
+    const attempted = mail.attempts[0];
+    assert.ok(attempted);
 
     const url = attempted.text.split("Reset your password: ")[1]?.split("\n")[0];
     assert.ok(url, "plain-text part must contain the reset URL");
     const token = findResetToken(db);
 
     // The provider echoed the payload back; the log line must not carry it.
-    assert.ok(failure.includes("[redacted]"), failure);
+    assert.ok(!failure.includes(email), "recipient must not be logged");
     assertNoSecretsLogged(logs.lines, [
       url,
       token,
@@ -308,11 +317,10 @@ test("a provider failure is logged without the reset token or API key", async ()
 test("a missing RESEND_API_KEY is reported instead of breaking the flow", async () => {
   const mail = installMailMock();
   const logs = captureLogs();
-  const savedKey = process.env.RESEND_API_KEY;
   delete process.env.RESEND_API_KEY;
 
   try {
-    const { instance } = createTestAuth();
+    const { instance, finishResponse } = createTestAuth();
     const email = "nokey@example.com";
 
     await instance.api.signUpEmail({
@@ -321,16 +329,14 @@ test("a missing RESEND_API_KEY is reported instead of breaking the flow", async 
 
     // The endpoint still answers — the user simply gets no email.
     await instance.api.requestPasswordReset({ body: { email } });
+    await finishResponse();
 
-    const report = await waitFor(
-      () => logs.lines.find((line) => line.includes("RESEND_API_KEY")),
-      "the configuration report",
-    );
+    const report = logs.lines.find((line) => line.includes("RESEND_API_KEY"));
+    assert.ok(report);
 
     assert.equal(mail.sends.length, 0);
     assert.ok(report.includes("not sent"), report);
   } finally {
-    if (savedKey !== undefined) process.env.RESEND_API_KEY = savedKey;
     mail.restore();
     logs.restore();
   }

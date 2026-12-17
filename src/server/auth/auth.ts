@@ -9,6 +9,7 @@ import {
   username,
 } from "better-auth/plugins";
 import { createElement } from "react";
+import { after } from "next/server";
 import { render } from "react-email";
 import { Resend } from "resend";
 import { ResetPasswordEmail } from "@/components/auth/email/reset-password";
@@ -20,26 +21,6 @@ const EMAIL_APP_NAME = "SBHS LMS";
 
 /** Password-reset link lifetime in seconds (Better Auth's default: 1 hour). */
 const RESET_PASSWORD_TOKEN_EXPIRES_IN = 60 * 60;
-
-/**
- * Rewrite any occurrence of `secrets` inside `message` before it is logged.
- *
- * The reset URL and the one-time token it carries, plus the Resend API key,
- * must never reach a log line — this is the single choke point that guarantees
- * that, whatever the underlying error happens to contain.
- */
-function redactLogMessage(
-  message: string,
-  secrets: Array<string | undefined>,
-): string {
-  let redacted = message;
-  for (const secret of secrets) {
-    if (secret) {
-      redacted = redacted.split(secret).join("[redacted]");
-    }
-  }
-  return redacted;
-}
 
 /** Plain-text alternative for the password-reset email. */
 function passwordResetText(email: string, url: string): string {
@@ -58,23 +39,18 @@ function passwordResetText(email: string, url: string): string {
 /**
  * Deliver the password-reset email through Resend.
  *
- * Never rejects: Better Auth runs this outside the request path and logs a
- * rejection as-is, and the message handed to us embeds the one-time reset
- * token. A missing configuration, a template render failure and a transport
- * failure all collapse into one log line with the API key, the reset URL and
- * the token redacted.
+ * Failures produce diagnostics without logging provider responses, which
+ * can contain the entire email, including its one-time link.
  *
- * @param data - Better Auth's `user`, the generated `url` and its `token`
- * @returns Resolves once the outcome has been logged; never rejects
+ * @param data - Better Auth's `user` and generated `url`
+ * @returns Resolves after delivery or a sanitized failure report
  */
 async function sendPasswordResetEmail({
   user,
   url,
-  token,
 }: {
   user: { email: string };
   url: string;
-  token: string;
 }): Promise<void> {
   try {
     // Read per send rather than at module load so a missing or rotated key is
@@ -108,44 +84,27 @@ async function sendPasswordResetEmail({
     });
 
     if (error) {
-      throw new Error(`${error.name}: ${error.message}`);
+      console.error("[auth] Password reset email failed: Resend rejected the send.");
     }
-  } catch (error) {
-    const detail =
-      error instanceof Error
-        ? `${error.name}: ${error.message}`
-        : "unknown error";
-    console.error(
-      `[auth] Password reset email failed: ${redactLogMessage(detail, [
-        url,
-        token,
-        process.env.RESEND_API_KEY,
-      ])}`,
-    );
+  } catch {
+    console.error("[auth] Password reset email failed: template or transport error.");
   }
 }
 
-/**
- * Email/password options for the Better Auth server instance.
- *
- * Exported so tests can attach this exact wiring to an in-memory instance and
- * exercise the password-reset flow end to end without a database.
- */
-export const emailAndPassword: NonNullable<
-  BetterAuthOptions["emailAndPassword"]
-> = {
-  enabled: true,
-  requireEmailVerification: true,
-  resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_EXPIRES_IN,
-  sendResetPassword: async ({ user, url, token }) => {
-    // Deliberately not awaited. Better Auth answers the request identically
-    // either way, so keeping the mail provider off the request path stops the
-    // response time from revealing whether the account exists. The task is
-    // fully handled inside, so it never rejects and Better Auth's background
-    // task logger never sees — let alone prints — the reset URL.
-    void sendPasswordResetEmail({ user, url, token });
-  },
-};
+export function createEmailAndPassword(
+  schedule: (send: () => Promise<void>) => void,
+): NonNullable<BetterAuthOptions["emailAndPassword"]> {
+  return {
+    enabled: true,
+    requireEmailVerification: true,
+    resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_EXPIRES_IN,
+    async sendResetPassword(data) {
+      // Keep delivery alive after the generic response, without making
+      // request latency depend on whether this address has an account.
+      schedule(() => sendPasswordResetEmail(data));
+    },
+  };
+}
 
 async function sendAccountLink(email: string, subject: string, url: string) {
   const from = process.env.EMAIL_FROM;
@@ -171,7 +130,7 @@ export const auth = betterAuth({
     // admin-audit-plugin run their writes + audit insert in one transaction.
     transaction: true,
   }),
-  emailAndPassword,
+  emailAndPassword: createEmailAndPassword(after),
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,

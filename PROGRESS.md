@@ -10,6 +10,15 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-18 — Resend diagnosis and account-email repair (local, not deployed)
+
+- **Domain and DNS:** `sbhslms.online` matches the configured local sender and documented production alias. It resolved with Vercel nameservers, a Resend DKIM record, and SPF and MX records at `send.sbhslms.online`. No `_dmarc` TXT record was returned. `sbshlms.online` did not resolve and was not found in tracked configuration. No DNS changes were made.
+- **Sender and configuration:** Resend accepted the local key and sender for both its delivery simulator and an authorized real mailbox. The domain-list API returned `restricted_api_key`: sending is verified, but the dashboard verification status could not be read with this key. Vercel production metadata includes `RESEND_API_KEY`, `EMAIL_FROM`, and `BETTER_AUTH_URL`; their values were not decrypted or compared. The local auth origin is localhost.
+- **Account workflows:** A disposable in-memory Better Auth account generated two real emails. Both were accepted by Resend (HTTP 200), and the owner confirmed both arrived in the inbox. The verification link unlocked sign-in; the reset link allowed a new password and the old password was refused. Links were exercised against the disposable instance, not production. No mailbox address, credential, or action link is recorded here.
+- **Repair:** `src/server/auth/auth.ts` previously detached password-reset delivery with `void`, so the request could finish without the platform retaining the send. The reset handler now registers the delivery promise through Next.js `after()` while keeping the response independent of delivery time. Failure logs omit provider bodies, recipient addresses and links. This fixes a lifecycle defect; no particular production delivery failure was attributed to it.
+- **Regression evidence:** `tests/integration/reset-password.test.ts` now verifies the emailed verification link rather than manually marking the account verified, and checks that deferred reset delivery completes, including missing-key and rejected-send behavior. Full unit/integration suite passed (73 tests); the grading browser regression from `fb4e940` passed on disposable PostgreSQL (1/1). TypeScript and scoped ESLint passed.
+- **Remaining:** Production runtime delivery and exact production values are unverified. The code repair requires a separately approved deployment to take effect there. No production data, settings, DNS, or deployment were changed.
+
 ### 2026-12-18 — Teacher grading workflow verified in the browser
 
 Closed the browser coverage gap recorded in the December 16 Teacher Assessment and Grading plan. `tests/browser/teacher-grading.spec.ts` creates a disposable activity for an approved enrollment. In separate authenticated browser contexts, the student confirms an answer, the assigned approved teacher reads that answer and saves a score and feedback, and the student signs in again. The test checks **87 / 100 (87%)** and the exact feedback both before and after reload. Only fixture setup and cleanup use SQL; submission and grading use the application forms.
