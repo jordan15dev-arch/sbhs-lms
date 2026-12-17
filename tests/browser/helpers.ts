@@ -10,10 +10,20 @@ import { PHASE5_BASE_URL, PHASE5_EMAILS, loadPhase5Runtime } from "./env-shared"
  */
 export async function apiSignIn(context: BrowserContext, email: string) {
   const runtime = loadPhase5Runtime();
-  const response = await context.request.post(`${PHASE5_BASE_URL}/api/auth/sign-in/email`, {
+  const signIn = () => context.request.post(`${PHASE5_BASE_URL}/api/auth/sign-in/email`, {
     data: { email, password: runtime.password },
     headers: { origin: PHASE5_BASE_URL },
   });
+  let response = await signIn();
+  // Multi-session workflows share the same localhost sign-in quota. Honor
+  // Better Auth's cooldown once; surface any persistent or unrelated failure.
+  if (response.status() === 429) {
+    const seconds = Number(response.headers()["x-retry-after"]);
+    if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 60) {
+      await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
+      response = await signIn();
+    }
+  }
   expect(response.status(), `API sign-in for ${email}`).toBe(200);
 }
 
