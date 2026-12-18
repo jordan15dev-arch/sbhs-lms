@@ -1,6 +1,6 @@
 # Thesis demonstration dataset (SBHS LMS)
 
-Last prepared: **2026-12-19**. Status: **disposable-verified; NOT executed against production.** Final destination is the live thesis-demo production database behind `sbhslms.online` (identified 2026-12-18; see `PROGRESS.md`). Production execution requires explicit owner approval (plan at the bottom of this document).
+Last prepared: **2026-12-19**. Status: **executed on production 2026-12-19 with explicit owner approval; 42/42 production checks and 7/7 live sign-ins verified.** Destination: the live thesis-demo production database behind `sbhslms.online` (identified 2026-12-18; see `PROGRESS.md`). Repeat executions remain idempotent/preserve-first (plan at the bottom of this document).
 
 ## Purpose
 
@@ -73,7 +73,7 @@ Disposable PG 18 cluster (loopback, `sbhs_demo_test`), `prisma migrate deploy`, 
 7. Sign in as **Bea (S5)** — graded examination 87/100 with feedback; performance/results views across Mathematics/Science.
 8. Close in the Teacher view on Science/English to show the same structure in other subjects/terms (Finals examination shows "Exam not open yet").
 
-## Production execution plan (requires explicit owner approval — not yet executed)
+## Production execution plan (executed 2026-12-19 after owner approval; retained for repeat runs and rollback)
 
 1. **Pre-flight:** confirm the target fingerprint (host/database/counts) via `--dry-run` against the production `DATABASE_URL`; confirm the intended dataset is still the thesis-demo DB (Dec 18 identification). Take a fresh verified backup of that database first (custom-format dump + SHA-256, outside the repo), as with previous production changes.
 2. **Execute:** `SBHS_DEMO_SEED_CONFIRM=YES-PRODUCTION … npx tsx scripts/seed-thesis-demo.ts --execute --production` with `DEMO_CREDENTIALS_FILE` pointing at the private file and `DATABASE_URL` set explicitly to the production target. Existing production records are preserved by the upsert rules above; expect new demo subjects if same-title subjects exist under another teacher.
