@@ -179,6 +179,23 @@ alerts) — see FIL-03/FIL-04 limitations below.
 | Policy | 20/20/30/30 are software defaults, not school-approved weights. |
 | Historical records | Grades finalized before the hardening were not audited or repaired. |
 
+## 7A. Proposed adviser revisions (2026-12-20, not implemented)
+
+The thesis adviser requested three changes that are **proposed, not current
+behavior**. The requirements above (notably CUR-01/CUR-05's 18-modules-per-term
+structure and §7's no-sections limitation) remain in force until the owner
+approves the proposals and implementation lands:
+
+| Proposal | Document |
+| --- | --- |
+| 18 modules per subject divided 6/6/6 across terms; eligibility/completion re-denominated (36/term max) | [2026-12-20-module-distribution-and-exam-eligibility.md](2026-12-20-module-distribution-and-exam-eligibility.md) |
+| Administrator-managed sections with membership history and audit | [2026-12-20-section-management.md](2026-12-20-section-management.md) |
+| Teacher Students page (unique-student roster + detail, read-only) | [2026-12-20-teacher-students.md](2026-12-20-teacher-students.md) |
+| Schema + non-destructive data migration (demo rebuilt; sparse subjects re-termed; started/finalized grandfathered) | [2026-12-20-database-schema-and-migration-plan.md](2026-12-20-database-schema-and-migration-plan.md) |
+| Role/permission deltas | [2026-12-20-role-and-permission-matrix.md](2026-12-20-role-and-permission-matrix.md) |
+| Phased roadmap (Phases 0–5) with gates, affected files, tests, commit checkpoints | [2026-12-20-adviser-revisions-implementation-roadmap.md](../superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md) |
+| Demo dataset revision (appendix, not executed) | [thesis-demo-dataset.md](../deployment/thesis-demo-dataset.md) |
+
 ## 8. Traceability summary
 
 - Pure rules and integration: `tests/unit/assessment-status.test.ts`, `tests/unit/grades.test.ts`, `tests/unit/terms.test.ts`, `tests/integration/reset-password.test.ts`, `tests/integration/access-review.test.ts`, `tests/integration/submission-integrity.test.ts`, `tests/unit/attachment-scan.test.ts`, `tests/integration/attachment-write.test.ts` (73 tests in the combined `npm test` run recorded 2026-12-16 after attachments).

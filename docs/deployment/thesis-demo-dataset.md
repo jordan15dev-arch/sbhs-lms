@@ -89,3 +89,53 @@ Disposable PG 18 cluster (loopback, `sbhs_demo_test`), `prisma migrate deploy`, 
 - Sample text is fictional, templated-per-topic material (no real student data, no external assets, no attachments).
 - Term finalization is intentionally not used; S5's "performance tracking" is the computed view over graded submissions (a `TermGrade` snapshot would freeze the demo term).
 - Re-runs never overwrite existing progress/submissions — to reset a scenario, delete that demo student's rows manually (or re-seed into a fresh database).
+
+## Appendix — Proposed revision under the adviser module distribution (2026-12-20, NOT executed)
+
+> Status: **Proposed.** The structure, scenarios, and verification results
+> above are the executed 2026-12-19 history and remain the production
+> reality until a separately approved execution. This appendix proposes the
+> demo-dataset revision companion to
+> [`2026-12-20-module-distribution-and-exam-eligibility.md`](../specifications/2026-12-20-module-distribution-and-exam-eligibility.md)
+> and the [migration plan](../specifications/2026-12-20-database-schema-and-migration-plan.md) §4.
+> Demo records are identified by the demo teacher account /
+> `@thesis-demo.sbhslms.online` emails, never by subject title alone.
+
+**Revised structure (per demo subject):** 18 modules in total (not 54) —
+Preliminary positions 1–6, Midterm 7–12, Finals 13–18 — built by slicing
+each subject's existing 18-topic list across the terms instead of repeating
+18 topics per term. Six published+required slots per module ⇒ 36 required
+components per term; one TERM examination per term and `curriculumReadyAt`
+as today; weights remain the schema defaults (no policy invented).
+
+**Remapped scenarios (Mathematics PRELIM unless noted; denominators /36):**
+
+| Student | Progress | Examination state |
+| --- | --- | --- |
+| S1 Sofia | Enrolled, 0/36 | Locked "(0/36 completed)" |
+| S2 Miguel | Math PRELIM 15/36 (modules 1–2 graded complete, module 3 lessons only); Science PRELIM module 1 complete | Locked "(15/36 completed)" |
+| S3 Lia | Math PRELIM 36/36 graded; Science PRELIM modules 1–6 complete (the whole term) | Eligible, "Ready to start", no submission |
+| S4 Carlo | Math PRELIM 36/36 graded | Exam SUBMITTED, ungraded |
+| S5 Bea | Math PRELIM 36/36 graded + exam GRADED 87/100; Science PRELIM 1–6 + MIDTERM modules 7–9 complete | Confirmed-attempt lock; `examStartedAt` stamped from first turned-in exam |
+
+**Sections (proposed demo data):** two Grade 10 demo sections for
+SY2026-2027 (e.g. one named for a heroine/hero, split across S2–S5), with
+S1 left unassigned to demonstrate the "No section assigned" state — final
+names/split at execution approval. Assignments are seed writes through the
+same audited domain path the app will use; accounts/approvals
+(`TEACHER_APPROVED` ×1, `ENROLLMENT_APPROVED` ×15) are unchanged by upsert.
+
+**Execution sketch (each step gated; see migration plan §6):** revise the
+seed on a branch → disposable PG18 rehearsal (migrate deploy → execute ×2
+idempotent → adapted `--verify-only`: 18 modules/subject, 36 required/term,
+scenario counts /36, section checks; snapshot-hash rerun stability as in
+the 2026-12-19 verification) → fresh verified production backup →
+owner-approved FK-safe removal of the three demo subjects only (runbook
+order above; accounts preserved) → `--execute --production` with confirm
+env → `--verify-only` + non-demo preservation check → live sign-ins.
+Rollback: pre-revision backup restore (runbook) — never a partial undo.
+
+**Preservation boundary:** removing demo subjects deletes demo-owned
+curriculum/progress/submission rows, which is acceptable only for these
+demo records and only under the approval above. Non-demo subjects, users,
+enrollments, and audit history are never touched by the demo revision.

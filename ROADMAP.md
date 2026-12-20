@@ -16,6 +16,23 @@ Status labels used here and in the specification:
 | **Next — learning workflow** | Term tabs, ordered modules, lessons, and term exams exist. The schema does not enforce 18 modules or identify the six component types. Each term tracks modules 1–18 using the components in `AGENTS.md`. Exam access checks completion, enrollment, schedule, and remaining attempts on open and submit, explaining any lock. | **Implemented and automatically verified; deployed.** Position bounds, six typed component slots, readiness revisions, completion tracking, exam gating and a durable start marker exist. | 51/51 PostgreSQL subtests include the legacy migration fixture, slot constraints, stale readiness, schedule bounds, concurrent starts, marker rollback and inclusive instants. Remaining operational work: designate Grade 10 subjects, create 18 modules per term and map all six slots before confirming readiness. Content exists only for the seeded Science 10 demo. |
 | **Next — performance** | Provisional grades and final snapshots exist; default weights do not establish school policy. Grade breakdowns and reports reconcile to approved weights and stored results. Pending work, graded zeroes, completion, and released grades remain distinct. | **Not started (Priority 5).** | No reporting or reconciliation feature exists. Software defaults are 20% activities, 20% quizzes, 30% assignments, 30% exam; they are **not school-approved policy**. No DepEd transmutation or report-card generation is implemented. |
 
+## Proposed adviser revisions (2026-12-20 — planned, not implemented)
+
+At the thesis adviser's request, three revisions are specified as proposals (owner approval pending; design in the linked documents, phased execution in the roadmap's Phases 0–5):
+
+| Proposal | Status | Note |
+| --- | --- | --- |
+| 18 modules per subject divided across terms (Preliminary 1–6, Midterm 7–12, Finals 13–18), one exam per term | **Proposed** | Would amend CUR-01/CUR-05; demo dataset rebuilt to /36-per-term scenarios; sparse non-demo subjects re-termed in place; started/finalized subjects grandfathered. See [module distribution spec](docs/specifications/2026-12-20-module-distribution-and-exam-eligibility.md) + [migration plan](docs/specifications/2026-12-20-database-schema-and-migration-plan.md). |
+| Student sections (admin-managed, per academic year, membership history + audit) | **Proposed** | New `Section`/`StudentSectionMembership`; independent of enrollment approval (ACC-04 unchanged). See [section management spec](docs/specifications/2026-12-20-section-management.md). |
+| Teacher Students page (dedicated roster + per-student progress/grades/eligibility, read-only) | **Proposed** | `/teacher/students` + detail, unique students scoped to owned subjects; grading stays on existing pages. See [Teacher Students spec](docs/specifications/2026-12-20-teacher-students.md). |
+
+Full proposal set (incl. permission matrix and regression/acceptance matrix):
+[docs/README.md](docs/README.md#proposed-documents-2026-12-20-adviser-revisions--not-implemented) ·
+[roadmap](docs/superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md).
+Until approved and implemented, the existing criteria below and
+`academic-workflows.md` govern; the "Class sections…" deferred row remains in
+force as current status.
+
 ## Deferred requirements
 
 These were listed in the original implementation plan as follow-ups. They are not implemented; none should be described as complete.

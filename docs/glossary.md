@@ -52,3 +52,12 @@ per term. Decisions behind contested terms live in
 | **Published / required** | Curriculum flags: completion and exam eligibility count only work that is both. See `CUR-03`. |
 | **Finalized term** | A term locked by atomic finalization; its `TermGrade` snapshots are immutable and never backfilled for late enrollees. See `GRD-04`/`GRD-05`. |
 | **Completion ≠ grade** | Lesson reads + confirmed submissions track learning separately from scores. See `CUR-07`. |
+
+## Proposed terms (2026-12-20 adviser revisions, not yet canonical)
+
+| Term | Meaning | Avoid |
+| --- | --- | --- |
+| **Section** *(proposed)* | A homeroom grouping for one `gradeLevel` + `academicYear` (e.g. Grade 10, SY2026-2027). Administrator-managed, archived not deleted. Membership grants no subject access. See [section management](specifications/2026-12-20-section-management.md). | "Class offering", "section-subject" (subjects are not section-scoped in the proposal) |
+| **Section membership** *(proposed)* | One student's assignment history to a section: at most one active (`endedAt IS NULL`); transfers end/start atomically and are audited. | "Enrollment" unqualified (that is the subject request — ACC-04) |
+| **Module distribution** *(proposed)* | 18 modules per subject split Preliminary 1–6 / Midterm 7–12 / Finals 13–18 (vs. today's 18 per term). | "18 modules per term" once the proposal is adopted |
+| **My students** *(proposed)* | Unique students with ≥1 enrollment (any status) in subjects a teacher owns — the Teacher Students page scope; distinct from the dashboard's "approved enrollments" row count. | "Enrollment count" for unique students |

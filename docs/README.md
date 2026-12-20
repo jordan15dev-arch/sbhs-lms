@@ -41,6 +41,20 @@ This directory is the entry point for current SBHS-LMS documentation. Start with
 | [glossary.md](glossary.md) | Canonical domain terms (roles, requests, decisions, audit, guardrails). | Current |
 | [decisions/0001-unified-admin-domain-model.md](decisions/0001-unified-admin-domain-model.md) | ADR 0001: unified admin scope, single role, one audited path, unified audit event, guarded delete, bootstrap/last-admin rules. Accepted; implemented 2026-12-10 (migrations applied to the configured DB; code deployment pending). | Accepted · Implemented |
 
+## Proposed documents (2026-12-20 adviser revisions — not implemented)
+
+These proposals do **not** describe current behavior. Until the owner approves them and the implementation phases land, the current documents above govern (notably `AGENTS.md`'s 18-modules-per-term rule and `academic-workflows.md` CUR-01/CUR-05).
+
+| Document | Owns | Status |
+| --- | --- | --- |
+| [specifications/2026-12-20-module-distribution-and-exam-eligibility.md](specifications/2026-12-20-module-distribution-and-exam-eligibility.md) | 18 modules per subject split 6/6/6 across terms; readiness, completion, eligibility, authoring deltas (MOD/ELG/AUTH). | Proposed |
+| [specifications/2026-12-20-section-management.md](specifications/2026-12-20-section-management.md) | Section CRUD/archive, academic-year association, membership history, transfers, audit (SEC). | Proposed |
+| [specifications/2026-12-20-teacher-students.md](specifications/2026-12-20-teacher-students.md) | Teacher Students roster + student detail pages (TST). | Proposed |
+| [specifications/2026-12-20-database-schema-and-migration-plan.md](specifications/2026-12-20-database-schema-and-migration-plan.md) | Schema deltas, subject classification (A–D), non-destructive data move, demo rebuild boundary, backup/rollback (MIG). | Proposed |
+| [specifications/2026-12-20-role-and-permission-matrix.md](specifications/2026-12-20-role-and-permission-matrix.md) | Permission deltas for sections/Students/module ranges (PRM). | Proposed |
+| [superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md](superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md) | Phased roadmap Phases 0–5, regression/acceptance matrix, risks, commit checkpoints. | Proposed |
+| [deployment/thesis-demo-dataset.md](deployment/thesis-demo-dataset.md) appendix | Demo dataset revision to the 6/6/6 structure (/36 scenarios, demo sections); not executed. | Proposed appendix |
+
 ## Status vocabulary
 
 Documentation distinguishes these labels:

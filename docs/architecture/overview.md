@@ -178,3 +178,29 @@ These guarantees are exercised by the PostgreSQL suite named in [operations.md](
 - No notification system.
 - The `admin` role is granted only through a trusted administrative path, not onboarding.
 - Software grading weights default to 20/20/30/30 and are not a school-approved policy.
+
+## 11. Proposed annex — adviser revisions (2026-12-20, not implemented)
+
+Nothing above changes until the owner approves the proposals and the phased
+implementation lands. The proposed structural deltas, for reviewers:
+
+- **Modules:** per-term ranges PRELIM 1–6 / MIDTERM 7–12 / FINALS 13–18
+  (`Module.term` + `position` suffice; only the `check_module_position`
+  trigger becomes term-aware). `curriculumProgress`/`configured` scope per
+  term already; denominators become 36/term max.
+- **Sections:** new `Section` + `StudentSectionMembership` (one active
+  membership per student via partial unique index; history preserved),
+  `User` gains a relation only; student↔section is independent of
+  `Enrollment` (section membership grants no subject access).
+- **Routes:** `/admin/sections` (admin writes, audited), `/teacher/students`
+  and `/teacher/students/[studentId]` (teacher-scoped reads; admin oversight
+  read-only) in the existing `DashboardShell` sign variant.
+- **Transactions:** new section writes follow the `admin-domain.ts` pattern
+  (actor re-read + row locks + `AuditEvent` in one transaction); term-write
+  locking for academic writes is unchanged.
+
+Details: [module distribution](../specifications/2026-12-20-module-distribution-and-exam-eligibility.md),
+[sections](../specifications/2026-12-20-section-management.md),
+[Teacher Students](../specifications/2026-12-20-teacher-students.md),
+[schema & migration](../specifications/2026-12-20-database-schema-and-migration-plan.md),
+[roadmap](../superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md).
