@@ -57,6 +57,7 @@
 - [ ] Owner records decisions on OD-MOD-1…4, OD-SEC-1…6, OD-TST-1…4, OD-MIG-1/2 in the specs (status flips Proposed → Approved per item approved).
 - [ ] Read-only inventory against the identified production DB (schema-profile check first): per subject — modules per term/position (collisions), `examStartedAt`, TERM-exam submissions, `finalizedAt`/`TermGrade` counts, progress/submission counts, demo-owned flag (demo teacher account/suffix). Classify A/B/C/D (migration plan §3.2).
 - [ ] Acceptance: owner's intended structure confirmed (esp. OD-MOD-4 universal ranges, OD-SEC-1 Grade-10-only); inventory shows zero Category A subjects with started/finalized terms, or they are reclassified C.
+- [x] **M0 executed 2026-12-20** (owner-approved, read-only): identity reconfirmed (14/14 migrations, Dec-18 fingerprint); classification **A:** Math/Filipino/Science (zero moves needed), **B:** Mathematics 10/Science 10, **B\*:** English 10 (demo-created, reassigned to non-demo teacher — new **OD-M0-1** in the migration plan §3.4, required before Phase 4), **C/D:** none; fresh backup verified + isolated restore rehearsal passed on counts/hash (PGlite; stock-cluster `initdb` Device-Guard-blocked — see migration plan §3.4/§6). Details in PROGRESS.md 2026-12-20 entry. Phase 1 awaits separate owner approval.
 - [ ] Commit: `docs: adviser revisions proposal and Phase 0 inventory` (local only).
 
 ## Phase 1 — Module distribution core

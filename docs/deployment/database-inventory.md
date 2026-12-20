@@ -7,6 +7,20 @@ databases by schema profile, never by name alone. Incident record:
 `hardening-roadmap-2026-12-13.md`. Recovery playbook skill:
 `.agents/skills/database-recovery/SKILL.md`.
 
+## Addendum — 2026-12-20 (Phase 0 M0 re-identification)
+
+A read-only profile probe on 2026-12-20 reconfirmed the **intended
+production database** as the thesis-demo target identified 2026-12-18:
+PostgreSQL 17.2, schemas `ppg`+`public` only, 23 public tables, 9 enums
+(48 labels), **14/14 migrations finished** (through
+`20261216180000_attachment_demo_status`), User 12 / Subject 6 (post demo
+seed). That profile supersedes the DB1/DB2 mapping below for the local
+`DATABASE_URL` (which reached this database in the Dec-18/19 evidence and
+again in this probe); the Dec-15 entries below are retained as history and
+their `RECOVERY_DATABASE_URL` profile was **not** re-probed in M0. Fresh
+backup: `sbhs-backups/2026-12-20-phase0-m0/` (see PROGRESS.md). Rule
+unchanged: identify by schema profile, never by name alone.
+
 ## Databases
 
 ### 1. Current production — December 8 recovery DB (ACTIVE)

@@ -183,7 +183,48 @@ eligibility recompute over the new six-module terms; a student can become
 eligible or ineligible. No grade snapshot can exist for Category A
 (finalized terms are Category C), so no frozen grade is invalidated.
 
-### 3.4 What is *not* migrated
+### 3.4 Phase 0 inventory result (verified 2026-12-20, read-only)
+
+Identity reconfirmed by schema profile before any backup: PG 17.2,
+`ppg`+`public`, 23 public tables, 9 enums/48 labels, 14/14 migrations
+finished, User 12 / Subject 6 (the intended Dec-18 production fingerprint).
+
+| Subject | Class | Evidence | Expected data change at implementation |
+| --- | --- | --- | --- |
+| Mathematics 10 | **B** | Demo-teacher-owned; 54 modules (collisions ×3); PRELIM `examStartedAt` 2026-12-16T09:09:18Z, 2 exam submissions; 171 progress / 170 submissions | Rebuild from revised seed (Phase 4) |
+| Science 10 | **B** | Demo-teacher-owned; 54 modules; 52 progress / 51 submissions; not started | Rebuild from revised seed |
+| English 10 | **B\*** | Demo-seed-created 2026-12-18T09:10:37Z, 5 demo-admin `ENROLLMENT_APPROVED`, seed readiness instant — but `SUBJECT_TEACHER_REASSIGNED` ×1 to the non-demo teacher 2026-12-18T19:33:24Z; 54 colliding modules, 0 progress/submissions | **OD-M0-1 decision required before Phase 4** (see §3.2) |
+| Math | **A** | PRELIM positions 1–2 (already in new ranges); 1 MODULE QUIZ, 1 SUBMITTED submission, 1 UNSCANNED lesson attachment; JH-designated, not ready/started/finalized | **None** — verification only |
+| Filipino | **A** | PRELIM position 1; 1 TERM exam, 0 submissions | **None** |
+| Science | **A** | 0 modules/assessments; enrollments 1 APPROVED (non-demo) + 1 PENDING (demo student) | **None** |
+
+- **C: none** (0 finalized terms, 0 `TermGrade` rows). **D: none** — unless
+  English 10 is reclassified non-demo by OD-M0-1, in which case it is
+  colliding and Phase 4 halts for that subject.
+- Modules outside the new ranges: **108**, all in the three 54-module
+  demo-created subjects. Category A therefore needs **no module moves**,
+  no readiness clears (already null), and no eligibility re-denomination
+  for non-demo students (OD-MOD-3 moot in practice).
+- Demo boundary: 7 demo users; 3 demo-created subjects; **16** demo-student
+  enrollments (15 APPROVED + 1 PENDING in non-demo `Science`, which must
+  survive a demo rebuild). Non-demo preservation baseline: users 5,
+  subjects 4, approved enrollments 3, submissions 1, progress 0,
+  attachments 1.
+- **Students requiring section assignment:** 6 (5 demo + 1 non-demo), all
+  holding an APPROVED GRADE_10 enrollment; counts only recorded.
+- **Backup:** `../sbhs-backups/2026-12-20-phase0-m0/production-2026-12-20-phase0-m0.dump`
+  (162,489 bytes, SHA-256 `5D539440…021C`; `pg_restore --list` clean).
+  Isolated restore rehearsal passed on all key counts + module hash via
+  PGlite (stock PG18 cluster creation is blocked by Device Guard on this
+  host — `initdb.exe` denied direct and via cmd spawn); full
+  provider-extension restoration remains unverified (Dec-18 limitation)
+  and must be rehearsed on a compatible target before Phase 4 (§6).
+
+| ID | Decision | Options | Recommendation |
+| --- | --- | --- | --- |
+| **OD-M0-1** | English 10 boundary (demo-created, since reassigned to the non-demo teacher) | (a) Include by explicit subject id in demo rebuild scope (needs the current owner-teacher's subject to be removed/recreated — audited owner action); (b) reassign back to the demo teacher (audited `SUBJECT_TEACHER_REASSIGNED`), then treat as B; (c) grandfather as Category D legacy (colliding 54 modules stay; new authoring constrained by trigger) | **(b) then B**, or (a) if reassignment is unwanted — either needs explicit owner approval recorded before Phase 4; never delete it silently as "demo-owned" (it currently is not) |
+
+### 3.5 What is *not* migrated
 
 Categories B–D modules (and the position-19 legacy outlier class) keep
 their rows exactly. Application reads must tolerate them: `configured`

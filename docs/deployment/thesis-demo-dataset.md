@@ -139,3 +139,16 @@ Rollback: pre-revision backup restore (runbook) — never a partial undo.
 curriculum/progress/submission rows, which is acceptable only for these
 demo records and only under the approval above. Non-demo subjects, users,
 enrollments, and audit history are never touched by the demo revision.
+
+**Phase 0 boundary corrections (verified 2026-12-20, read-only):** the demo
+boundary is not exactly "subjects currently owned by the demo teacher":
+`English 10` was demo-seed-created (2026-12-18T09:10:37Z, five demo-admin
+enrollment approvals) but was **reassigned to the non-demo teacher the same
+day** (audited `SUBJECT_TEACHER_REASSIGNED`, 2026-12-18T19:33:24Z), so the
+revised seed's `(title, demo teacher)` matching would orphan/duplicate it.
+Also, demo-student enrollments total **16**: the 15 approved across the
+demo-created subjects plus one **PENDING enrollment in non-demo `Science`**
+by a demo student, which must survive any demo rebuild. Resolution of the
+English 10 scope is decision OD-M0-1 in the
+[migration plan](../specifications/2026-12-20-database-schema-and-migration-plan.md)
+(§3.4) — required before any Phase 4 rebuild execution.
