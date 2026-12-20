@@ -222,7 +222,7 @@ finished, User 12 / Subject 6 (the intended Dec-18 production fingerprint).
 
 | ID | Decision | Options | Recommendation |
 | --- | --- | --- | --- |
-| **OD-M0-1** | English 10 boundary (demo-created, since reassigned to the non-demo teacher) | (a) Include by explicit subject id in demo rebuild scope (needs the current owner-teacher's subject to be removed/recreated — audited owner action); (b) reassign back to the demo teacher (audited `SUBJECT_TEACHER_REASSIGNED`), then treat as B; (c) grandfather as Category D legacy (colliding 54 modules stay; new authoring constrained by trigger) | **(b) then B**, or (a) if reassignment is unwanted — either needs explicit owner approval recorded before Phase 4; never delete it silently as "demo-owned" (it currently is not) |
+| **OD-M0-1** | English 10 boundary (demo-created, since reassigned to the non-demo teacher) | (a) Include by explicit subject id in demo rebuild scope (needs the current owner-teacher's subject to be removed/recreated — audited owner action); (b) reassign back to the demo teacher (audited `SUBJECT_TEACHER_REASSIGNED`), then treat as B; (c) grandfather as Category D legacy (colliding 54 modules stay; new authoring constrained by trigger) | **Decision recorded 2026-12-20: (b)** — reassign back to the demo teacher, then rebuild as B in Phase 4. Execution-time owner approval is still required at Phase 4; never delete it silently as "demo-owned" (it currently is not) |
 
 ### 3.5 What is *not* migrated
 
