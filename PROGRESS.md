@@ -10,6 +10,36 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Controlled release resumed; candidate staged, provider recovery gate blocked
+
+Documentation checkpoint `52934b3` (PROGRESS only) sits on approved `8c2c24f`.
+Vercel automatic custom-domain assignment was disabled and re-verified; the
+live domain stayed on READY `5f310b7`. Pushed `52934b3`: Vercel staged
+production deployment `dpl_9dg9zuHHRqmDT6h5LsrmEzD17ecU` READY (git-main URL
+only, no custom domain), anonymous access redirects to Vercel Authentication,
+bypass health returned `{"ok":true}`, and no GitHub Actions run was created
+for the SHA. No migration ran during the build.
+
+Project pause requires interactive terminal confirmation, so maintenance was
+tested with All Deployments protection instead: anonymous domain requests
+redirected to SSO, candidate bypass worked, and PostgreSQL showed zero active
+writers. Fresh frozen backup `f8d7088-1797881174052`
+(2026-12-21T19:26:06Z, 165,212 bytes, dump SHA-256
+`7f8f6b380e33ef79d39fc858e4ad82be3c7b9eacc234d1567a8fdddf62cafce4`, encrypted
+SHA-256 `950bf154b4b65bf31ccd448809078308ca0fd77e387fc1943a8bf4852e7eeb1d`)
+was verified on C: and D:. Its public schema restored locally with matching
+counts, digests and structure; guarded rehearsal migrated the restored copy
+to 15 while preserving records. Production compared unchanged afterward.
+
+**Blocker:** Prisma Platform is unauthenticated (`postgres list`:
+`CLI.CREDENTIALS_REQUIRED`); the initiated browser sign-in was not completed.
+A provider-compatible restoration destination is therefore not established.
+Protection was reverted to Standard, live health returned 200, and production
+remains at 14 migrations. No promotion or reopening. Resume by completing
+Prisma authentication, then re-enable All Deployments protection, repeat the
+frozen backup/comparison if data drifted, verify provider restoration,
+migrate once, promote the staged candidate and smoke-test before reopening.
+
 ### 2026-12-22 — Read-only release preflight update for `8c2c24f`
 
 Authenticated Vercel CLI 69.6.1 now works. The production domain resolves
