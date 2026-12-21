@@ -3,9 +3,10 @@ import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
-import { reassignSubjectTeacher, setSubjectPublished } from "@/lib/lms/admin-domain";
+import { assertDeletable, reassignSubjectTeacher, setSubjectPublished } from "@/lib/lms/admin-domain";
 import {
   archiveGradeLevel,
+  archiveSection,
   assignOfferingToSection,
   createGradeLevel,
   createOfferingForSection,
@@ -34,11 +35,21 @@ test("populated grade migration preserves legacy identity and rolls back transac
       SELECT 's'||n,'Math','u',('GRADE_'||n)::"GradeLevel",now() FROM generate_series(7,10) n;
       INSERT INTO "Enrollment" (id,"studentId","subjectId","reviewStatus") VALUES ('e','u','s7','APPROVED');
       INSERT INTO "SubjectTerm" (id,"subjectId",term,"finalizedAt","updatedAt") VALUES ('past','s7','PRELIM',now(),now());
+      INSERT INTO "Module" (id,"subjectId",title,position) VALUES ('m','s7','First',1);
+      INSERT INTO "Lesson" (id,"moduleId",title,position) VALUES ('l','m','First lesson',1);
+      INSERT INTO "LessonProgress" (id,"enrollmentId","lessonId") VALUES ('lp','e','l');
+      INSERT INTO "Assessment" (id,"subjectTermId","moduleId",scope,type,title,"maxScore",position,"updatedAt")
+        VALUES ('work','past','m','MODULE','ACTIVITY','First activity',100,1,now());
+      INSERT INTO "Submission" (id,"assessmentId","studentId",content,status,score,feedback,"updatedAt")
+        VALUES ('sub','work','u','Original answer','GRADED',83,'Original feedback',now());
       INSERT INTO "TermGrade" (id,"studentId","subjectTermId","finalGrade",weights,"finalizedAt")
       VALUES ('snapshot','u','past',83,'{}',now());
     `);
-    const snapshot = async () => (await db.query('SELECT * FROM "TermGrade"')).rows;
+    const snapshot = async () => (await db.query(`SELECT row_to_json(g) AS grade, row_to_json(t) AS term,
+      row_to_json(s) AS submission, row_to_json(p) AS progress
+      FROM "TermGrade" g, "SubjectTerm" t, "Submission" s, "LessonProgress" p`)).rows;
     const before = await snapshot();
+    assert.equal(before.length, 1);
     const migration = await readFile(`prisma/migrations/${target}/migration.sql`, "utf8");
     await db.exec(`BEGIN;\n${migration}\nROLLBACK;`);
     assert.deepEqual((await db.query(`SELECT "gradeLevel" FROM "Subject" WHERE id='s7'`)).rows, [{ gradeLevel: "GRADE_7" }]);
@@ -50,6 +61,10 @@ test("populated grade migration preserves legacy identity and rolls back transac
     assert.deepEqual((await db.query(`SELECT id,"subjectId","reviewStatus",source,"sectionRequestId" FROM "Enrollment"`)).rows,
       [{ id: "e", subjectId: "s7", reviewStatus: "APPROVED", source: "LEGACY_INDIVIDUAL", sectionRequestId: null }]);
     assert.deepEqual(await snapshot(), before);
+    assert.deepEqual((await db.query(`SELECT (SELECT count(*) FROM "Section")::int AS sections,
+      (SELECT count(*) FROM "GradeSubjectTemplate")::int AS templates,
+      (SELECT count(*) FROM "StudentSectionMembership")::int AS memberships`)).rows,
+      [{ sections: 0, templates: 0, memberships: 0 }]);
   } finally {
     await db.close();
   }
@@ -58,7 +73,7 @@ test("populated grade migration preserves legacy identity and rolls back transac
 /**
  * Phase 2 backend: multi-grade structure (SEC-18/19/20), section-based
  * enrollment lifecycle (SEC-11…17, SEC-21 enroll-on-publish), provenance and
- * REVOKED semantics. Transaction-level only; admin/student UI is a later phase.
+ * REVOKED semantics. Browser coverage lives in tests/browser/sections.spec.ts.
  */
 test("section domain: grades, templates, provisioning, approval, transfer, reversal", async () => {
   const db = await PGlite.create();
@@ -99,10 +114,25 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
     await assert.rejects(setGradeTemplate(prisma, "a1", "grade_10", [math9Def.id]), /another grade/);
 
     // Section creation provisions template offerings (draft, teacher-less).
+    const auditCount = await prisma.auditEvent.count();
+    await db.exec(`ALTER TABLE "AuditEvent" ADD CONSTRAINT fail_provision CHECK (action <> 'SECTION_CREATED')`);
+    await assert.rejects(createSection(prisma, "a1", {
+      name: "Failed provisioning", gradeLevelId: "grade_10", academicYear: "2026-2027"
+    }), /fail_provision/);
+    assert.equal(await prisma.section.count(), 0);
+    assert.equal(await prisma.subject.count(), 0);
+    assert.equal(await prisma.auditEvent.count(), auditCount);
+    await db.exec(`ALTER TABLE "AuditEvent" DROP CONSTRAINT fail_provision`);
     const { section: mabini, provisionedSubjectIds } = await createSection(prisma, "a1", {
       name: "Mabini", gradeLevelId: "grade_10", academicYear: "2026-2027"
     });
     assert.equal(provisionedSubjectIds.length, 2);
+    await assert.rejects(createSection(prisma, "a1", {
+      name: " mabini ", gradeLevelId: "grade_10", academicYear: "2026-2027"
+    }), /already exists/);
+    await assert.rejects(createOfferingForSection(prisma, "a1", {
+      sectionId: mabini.id, subjectDefinitionId: math9Def.id
+    }), /another grade/);
     const offeringsOf = async (sectionId: string) =>
       (await prisma.sectionSubject.findMany({
         where: { sectionId, endedAt: null }, include: { subject: true }
@@ -133,6 +163,7 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
     // Requests: duplicate pending refused; decision by non-admin refused.
     const req1 = await requestSectionEnrollment(prisma, "s1", mabini.id);
     assert.equal(req1.kind, "requested");
+    await assert.rejects(archiveSection(prisma, "a1", mabini.id), /pending/);
     await prisma.user.update({ where: { id: "s2" }, data: { emailVerified: false } });
     await assert.rejects(requestSectionEnrollment(prisma, "s2", mabini.id), /student/);
     await prisma.user.update({ where: { id: "s2" }, data: { emailVerified: true } });
@@ -145,6 +176,8 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
 
     // Approval: creates Math, flips legacy PENDING Science, audits atomically.
     const out1 = await decideSectionRequest(prisma, "a1", { ...req1, decision: "APPROVED" });
+    assert.equal((await requestSectionEnrollment(prisma, "s1", mabini.id)).kind, "already-member");
+    await assert.rejects(assertDeletable(prisma, "s1"), /membership history/);
     assert.equal(out1.created, 1);
     assert.equal(out1.flippedPending, 1);
     const s1Math = await prisma.enrollment.findUniqueOrThrow({
@@ -304,7 +337,16 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
       reverseSectionEnrollment(prisma, "a1", { requestId: s1RizalRequestId, reason: "Again" }),
       /changed|superseded/);
 
+    const rejoin = await requestSectionEnrollment(prisma, "s1", mabini.id);
+    assert.equal(rejoin.kind, "requested");
+    const revived = await decideSectionRequest(prisma, "a1", { ...rejoin, decision: "APPROVED" });
+    assert.equal(revived.revivedRevoked, 2);
+    assert.equal((await prisma.enrollment.findUniqueOrThrow({ where: { id: s1Math.id } })).sectionRequestId, rejoin.requestId);
+    assert.equal(await prisma.lessonProgress.count({ where: { enrollmentId: s1Math.id } }), 1);
+    await reverseSectionEnrollment(prisma, "a1", { requestId: rejoin.requestId, reason: "End rejoin check" });
+
     // Concurrent approvals of one request: exactly one wins, one membership.
+    const legacy = await prisma.enrollment.create({ data: { studentId: "s3", subjectId: mathOff.id, reviewStatus: "APPROVED" } });
     const req3 = await requestSectionEnrollment(prisma, "s3", mabini.id);
     assert.equal(req3.kind, "requested");
     const settled = await Promise.allSettled([
@@ -327,8 +369,9 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
       setSubjectPublished(prisma, "a1", { subjectId: rizalMath.id, published: true })
     ]);
     assert.deepEqual(await prisma.enrollment.findMany({
-      where: { studentId: "s3", reviewStatus: "APPROVED" }, select: { subjectId: true }
+      where: { studentId: "s3", reviewStatus: "APPROVED", source: "SECTION_APPROVAL" }, select: { subjectId: true }
     }), [{ subjectId: rizalMath.id }]);
+    assert.deepEqual(await prisma.enrollment.findUnique({ where: { id: legacy.id } }), legacy);
   } finally {
     await prisma.$disconnect();
     await server.stop();

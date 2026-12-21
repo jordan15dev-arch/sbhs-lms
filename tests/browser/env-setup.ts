@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { fork, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -130,9 +130,14 @@ async function seed(db: Client, password: string) {
     id: string; title: string; description: string; gradeLevel: string; published: boolean;
   }) {
     await db.query(
-      `INSERT INTO "Subject" (id, title, description, published, "teacherId", "gradeLevel", "juniorHighWorkflow", "createdAt", "updatedAt")
-       VALUES ($1, $2, $3, $4, 'phase5-teacher', $5, false, $6, $6)`,
-      [args.id, args.title, args.description, args.published, args.gradeLevel, new Date(now)]
+      `INSERT INTO "SubjectDefinition" (id, title, description, "gradeLevelId", "updatedAt")
+       SELECT $1, $2, $3, id, now() FROM "GradeLevel" WHERE code=$4`,
+      [args.id, args.title, args.description, args.gradeLevel]
+    );
+    await db.query(
+      `INSERT INTO "Subject" (id, title, description, published, "teacherId", "subjectDefinitionId", "juniorHighWorkflow", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 'phase5-teacher', $1, false, $5, $5)`,
+      [args.id, args.title, args.description, args.published, new Date(now)]
     );
   }
   await createSubject({ id: "phase5-subject-published", title: "Phase5 Science 10", description: "Synthetic published subject", gradeLevel: "GRADE_10", published: true });
@@ -194,18 +199,20 @@ async function seed(db: Client, password: string) {
 }
 
 export default async function globalSetup() {
+  const lite = process.env.PHASE5_PGLITE === "1";
   assertDisposableDatabaseUrl(PHASE5_DATABASE_URL);
-  if (!existsSync(path.join(PG_BIN, "initdb.exe"))) {
+  if (!lite && !existsSync(path.join(PG_BIN, "initdb.exe"))) {
     throw new Error(`PostgreSQL 18 binaries not found at ${PG_BIN}`);
   }
   await assertPortFree(PHASE5_DB_PORT);
   await assertPortFree(3105);
 
   mkdirSync(PHASE5_TMP_ROOT, { recursive: true });
-  rmSync(PHASE5_CLUSTER_DIR, { recursive: true, force: true });
+  if (!lite) rmSync(PHASE5_CLUSTER_DIR, { recursive: true, force: true });
   const clusterLog = path.join(PHASE5_TMP_ROOT, "sbhs-phase5-pg18.log");
 
   let server: ChildProcess | undefined;
+  let embedded: ChildProcess | undefined;
   const stopServer = () => {
     if (server?.pid) {
       spawnSync(`taskkill /PID ${server.pid} /T /F`, { shell: true, stdio: "ignore" });
@@ -214,6 +221,16 @@ export default async function globalSetup() {
   };
 
   try {
+    if (lite) {
+      embedded = fork(path.join(__dirname, "disposable-pglite.mjs"), [String(PHASE5_DB_PORT)]);
+      (globalThis as { __phase5Db?: ChildProcess }).__phase5Db = embedded;
+      const child = embedded;
+      await new Promise<void>((resolve, reject) => {
+        child.once("message", () => resolve());
+        child.once("error", reject);
+        child.once("exit", () => reject(new Error("Disposable PGlite failed to start.")));
+      });
+    } else {
     run(`"${path.join(PG_BIN, "initdb.exe")}" -D "${PHASE5_CLUSTER_DIR}" -U postgres --auth=trust -E UTF8`);
     // pg_ctl start daemonizes postgres; piped stdio would stall spawnSync on
     // the inherited handles, so start it detached and poll readiness instead.
@@ -242,15 +259,18 @@ export default async function globalSetup() {
     await admin.connect();
     await admin.query(`CREATE DATABASE "${PHASE5_DB_NAME}"`);
     await admin.end();
+    }
 
     // Identity gate: the target database must be empty before migrating.
     const gate = new Client({ connectionString: PHASE5_DATABASE_URL });
     await gate.connect();
     const { rows } = await gate.query(
-      "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'"
+      `SELECT (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public')
+        + (SELECT count(*) FROM pg_type WHERE typtype='e')
+        + (SELECT count(*) FROM pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname NOT IN ('information_schema','public')) AS n`
     );
     await gate.end();
-    if (rows[0].n !== 0) {
+    if (Number(rows[0].n) !== 0) {
       throw new Error(`Disposable database ${PHASE5_DB_NAME} is not empty (${rows[0].n} tables) — refusing to migrate.`);
     }
 
@@ -259,6 +279,9 @@ export default async function globalSetup() {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       DATABASE_URL: PHASE5_DATABASE_URL,
+      RESEND_API_KEY: "",
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
       BETTER_AUTH_SECRET: secret,
       BETTER_AUTH_URL: PHASE5_BASE_URL,
       PHASE5_TEST_PASSWORD: password,
@@ -295,7 +318,7 @@ export default async function globalSetup() {
     }
 
     const buildOutput = run("npm run build", env, 900_000);
-    if (!buildOutput.includes(`localhost:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`)) {
+    if (!buildOutput.includes(`${new URL(PHASE5_DATABASE_URL).hostname}:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`)) {
       throw new Error("Build migrate step did not confirm the disposable database target — aborting.");
     }
 
@@ -369,8 +392,11 @@ export default async function globalSetup() {
     console.log(`[phase5] disposable env ready at ${PHASE5_BASE_URL} (db ${PHASE5_DB_NAME} on :${PHASE5_DB_PORT})`);
   } catch (error) {
     stopServer();
-    spawnSync(`"${path.join(PG_BIN, "pg_ctl.exe")}" -D "${PHASE5_CLUSTER_DIR}" stop -m fast`, { shell: true, stdio: "ignore" });
-    rmSync(PHASE5_CLUSTER_DIR, { recursive: true, force: true });
+    embedded?.kill();
+    if (!lite) {
+      spawnSync(`"${path.join(PG_BIN, "pg_ctl.exe")}" -D "${PHASE5_CLUSTER_DIR}" stop -m fast`, { shell: true, stdio: "ignore" });
+      rmSync(PHASE5_CLUSTER_DIR, { recursive: true, force: true });
+    }
     rmSync(PHASE5_RUNTIME_FILE, { force: true });
     rmSync(PHASE5_AUTH_STATE_FILE, { force: true });
     throw error;

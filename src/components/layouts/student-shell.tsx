@@ -13,6 +13,7 @@ import {
   LogOut,
   Settings as SettingsIcon,
   ShieldCheck,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -55,6 +56,7 @@ import { STUDENT_NAV_ITEMS, workspaceLinksForRoles } from "./workspace-config";
 const SHELL_ICONS: Partial<Record<ShellIcon, LucideIcon>> = {
   overview: Home,
   subjects: Book,
+  users: Users,
   calendar: CalendarDays,
   help: CircleHelp,
   learning: BookOpen,

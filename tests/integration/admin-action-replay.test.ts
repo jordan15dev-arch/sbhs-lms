@@ -66,6 +66,26 @@ test("administrator replay of grading/curriculum/finalization is denied; teacher
     await user("admin", "admin");
     await user("teacher", "teacher", { teacherReview: "APPROVED" });
     await user("s1", "student");
+    const { manageSection } = await import("@/app/(protected)/admin/sections/actions");
+    const { requestSection } = await import("@/app/(protected)/student/sections/actions");
+    const create = form({ operation: "create", name: "North", gradeLevelId: "grade_10", academicYear: "2026-2027" });
+    for (const id of ["teacher", "s1", "admin"]) {
+      actor = { id, impersonatedBy: id === "admin" ? "other" : null };
+      assert.equal((await manageSection({ ok: true }, create)).ok, false);
+    }
+    assert.equal(await prisma.section.count(), 0);
+    actor = { id: "admin", impersonatedBy: null };
+    assert.equal((await manageSection({ ok: true }, create)).ok, true);
+    const section = await prisma.section.findFirstOrThrow();
+    const request = form({ studentId: "admin", sectionId: section.id });
+    for (const id of ["admin", "teacher", "s1"]) {
+      actor = { id, impersonatedBy: id === "s1" ? "admin" : null };
+      assert.equal((await requestSection({ ok: true }, request)).ok, false);
+    }
+    assert.equal(await prisma.sectionEnrollmentRequest.count(), 0);
+    actor = { id: "s1", impersonatedBy: null };
+    assert.equal((await requestSection({ ok: true }, request)).ok, true);
+    assert.equal((await prisma.sectionEnrollmentRequest.findFirstOrThrow()).studentId, "s1");
     await prisma.subjectDefinition.create({
       data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
     });

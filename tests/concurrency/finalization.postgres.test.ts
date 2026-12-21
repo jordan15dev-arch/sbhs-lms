@@ -128,9 +128,38 @@ test("PostgreSQL finalization", async t => {
     }
   }
 
+  const sections = await import("@/lib/lms/section-domain");
+  async function pendingSection(subjectId: string) {
+    const { section } = await sections.createSection(prisma, "admin", {
+      name: randomUUID(), academicYear: "2026-2027", gradeLevelId: "grade_10"
+    });
+    await prisma.subject.update({ where: { id: subjectId }, data: { published: true } });
+    await sections.assignOfferingToSection(prisma, "admin", { sectionId: section.id, subjectId });
+    const request = await sections.requestSectionEnrollment(prisma, "applicant", section.id);
+    assert.equal(request.kind, "requested");
+    return request;
+  }
+  await t.test("competing section approvals create one active membership and one audit", async () => {
+    const { subjectId } = await fixture();
+    const request = await pendingSection(subjectId);
+    const approve: Op = async () => {
+      try {
+        await sections.decideSectionRequest(prisma, "admin", { ...request, decision: "APPROVED" });
+        return { ok: true };
+      } catch (error) {
+        assert.match(String(error), /request changed/);
+        return { ok: false, error: "stale" };
+      }
+    };
+    const results = await race("Subject", subjectId, approve, approve);
+    assert.equal(results.filter(r => r.ok).length, 1);
+    assert.equal(await prisma.studentSectionMembership.count({ where: { studentId: "applicant", endedAt: null } }), 1);
+    assert.equal(await prisma.enrollment.count({ where: { sectionRequestId: request.requestId, reviewStatus: "APPROVED" } }), 1);
+    assert.equal(await prisma.auditEvent.count({ where: { action: "SECTION_ENROLLMENT_APPROVED", targetId: "applicant" } }), 1);
+  });
   for (const kind of ["grading", "submission", "draft", "create assessment", "edit assessment",
     "create module", "edit module", "create lesson", "edit lesson", "lesson progress",
-    "weights", "approval", "revocation", "finalization"]) {
+    "weights", "approval", "section approval", "revocation", "finalization"]) {
     for (const finalizeFirst of [false, true]) {
       await t.test(`${kind}: ${finalizeFirst ? "finalization" : "other request"} commits first`, async () => {
         const { subjectId, term, mod, lesson, exam, quiz } = await fixture();
@@ -142,7 +171,7 @@ test("PostgreSQL finalization", async t => {
         const alice = await prisma.submission.findUniqueOrThrow({
           where: { assessmentId_studentId: { assessmentId: exam, studentId: "alice" } }
         });
-        const roster = kind === "approval" || kind === "revocation";
+        const roster = kind === "approval" || kind === "section approval" || kind === "revocation";
         switch (kind) {
           case "grading":
             op = () => grading.gradeSubmission(null, form({ submissionId: alice.id, score: "75" }));
@@ -168,6 +197,14 @@ test("PostgreSQL finalization", async t => {
             break;
           case "weights": op = () => terms.updateWeights(null, form({ subjectTermId: term,
             activitiesWeight: "0", quizzesWeight: "50", assignmentsWeight: "0", examWeight: "50" })); break;
+          case "section approval": {
+            const request = await pendingSection(subjectId);
+            op = async () => {
+              await sections.decideSectionRequest(prisma, "admin", { ...request, decision: "APPROVED" });
+              return { ok: true };
+            };
+            break;
+          }
           case "approval":
           case "revocation": {
             const approval = kind === "approval";
@@ -205,7 +242,7 @@ test("PostgreSQL finalization", async t => {
         }
         const expected: Record<string, number> = { alice: 90, bob: 40, zero: 0, missing: 0 };
         if (!finalizeFirst) {
-          if (kind === "approval") expected.applicant = 0;
+          if (kind === "approval" || kind === "section approval") expected.applicant = 0;
           if (kind === "revocation") delete expected.bob;
           if (kind === "grading") expected.alice = 75;
           if (kind === "weights") { expected.alice = 45; expected.bob = 55; }

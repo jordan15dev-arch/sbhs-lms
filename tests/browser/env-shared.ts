@@ -19,7 +19,9 @@ export const PHASE5_RUNTIME_FILE = path.join(PHASE5_TMP_ROOT, "sbhs-phase5-runti
 export const PHASE5_AUTH_STATE_FILE = path.join(PHASE5_TMP_ROOT, "sbhs-phase5-auth-state.json");
 
 export const PHASE5_DATABASE_URL =
-  `postgresql://postgres@localhost:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`;
+  process.env.PHASE5_PGLITE === "1"
+    ? `postgresql://postgres@127.0.0.1:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}?sslmode=disable`
+    : `postgresql://postgres@localhost:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`;
 export const PHASE5_BASE_URL = `http://localhost:${PHASE5_APP_PORT}`;
 
 export const PHASE5_EMAILS = {

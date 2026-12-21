@@ -35,7 +35,8 @@ export default async function globalTeardown() {
   }
   await new Promise((resolve) => setTimeout(resolve, 500));
 
-  if (existsSync(PHASE5_CLUSTER_DIR)) {
+  (globalThis as { __phase5Db?: ChildProcess }).__phase5Db?.kill();
+  if (process.env.PHASE5_PGLITE !== "1" && existsSync(PHASE5_CLUSTER_DIR)) {
     spawnSync(`"${path.join(PG_BIN, "pg_ctl.exe")}" -D "${PHASE5_CLUSTER_DIR}" stop -m fast`, {
       shell: true,
       stdio: "ignore",
