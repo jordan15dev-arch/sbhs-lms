@@ -79,6 +79,14 @@ test("grade template, provisioned teachers, automatic enrollment, transfer and r
       await card.getByRole("button", { name: name === "Orchid" ? "Request section" : "Request transfer" }).click();
       await expect(student.getByText(`Waiting for approval: ${name}`, { exact: false })).toBeVisible();
       await visit("/admin/reviews?queue=sections");
+      if (name === "Orchid") {
+        await click("Reject");
+        await expect(page.getByText("No pending section requests")).toBeVisible();
+        await student.reload();
+        await card.getByRole("button", { name: "Request again" }).click();
+        await expect(student.getByText("Waiting for approval: Orchid", { exact: false })).toBeVisible();
+        await visit("/admin/reviews?queue=sections");
+      }
       await expect(page.getByText(name === "Orchid" ? /Skip: unpublished/ : /— Revoke/)).toBeVisible();
       await click("Approve section");
       await expect(page.getByText("No pending section requests")).toBeVisible();

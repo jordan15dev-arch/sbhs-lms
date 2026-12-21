@@ -25,7 +25,7 @@ function revalidateAdmin() {
 /** Form-post decision entry (non-JS fallback); throws on invalid/stale input. */
 export async function decideAccess(form: FormData) {
   const auth = await requireSession(["admin"]);
-  if (!auth.ok) throw new Error("Administrator access required.");
+  if (!auth.ok || isImpersonatedSession(auth.data)) throw new Error("Administrator access required.");
   const review = parseReview(form);
   if (!review) throw new Error("Invalid access decision.");
   await reviewAccess(prisma, auth.data.user.id, review);
@@ -35,7 +35,7 @@ export async function decideAccess(form: FormData) {
 /** useActionState twin of decideAccess, for the review dialogs/rows. */
 export async function decideAccessState(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const auth = await requireSession(["admin"]);
-  if (!auth.ok) return failure("Administrator access required.");
+  if (!auth.ok || isImpersonatedSession(auth.data)) return failure("Administrator access required.");
   const review = parseReview(form);
   if (!review) return failure("Invalid access decision. If this reverses a decision, a reason is required.");
   try {

@@ -68,12 +68,18 @@ test("administrator replay of grading/curriculum/finalization is denied; teacher
     await user("s1", "student");
     const { manageSection } = await import("@/app/(protected)/admin/sections/actions");
     const { requestSection } = await import("@/app/(protected)/student/sections/actions");
+    const { decideAccess, decideAccessState, setPublishedState, reassignSubjectState } = await import("@/app/(protected)/admin/actions");
     const create = form({ operation: "create", name: "North", gradeLevelId: "grade_10", academicYear: "2026-2027" });
     for (const id of ["teacher", "s1", "admin"]) {
       actor = { id, impersonatedBy: id === "admin" ? "other" : null };
       assert.equal((await manageSection({ ok: true }, create)).ok, false);
     }
     assert.equal(await prisma.section.count(), 0);
+    const review = form({ kind: "enrollment", id: "e", expected: "REVOKED", decision: "APPROVED", reason: "Replay" });
+    await assert.rejects(decideAccess(review), /Administrator access required/);
+    for (const action of [decideAccessState, setPublishedState, reassignSubjectState]) {
+      assert.deepEqual(await action({ ok: true }, review), { ok: false, error: "Administrator access required." });
+    }
     actor = { id: "admin", impersonatedBy: null };
     assert.equal((await manageSection({ ok: true }, create)).ok, true);
     const section = await prisma.section.findFirstOrThrow();
