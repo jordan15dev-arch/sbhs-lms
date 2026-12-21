@@ -10,6 +10,30 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Read-only release preflight update for `8c2c24f`
+
+Authenticated Vercel CLI 69.6.1 now works. The production domain resolves
+to READY `dpl_22VcKi1opKQUpHz3Y3VFZBuNRjd1`, commit `5f310b7`. Remote
+`main` remains `2f9f975` (failed Vercel build). Standard Protection excludes
+production domains and automatic custom-domain assignment is enabled.
+The local checkout has an uncommitted progress report. Release paused before
+configuration or push; require a clean checkout of the approved SHA and
+verified manual staging controls. No migration, deployment or traffic change.
+
+### 2026-12-22 — Controlled release stopped before push: Vercel access unavailable
+
+Approved checkout `8c2c24ff352297921895c2ad6f6b9f3618f722ef` was clean at
+preflight. No authenticated Vercel integration, CLI session or operator token
+was available. Could not verify the current deployment, production domain
+assignment, rolling releases or protection of staged URLs. No live settings
+changed. Stopped at the first required gate.
+
+No push, staging, maintenance, fresh backup, recovery rehearsal, migration,
+promotion, smoke tests or reopening occurred in this attempt. **Live SHA:
+unverified.** Resume at the first gate with authenticated Vercel project
+access and a clean checkout of the exact approved SHA. Reopening still
+requires owner approval.
+
 ### 2026-12-22 — Coordinated release procedure implemented and verified locally
 
 Based on `f8d7088`. Remote `2f9f975` still uses migration during build and the
