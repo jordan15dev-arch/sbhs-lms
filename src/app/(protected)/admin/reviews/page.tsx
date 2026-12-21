@@ -17,6 +17,9 @@ import {
   type QueueStatus,
 } from "@/lib/lms/admin-queries";
 import { cn } from "@/lib/utils";
+import { sectionRequestQueue } from "@/lib/lms/section-queries";
+import { prisma } from "@/server/db/prisma";
+import { SectionForm } from "@/components/lms/admin/section-form";
 
 export const metadata = { title: "Reviews" };
 
@@ -37,6 +40,7 @@ const STATUS_OPTIONS: { value: QueueStatus; label: string }[] = [
   { value: "PENDING", label: "Pending" },
   { value: "APPROVED", label: "Approved" },
   { value: "REJECTED", label: "Rejected" },
+  { value: "REVOKED", label: "Revoked" },
   { value: "ALL", label: "All" },
 ];
 
@@ -45,7 +49,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
   await academicPageSession(["admin"]);
   const params = await searchParams;
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-  const queue = first(params.queue) === "enrollments" ? "enrollments" : "teachers";
+  const queue = first(params.queue) === "sections" ? "sections" : first(params.queue) === "enrollments" ? "enrollments" : "teachers";
   const status: QueueStatus = isQueueStatus(first(params.status)) ? (first(params.status) as QueueStatus) : "PENDING";
   const q = first(params.q)?.trim() ?? "";
   const page = parsePage(first(params.page));
@@ -64,7 +68,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
   };
 
   const counts = await pendingCounts();
-  const data = queue === "teachers"
+  const data = queue === "sections" ? await sectionRequestQueue(prisma, { page, status, q }) : queue === "teachers"
     ? await teacherQueue({ page, status, q })
     : await enrollmentQueue({ page, status, q });
   // Contextual empty state (F19): name the actual situation and offer the
@@ -74,13 +78,13 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
   const otherQueue = queue === "teachers"
     ? { value: "enrollments", label: "enrollments", pending: counts.enrollments }
     : { value: "teachers", label: "teacher requests", pending: counts.teachers };
-  const queueLabel = queue === "teachers" ? "teacher requests" : "enrollments";
+  const queueLabel = queue === "sections" ? "section requests" : queue === "teachers" ? "teacher requests" : "enrollments";
   // Top-of-list scope (F16): the status-filtered total belongs with the
   // toolbar, not only in the pager's range at the bottom. Static text —
   // the PagerRange below stays the single polite live region.
   const statusWord = status === "PENDING" ? "pending"
     : status === "APPROVED" ? "approved"
-    : status === "REJECTED" ? "rejected" : "";
+    : status === "REJECTED" ? "rejected" : status === "REVOKED" ? "revoked" : "";
   let emptyTitle: string;
   let emptyDescription: string;
   let emptyAction: { href: string; label: string } | null = null;
@@ -89,7 +93,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
     emptyDescription = "Try a different name, email, or subject.";
     emptyAction = { href: hrefFor({ q: "", page: 1 }), label: "Clear search" };
   } else if (status === "PENDING") {
-    emptyTitle = queue === "teachers" ? "No pending teacher requests" : "No pending enrollments";
+    emptyTitle = `No pending ${queueLabel}`;
     emptyDescription = "New requests will appear here, oldest first.";
     if (otherQueue.pending > 0) {
       emptyAction = {
@@ -125,6 +129,9 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
           filter's scope. DOM order (queue, status, search) is unchanged. */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <nav aria-label="Review queue" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/admin/reviews?queue=sections" aria-current={queue === "sections" ? "page" : undefined} className={queueTab(queue === "sections")}>
+            Section requests ({counts.sections} pending)
+          </Link>
           <Link href={hrefFor({ queue: "teachers", page: 1 })} aria-current={queue === "teachers" ? "page" : undefined} className={queueTab(queue === "teachers")}>
             Teacher requests <span className="tabular-nums">({counts.teachers} pending)</span>
           </Link>
@@ -134,7 +141,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
         </nav>
 
         <nav aria-label="Filter by decision status" className="flex flex-wrap items-center gap-2">
-          {STATUS_OPTIONS.map(option => (
+          {STATUS_OPTIONS.filter(option => queue !== "teachers" || option.value !== "REVOKED").map(option => (
             <Link
               key={option.value}
               href={hrefFor({ status: option.value, page: 1 })}
@@ -151,8 +158,8 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
           <Input
             name="q"
             defaultValue={q}
-            aria-label="Search by name, email, or subject"
-            placeholder="Search name, email, subject…"
+            aria-label={queue === "sections" ? "Search name, email or section" : "Search by name, email, or subject"}
+            placeholder={queue === "sections" ? "Name, email, section…" : "Search name, email, subject…"}
             className="w-56 max-w-full"
           />
           <Button type="submit" variant="outline">Search</Button>
@@ -168,10 +175,31 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
         <>
           <p className="text-xs text-muted-foreground tabular-nums">
             {data.total} {statusWord ? `${statusWord} ` : ""}{queueLabel}
-            {q ? ` matching “${q}”` : ""} · oldest first
+            {q ? ` matching “${q}”` : ""} · {status === "PENDING" ? "oldest" : "newest"} first
           </p>
           <ul>
-            {queue === "teachers" ? (
+            {queue === "sections" ? (data.rows as Awaited<ReturnType<typeof sectionRequestQueue>>["rows"]).map(row => {
+              const fields = { requestId: row.id, requestedAt: row.requestedAt.toISOString() };
+              const title = `${row.student.name} · ${row.section.name} · ${row.section.gradeLevel.name} · ${row.section.academicYear}`;
+              const preview = row.preview.join("\n") || "No offering access changes.";
+              return <li key={row.id} className="flex flex-col gap-2 border-b py-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2"><strong>{title}</strong><ReviewStatusBadge status={row.reviewStatus} /></div>
+                <p>{row.student.email} · Requested {formatDateTime(row.requestedAt)}</p>
+                {row.reviewStatus === "PENDING" && <>
+                  <p>{row.current ? `Transfer from ${row.current}. Earlier records stay with their original offerings.` : "Currently unassigned."}</p>
+                  <p className="whitespace-pre-line text-muted-foreground">{preview}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <SectionForm fields={fields} operation="APPROVED" label="Approve section" confirmation={`Approve ${title}?\n${preview}`} />
+                    <SectionForm fields={fields} operation="REJECTED" label="Reject" confirmation={`Reject ${title}?`} />
+                  </div>
+                </>}
+                {row.active && <SectionForm fields={fields} operation="reverse" label="Reverse approval"
+                  confirmation={`End this membership and revoke its access?\n${title}\n${preview}`}>
+                  <label>Reason for reversal<Input required name="reason" maxLength={500} /></label>
+                </SectionForm>}
+                {!row.active && row.reviewStatus === "APPROVED" && <p>Membership ended. Review individual enrollments for access changes.</p>}
+              </li>;
+            }) : queue === "teachers" ? (
               (data.rows as Awaited<ReturnType<typeof teacherQueue>>["rows"]).map(row => (
                 <li key={row.id} data-pending-row={`teacher-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                   <div className="min-w-0">
@@ -197,6 +225,7 @@ export default async function AdminReviewsPage({ searchParams }: PageProps<"/adm
                 <li key={row.id} data-pending-row={`enrollment-${row.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{row.student.name} — {row.subject.title}</p>
+                    <p className="text-xs">{row.source === "SECTION_APPROVAL" ? "Section approval" : "Individual enrollment"}</p>
                     <p className="text-sm text-muted-foreground">{row.student.email}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       Requested {formatDateTime(row.enrolledAt)}

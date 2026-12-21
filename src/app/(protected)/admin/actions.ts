@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/server/db/prisma";
-import { requireSession } from "@/lib/lms/access";
+import { requireSession, isImpersonatedSession } from "@/lib/lms/access";
+import { grantNotice } from "@/lib/lms/enrollment-grants";
 import { parseReview, reviewAccess } from "@/lib/lms/access-review";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -16,6 +17,9 @@ import type { AppRole } from "@/lib/roles";
 
 function revalidateAdmin() {
   revalidatePath("/home", "layout");
+  revalidatePath("/admin", "layout");
+  revalidatePath("/student", "layout");
+  revalidatePath("/teacher", "layout");
 }
 
 /** Form-post decision entry (non-JS fallback); throws on invalid/stale input. */
@@ -183,7 +187,7 @@ export async function getDeleteBlockersAction(
 
 export async function createSubjectState(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const auth = await requireSession(["admin"]);
-  if (!auth.ok) return failure("Administrator access required.");
+  if (!auth.ok || isImpersonatedSession(auth.data)) return failure("Administrator access required.");
   const subjectDefinitionId = requiredText(form.get("subjectDefinitionId"));
   const teacherId = requiredText(form.get("teacherId"));
   if (!subjectDefinitionId) return failure("Choose a subject.");
@@ -203,7 +207,7 @@ export async function createSubjectState(_prev: ActionResult, form: FormData): P
 
 export async function reassignSubjectState(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const auth = await requireSession(["admin"]);
-  if (!auth.ok) return failure("Administrator access required.");
+  if (!auth.ok || isImpersonatedSession(auth.data)) return failure("Administrator access required.");
   const subjectId = requiredText(form.get("subjectId"));
   const teacherId = requiredText(form.get("teacherId"));
   if (!subjectId || !teacherId) return failure("Choose a teacher.");
@@ -218,17 +222,20 @@ export async function reassignSubjectState(_prev: ActionResult, form: FormData):
 
 export async function setPublishedState(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const auth = await requireSession(["admin"]);
-  if (!auth.ok) return failure("Administrator access required.");
+  if (!auth.ok || isImpersonatedSession(auth.data)) return failure("Administrator access required.");
+  if (!["true", "false"].includes(String(form.get("published")))) return failure("Invalid publication state.");
+  let message: string | undefined;
   const subjectId = requiredText(form.get("subjectId"));
   if (!subjectId) return failure("Unknown subject.");
   try {
-    await setSubjectPublished(prisma, auth.data.user.id, {
+    const result = await setSubjectPublished(prisma, auth.data.user.id, {
       subjectId,
       published: form.get("published") === "true",
     });
+    if (result.sync) message = `${result.subject.title} published. ${grantNotice(result.sync)}`;
   } catch (error) {
     return failure(error instanceof Error ? error.message : "Could not update the subject.");
   }
   revalidateAdmin();
-  return OK;
+  return message ? { ok: true, message } : OK;
 }

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -17,17 +16,18 @@ import {
   createSubjectState, reassignSubjectState, setPublishedState,
 } from "@/app/(protected)/admin/actions";
 import type { ActionResult } from "@/lib/lms/action-result";
-import { GRADE_LEVELS, gradeLevelLabel } from "@/lib/lms/grade-level";
 
 export type TeacherOption = { id: string; name: string; email: string };
 
 /** Admin subject creation (OPEN-2): draft minimal fields, approved teacher. */
-export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
+export function CreateSubjectForm({ teachers, definitions }: {
+  teachers: TeacherOption[]; definitions: {id: string; name: string}[];
+}) {
   const [result, submit, pending] = useActionState<ActionResult, FormData>(
     async (prev, formData) => {
       const committed = await createSubjectState(prev, formData);
       if (committed.ok) {
-        const title = String(formData.get("title") ?? "").trim();
+        const title = definitions.find(d => d.id === formData.get("subjectDefinitionId"))?.name;
         toast.success(
           title ? `Draft subject "${title}" created.` : "Draft subject created.",
           { id: "subject-created" }
@@ -46,14 +46,11 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
   return (
     <form ref={formRef} action={submit} className="grid gap-3 sm:grid-cols-2">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="subject-title">Title</Label>
-        <Input id="subject-title" name="title" required placeholder="e.g. Science 8" />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="subject-grade">Grade level</Label>
-        <select id="subject-grade" name="gradeLevel" defaultValue="GRADE_10" className={`${nativeSelectClass} w-full`}>
-          {GRADE_LEVELS.map(level => (
-            <option key={level} value={level}>{gradeLevelLabel(level)}</option>
+        <Label htmlFor="subject-definition">Subject definition</Label>
+        <select id="subject-definition" name="subjectDefinitionId" required defaultValue="" className={`${nativeSelectClass} w-full`}>
+          <option value="" disabled>Choose a definition</option>
+          {definitions.map(level => (
+            <option key={level.id} value={level.id}>{level.name}</option>
           ))}
         </select>
       </div>
@@ -67,13 +64,13 @@ export function CreateSubjectForm({ teachers }: { teachers: TeacherOption[] }) {
         </select>
       </div>
       <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label htmlFor="subject-description">Description (optional)</Label>
-        <Textarea id="subject-description" name="description" rows={2} />
+        <Label htmlFor="subject-year">Academic year (optional)</Label>
+        <Input id="subject-year" name="academicYear" placeholder="2026-2027" />
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <Button
           type="submit"
-          disabled={pending || !teachers.length}
+          disabled={pending || !teachers.length || !definitions.length}
           aria-describedby={!teachers.length ? "subject-no-teachers" : undefined}
         >
           {pending ? "Creating…" : "Create draft subject"}
@@ -119,7 +116,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
     async (prev, formData) => {
       const committed = await reassignSubjectState(prev, formData);
       if (committed.ok) {
-        toast.success(`Teacher reassigned for ${subjectTitle}.`, { id: `reassign-${subjectId}` });
+        toast.success(`Teacher ${teacherId ? "reassigned" : "assigned"} for ${subjectTitle}.`, { id: `reassign-${subjectId}` });
         setConfirmOpen(false);
         setFailedForTeacherId(null);
       } else {
@@ -146,8 +143,9 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
           id={`reassign-${subjectId}`}
           value={selectedTeacherId}
           onChange={event => setSelectedTeacherId(event.target.value)}
-          className={`${nativeSelectClass} w-auto min-w-44`}
+          className={`${nativeSelectClass} w-auto max-w-full`}
         >
+          {!teacherId && <option value="" disabled>Choose a teacher</option>}
           {teachers.map(teacher => (
             <option key={teacher.id} value={teacher.id}>{teacher.name} ({teacher.email})</option>
           ))}
@@ -163,7 +161,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
           disabled={pending || !selectedTeacher || selectedTeacherId === teacherId}
           onClick={() => setConfirmOpen(true)}
         >
-          Reassign
+          {teacherId ? "Reassign" : "Assign teacher"}
         </Button>
         {!teachers.length ? (
           <span className="text-xs text-muted-foreground">No approved teachers available.</span>
@@ -185,11 +183,10 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
             <input type="hidden" name="subjectId" value={subjectId} />
             <input type="hidden" name="teacherId" value={selectedTeacherId} />
             <AlertDialogHeader>
-              <AlertDialogTitle>Reassign {subjectTitle}?</AlertDialogTitle>
+              <AlertDialogTitle>{teacherId ? "Reassign" : "Assign"} {subjectTitle}?</AlertDialogTitle>
               <AlertDialogDescription>
-                This transfers management of {subjectTitle} from {teacherLabel(currentOption)} to{" "}
-                {teacherLabel(selectedTeacher)} immediately. The previous teacher will no longer
-                manage this subject. The change is recorded in History.
+                {teacherId ? `This transfers management of ${subjectTitle} from ${teacherLabel(currentOption)} to ${teacherLabel(selectedTeacher)} immediately. The previous teacher will no longer manage this subject.`
+                  : `${teacherLabel(selectedTeacher)} will manage ${subjectTitle}.`} The change is recorded in History.
               </AlertDialogDescription>
             </AlertDialogHeader>
             {showFailure ? (
@@ -200,7 +197,7 @@ export function ReassignTeacherForm({ subjectId, teacherId, teachers, subjectTit
                 Cancel
               </AlertDialogCancel>
               <AlertDialogAction type="submit" disabled={pending}>
-                {pending ? "Reassigning…" : "Reassign subject"}
+                {pending ? "Saving…" : teacherId ? "Reassign subject" : "Confirm assignment"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </form>
@@ -224,7 +221,7 @@ export function PublishSubjectForm({ subjectId, published, subjectTitle }: {
       buttonVariant="outline"
       successMessage={published
         ? `${subjectTitle} unpublished.`
-        : `${subjectTitle} published. Students can now request enrollment.`}
+        : `${subjectTitle} published.`}
     />
   );
 }

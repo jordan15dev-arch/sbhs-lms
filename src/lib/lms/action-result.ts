@@ -1,5 +1,5 @@
 export type ActionResult =
-  | { ok: true }
+  | { ok: true; message?: string }
   | { ok: false; error: string; field?: "content" | "link" };
 
 export type FormAction = (

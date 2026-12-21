@@ -150,6 +150,10 @@ export async function auditHistory(input: { page: number; q: string; action: Aud
 }
 
 export type AdminSubjectRow = {
+  definitionId: string;
+  gradeName: string;
+  section: { id: string; name: string; academicYear: string } | null;
+  year: string | null;
   id: string;
   title: string;
   description: string | null;
@@ -166,11 +170,16 @@ export async function adminSubjects(): Promise<AdminSubjectRow[]> {
     orderBy: [{ subjectDefinition: { gradeLevel: { sortOrder: "asc" } } }, { title: "asc" }],
     include: {
       teacher: { select: { name: true, email: true } },
-      subjectDefinition: { include: { gradeLevel: { select: { code: true } } } },
+      subjectDefinition: { include: { gradeLevel: { select: { code: true, name: true } } } },
+      sectionAssignments: { where: { endedAt: null }, select: { section: { select: { id: true, name: true, academicYear: true } } } },
       _count: { select: { enrollments: true } },
     },
   });
   return subjects.map(subject => ({
+    definitionId: subject.subjectDefinitionId,
+    gradeName: subject.subjectDefinition.gradeLevel.name,
+    section: subject.sectionAssignments[0]?.section ?? null,
+    year: subject.academicYear,
     id: subject.id,
     title: subject.title,
     description: subject.description,

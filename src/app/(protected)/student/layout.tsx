@@ -67,7 +67,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
         navGroups={[
           {
             label: "Administration",
-            items: adminNavItems(counts.teachers + counts.enrollments),
+            items: adminNavItems(counts.teachers + counts.enrollments + counts.sections),
           },
         ]}
         workspaceLinks={workspaceLinksForRoles(roles).filter(

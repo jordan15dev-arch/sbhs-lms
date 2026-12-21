@@ -32,7 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <DashboardShell
       brandHref="/admin"
       navGroups={[
-        { label: "Administration", items: adminNavItems(counts.teachers + counts.enrollments) },
+        { label: "Administration", items: adminNavItems(counts.teachers + counts.enrollments + counts.sections) },
       ]}
       workspaceLinks={workspaceLinksForRoles(roles).filter(
         (link) => !link.href.startsWith("/admin"),

@@ -63,6 +63,7 @@ export function adminNavItems(pendingTotal?: number): DashboardNavItem[] {
     { href: "/admin/reviews", label: "Reviews", icon: "reviews", badge: pendingTotal },
     { href: "/admin/users", label: "Users", icon: "users" },
     { href: "/admin/subjects", label: "Subjects", icon: "subjects" },
+    { href: "/admin/sections", label: "Sections", icon: "users" },
     { href: "/admin/history", label: "History", icon: "history" },
   ];
 }

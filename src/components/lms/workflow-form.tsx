@@ -6,7 +6,8 @@ import type { ActionResult, FormAction } from "@/lib/lms/action-result";
 
 type ButtonVariant = "default" | "outline" | "secondary" | "ghost" | "destructive" | "link";
 
-export function WorkflowForm({ action, fields, label, successMessage, buttonVariant, buttonClassName, children }: {
+export function WorkflowForm({ action, fields, label, successMessage, buttonVariant, buttonClassName, children, confirmation }: {
+  confirmation?: string;
   action: FormAction; fields: Record<string, string>; label: string;
   successMessage?: string;
   // Optional so existing callers (teacher curriculum panel) render exactly
@@ -19,14 +20,16 @@ export function WorkflowForm({ action, fields, label, successMessage, buttonVari
   const [result, dispatch, pending] = useActionState<ActionResult, FormData>(
     async (prev, formData) => {
       const committed = await action(prev, formData);
-      if (committed.ok && successMessage) {
-        toast.success(successMessage, { id: `workflow-${label}` });
+      if (committed.ok && (successMessage || committed.message)) {
+        toast.success(committed.message || successMessage, { id: `workflow-${label}`, duration: committed.message ? 10000 : 4000 });
       }
       return committed;
     },
     { ok: true }
   );
-  return <form action={dispatch} className="flex flex-wrap items-center gap-3 text-sm">
+  return <form action={dispatch} onSubmit={event => {
+    if (confirmation && !window.confirm(confirmation)) event.preventDefault();
+  }} className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
     {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     {children}
     <Button type="submit" variant={buttonVariant} className={buttonClassName} disabled={pending}>{label}</Button>

@@ -90,12 +90,12 @@ export function ReviewDecision({ kind, id, label, status }: {
     <div className="flex flex-col items-end gap-1">
       <form action={submit} className="flex gap-2" aria-label={`Review ${label}`}>
         {hidden}
-        {status !== "APPROVED" && (status === "REJECTED" ? (
+        {status !== "APPROVED" && (status === "REJECTED" || status === "REVOKED" ? (
           <Button type="button" variant="outline" disabled={pending} onClick={() => setReversalOpen(true)}>Approve</Button>
         ) : (
           <Button type="submit" name="decision" value="APPROVED" disabled={pending}>Approve</Button>
         ))}
-        {status !== "REJECTED" && (status === "APPROVED" ? (
+        {status !== "REJECTED" && status !== "REVOKED" && (status === "APPROVED" ? (
           <Button type="button" variant="outline" disabled={pending} onClick={() => setReversalOpen(true)}>Reject</Button>
         ) : (
           <Button type="submit" name="decision" value="REJECTED" variant="outline" disabled={pending}>Reject</Button>

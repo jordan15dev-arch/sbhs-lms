@@ -1,5 +1,5 @@
 import type { PrismaClient, ReviewStatus } from "@/generated/prisma/client";
-import { PAGE_SIZE, type Paged } from "@/lib/lms/admin-queries";
+import { PAGE_SIZE } from "@/lib/lms/admin-queries";
 
 type Db = PrismaClient;
 
@@ -137,7 +137,7 @@ export type SectionQueueStatus = ReviewStatus | "ALL";
 export async function sectionRequestQueue(
   db: Db,
   input: { page: number; status: SectionQueueStatus; q: string }
-): Promise<Paged<{ id: string; studentId: string; sectionId: string; reviewStatus: ReviewStatus; requestedAt: Date; student: { id: string; name: string; email: string }; section: { id: string; name: string; academicYear: string } } >> {
+) {
   const search = input.q
     ? {
         OR: [
@@ -163,12 +163,42 @@ export async function sectionRequestQueue(
   const rows = await db.sectionEnrollmentRequest.findMany({
     where: { AND: [search, ...(input.status === "ALL" ? [] : [{ reviewStatus: input.status }])] },
     include: {
-      student: { select: { id: true, name: true, email: true } },
-      section: { select: { id: true, name: true, academicYear: true } }
+      student: { select: { id: true, name: true, email: true,
+        sectionMemberships: { where: { endedAt: null }, select: { sourceRequestId: true, section: { select: { name: true } } } }
+      } },
+      section: { select: { id: true, name: true, academicYear: true, gradeLevel: { select: { name: true } },
+        assignments: { where: { endedAt: null }, select: { subject: { select: {
+          id: true, title: true, published: true, teacher: { select: { name: true } }
+        } } } }
+      } }
     },
     orderBy: input.status === "PENDING" ? { requestedAt: "asc" } : { requestedAt: "desc" },
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE
   });
-  return { rows, total, page, pageCount };
+  const enrollments = await db.enrollment.findMany({
+    where: { studentId: { in: rows.map(r => r.studentId) } },
+    select: { studentId: true, subjectId: true, reviewStatus: true, source: true, sectionRequestId: true,
+      subject: { select: { title: true, teacher: { select: { name: true } } } } }
+  });
+  const previews = rows.map(row => {
+    const current = row.student.sectionMemberships[0];
+    const own = enrollments.filter(e => e.studentId === row.studentId);
+    const title = (s: {title: string; teacher: {name: string} | null}) => s.title + (s.teacher ? ` (${s.teacher.name})` : "");
+    const changes = row.section.assignments.map(({ subject }) => {
+      const status = own.find(e => e.subjectId === subject.id)?.reviewStatus;
+      const action = status === "APPROVED" ? "Keep access" : status === "REJECTED" ? "Skip: rejected"
+        : !subject.published ? "Skip: unpublished" : status === "REVOKED" ? "Restore"
+        : status === "PENDING" ? "Approve pending" : "Enroll";
+      return `${title(subject)} — ${action}`;
+    });
+    const active = current?.sourceRequestId === row.id;
+    const losses = own.filter(e => e.reviewStatus === "APPROVED" && e.source === "SECTION_APPROVAL"
+      && e.sectionRequestId === current?.sourceRequestId
+      && (active || !row.section.assignments.some(a => a.subject.id === e.subjectId)));
+    return { ...row, active, current: current?.section.name, preview: [
+      ...(active ? [] : changes), ...losses.map(e => `${title(e.subject)} — Revoke`)
+    ] };
+  });
+  return { rows: previews, total, page, pageCount };
 }

@@ -85,6 +85,9 @@ export default async function AdminOverviewPage({
           Here’s what’s waiting for the school today.
         </p>
       </header>
+      {counts.sections > 0 && <Link className="mb-4 block text-sm font-medium underline" href="/admin/reviews?queue=sections">
+        Review section requests ({counts.sections} pending)
+      </Link>}
 
       <section
         aria-label="Summary"
