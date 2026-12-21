@@ -10,6 +10,17 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Native PostgreSQL verification passed; awaiting owner release review
+
+Supersedes the pause below. Tested `f7e88d6` (application unchanged from `2f9f975`) on the owner's loopback PostgreSQL 18.6 service. The ignored `.env.test.local` supplied the test connection only to verification processes. The dedicated owner had CREATEDB without superuser, CREATEROLE or BYPASSRLS. Preflight confirmed only the public application schema, zero tables/enums and no migration history. No authentication changes, administrator recovery, production connection, push or deployment.
+
+- `npm run test:postgres`: **66 passed, 0 failed/skipped/cancelled** (19,266.3998 ms). Native independent sessions covered competing section approvals (one membership and audit), both orderings against finalization, revocation, teacher reassignment, immutable snapshots, retries, attachments and admin auditing. The injected audit error was expected rollback coverage.
+- `npm test`: **75 passed, 0 failed/skipped/cancelled**, including action replay, impersonation, trusted student identity, oversight, enrollment and academic integrity. `npx tsc --noEmit` passed. Earlier Edge and lint evidence remains applicable; neither was repeated.
+- A local temporary runner used synthetic records and four fresh databases. The restored 14-migration baseline passed transactional SQL rollback, then two `npm run build` runs applied migration 15 once and zero migrations respectively. Prisma status was current. Backup restoration and rollback checks passed; see [release checklist and evidence](docs/deployment/2026-12-21-section-enrollment.md).
+- All temporary databases removed. Final check: control database empty, zero other databases owned by the runner. Synthetic dumps and SHA-256 manifests remain outside Git. The local role retains CREATEDB. The owner can revoke it when testing is finished.
+
+**Pending:** owner authorization for external actions, live target inventory, production backup and restore validation, release and live smoke checks. Local results cover synthetic data on PostgreSQL 18.6; the last recorded production profile used PostgreSQL 17.2.
+
 ### 2026-12-22 — Paused by owner; native PostgreSQL verification remains blocked
 
 - Implementation preserved at `2f9f975`. PostgreSQL 18 is running locally, but no authorized disposable database connection is configured in `FINALIZATION_TEST_POSTGRES_URL`. Docker and WSL were unavailable and no separate Linux test host was configured.

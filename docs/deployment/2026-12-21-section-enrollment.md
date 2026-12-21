@@ -1,16 +1,45 @@
-# Section enrollment release checklist — draft, blocked pending verification
+# Section enrollment release checklist — local verification passed, awaiting owner approval
 
 Scope: multi-grade definitions, offerings, templates and section enrollment only.
 No production action is authorized by this document. No module redistribution,
 demo reseed, role changes or historical data cleanup belongs in this release.
 
-## Before requesting release approval
+## 2026-12-22 — Disposable PostgreSQL evidence
 
-**2026-12-22 — Paused by owner.** No disposable native PostgreSQL connection
-is configured. Independent-session locking, native migration and recovery
-checks remain pending. Leave PostgreSQL authentication unchanged and do not
-perform administrator recovery. Resume only with owner direction and an
-authorized disposable target. The release gate remains closed.
+Tested `f7e88d6` on native loopback PostgreSQL 18.6. Independent-session
+tests passed 66/66, including competing approvals and both finalization
+orderings. Regression tests passed 75/75 and TypeScript passed. The earlier
+5/5 scoped Edge run used PGlite. No application changes since that run.
+
+1. Verified empty destinations by schema, tables, enums and absent migration
+   history. Applied the first 14 migrations with Prisma and populated synthetic
+   data. Verified custom dumps with SHA-256 and `pg_restore --list`.
+2. Restored the baseline into a distinct database (23 public tables, 9 enums).
+   Compared table contents, indexes, constraints, triggers and enum labels.
+   Account, Session and Verification comparisons used counts only. Explicit
+   transaction rollback of migration 15 restored the same baseline.
+3. Two full builds on the restored copy: migration 15 applied, then zero
+   pending. Prisma status current; 30 public tables, 9 enums. Verified four
+   matching Grades 7–10 definitions, all original offering fields except the
+   replaced grade column, approved/pending/rejected legacy rows, seven partial
+   unique indexes and empty new section, template, membership, assignment and
+   request tables. Progress, submission and feedback, exam start, finalized
+   grade, attachment metadata, access decision and audit records matched.
+4. Restored upgraded and original archives into separate empty databases,
+   verified data and schema again, removed one synthetic session and one
+   verification row from each recovery copy and compared all remaining tables.
+   Source unchanged. Removed all four rehearsal databases; control database
+   remained empty. No live cutover or external attachment storage tested.
+
+Synthetic archives under `%LOCALAPPDATA%\PostgreSQL\SBHS-Rehearsals\4439e217fa534296a8d15a648b4c39b3`:
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `empty.dump` | 1,007 | `f7cff6058f1dcc76027c0f1b82b7c9f35a8c4068b6acbb1f86cc820466fbbdd6` |
+| `legacy.dump` | 67,869 | `56efed6eaf56af96de84daea3650c3f64ba6f879a74f2fb2cc05ce3876a76dca` |
+| `upgraded.dump` | 95,213 | `fd3f0243c26b1a31bb6773d0e74eee58a595277a2b347927c109f4a041eea7ab` |
+
+## Before requesting release approval
 
 1. Record the exact local release SHA, clean working tree and previous live
    build SHA. Confirm the only pending migration is
