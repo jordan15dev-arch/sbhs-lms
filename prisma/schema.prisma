@@ -38,11 +38,17 @@ model User {
   memberships Member[]
   invitations Invitation[]
 
-  // LMS domain: subjects taught vs. subjects taken. Single role per ADR
+  // LMS domain: offerings taught vs. offerings taken. Single role per ADR
   // 0001 (student XOR teacher XOR admin), so these are independent of
   // `role`.
   subjects          Subject[]
   enrollments       Enrollment[]
+  sectionMemberships StudentSectionMembership[]
+  sectionRequests   SectionEnrollmentRequest[]
+  definedSubjects   SubjectDefinition[] @relation("DefinitionCreator")
+  sectionsCreated   Section[] @relation("SectionCreator")
+  membershipsAssigned SectionSubject[] @relation("SectionSubjectAssigner")
+  grantedMemberships StudentSectionMembership[] @relation("MembershipAssigner")
   submissions       Submission[] @relation("SubmissionStudent")
   gradedSubmissions Submission[] @relation("SubmissionGrader")
   attachmentsUploaded Attachment[] @relation("AttachmentUploader")
@@ -189,24 +195,153 @@ model Invitation {
   @@index([email])
 }
 
+// A Subject row is a section-time OFFERING of a reusable SubjectDefinition
+// (multi-grade revision SEC-20): own teacher (nullable until assigned),
+// curriculum, terms, and enrollments. Grade comes from the definition.
 model Subject {
-  gradeLevel         GradeLevel @default(GRADE_10)
   juniorHighWorkflow Boolean    @default(false)
   id          String   @id @default(cuid())
   title       String
   description String?
   published   Boolean  @default(false)
-  teacherId   String
+  teacherId   String?
+  subjectDefinitionId String
+  academicYear String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  teacher      User          @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  teacher      User?          @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  subjectDefinition SubjectDefinition @relation(fields: [subjectDefinitionId], references: [id], onDelete: Restrict)
   modules      Module[]
   enrollments  Enrollment[]
   subjectTerms SubjectTerm[]
+  sectionAssignments SectionSubject[]
 
-  @@index([published, gradeLevel])
+  @@index([published, subjectDefinitionId])
+  @@index([subjectDefinitionId])
   @@index([teacherId])
+}
+
+model GradeLevel {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  name       String
+  sortOrder  Int       @default(0)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  definitions SubjectDefinition[]
+  sections    Section[]
+  templates   GradeSubjectTemplate[]
+
+  @@index([archivedAt, sortOrder])
+}
+
+model SubjectDefinition {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  gradeLevelId  String
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  gradeLevel  GradeLevel @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict)
+  createdBy   User?      @relation("DefinitionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  offerings   Subject[]
+  templates   GradeSubjectTemplate[]
+  sectionSubjects SectionSubject[]
+
+  @@index([gradeLevelId])
+}
+
+model GradeSubjectTemplate {
+  id                  String    @id @default(cuid())
+  gradeLevelId        String
+  subjectDefinitionId String
+  assignedById        String?
+  assignedAt          DateTime  @default(now())
+  endedAt             DateTime?
+  gradeLevel          GradeLevel        @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade)
+  subjectDefinition   SubjectDefinition @relation(fields: [subjectDefinitionId], references: [id], onDelete: Restrict)
+
+  @@index([gradeLevelId])
+}
+
+model Section {
+  id           String    @id @default(cuid())
+  name         String
+  gradeLevelId String
+  academicYear String
+  archivedAt   DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  gradeLevel  GradeLevel @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict)
+  createdBy   User?      @relation("SectionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  memberships StudentSectionMembership[]
+  requests    SectionEnrollmentRequest[]
+  assignments SectionSubject[]
+
+  @@index([gradeLevelId, academicYear])
+  @@index([archivedAt])
+}
+
+model StudentSectionMembership {
+  id              String    @id @default(cuid())
+  studentId       String
+  sectionId       String
+  sourceRequestId String
+  assignedById    String?
+  assignedAt      DateTime  @default(now())
+  endedAt         DateTime?
+
+  student       User                    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section       Section                 @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  sourceRequest SectionEnrollmentRequest @relation(fields: [sourceRequestId], references: [id], onDelete: Restrict)
+  assignedBy    User?                   @relation("MembershipAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@index([sectionId])
+  @@index([endedAt])
+}
+
+model SectionSubject {
+  id                  String    @id @default(cuid())
+  sectionId           String
+  subjectId           String
+  subjectDefinitionId String
+  assignedById        String?
+  assignedAt          DateTime  @default(now())
+  endedAt             DateTime?
+
+  section           Section           @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  subject           Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  subjectDefinition SubjectDefinition @relation(fields: [subjectDefinitionId], references: [id], onDelete: Restrict)
+  assignedBy        User?             @relation("SectionSubjectAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([sectionId])
+  @@index([subjectId])
+}
+
+model SectionEnrollmentRequest {
+  id           String    @id @default(cuid())
+  studentId    String
+  sectionId    String
+  reviewStatus ReviewStatus @default(PENDING)
+  requestedAt  DateTime  @default(now())
+  decidedAt    DateTime?
+
+  student     User                      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section     Section                   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  memberships StudentSectionMembership[]
+  enrollments Enrollment[]
+
+  @@index([studentId])
+  @@index([sectionId])
+  @@index([reviewStatus, requestedAt])
 }
 
 model Module {
@@ -242,26 +377,36 @@ model Lesson {
   @@unique([id, moduleId])
 }
 
+enum EnrollmentSource {
+  SECTION_APPROVAL
+  LEGACY_INDIVIDUAL
+}
+
 model Enrollment {
   id         String   @id @default(cuid())
   studentId  String
   subjectId  String
   enrolledAt DateTime @default(now())
   reviewStatus ReviewStatus @default(PENDING)
+  source     EnrollmentSource @default(LEGACY_INDIVIDUAL)
+  sectionRequestId String?
 
   student       User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  sectionRequest SectionEnrollmentRequest? @relation(fields: [sectionRequestId], references: [id], onDelete: SetNull)
   lessonProgress LessonProgress[]
 
   @@unique([studentId, subjectId])
   @@index([subjectId])
   @@index([reviewStatus, enrolledAt])
+  @@index([sectionRequestId])
 }
 
 enum ReviewStatus {
   PENDING
   APPROVED
   REJECTED
+  REVOKED
 }
 
 // Snapshot identifiers and labels so later account or subject changes cannot
@@ -300,6 +445,22 @@ enum AuditAction {
   SUBJECT_CREATED
   SUBJECT_TEACHER_REASSIGNED
   SUBJECT_PUBLISHED
+  SECTION_CREATED
+  SECTION_UPDATED
+  SECTION_ARCHIVED
+  SECTION_SUBJECT_ASSIGNED
+  SECTION_SUBJECT_REMOVED
+  SECTION_ENROLLMENT_APPROVED
+  SECTION_ENROLLMENT_REJECTED
+  SECTION_ENROLLMENT_REVERSED
+  STUDENT_SECTION_UNASSIGNED
+  ENROLLMENT_REVOKED
+  GRADE_LEVEL_CREATED
+  GRADE_LEVEL_UPDATED
+  GRADE_LEVEL_ARCHIVED
+  SUBJECT_DEFINITION_CREATED
+  SUBJECT_DEFINITION_UPDATED
+  GRADE_TEMPLATE_UPDATED
 }
 
 // Unified append-only record of an administrator action (ADR 0001 §5):
@@ -343,13 +504,6 @@ enum Term {
   PRELIM
   MIDTERM
   FINALS
-}
-
-enum GradeLevel {
-  GRADE_7
-  GRADE_8
-  GRADE_9
-  GRADE_10
 }
 
 enum AssessmentScope {

@@ -1,6 +1,6 @@
 import { gradeColor } from "@/components/dashboard/grade-color";
 import { cn } from "@/lib/utils";
-import type { GradeLevelValue } from "@/lib/lms/grade-level";
+
 
 /**
  * Categorical grade pictogram tile ("Grade N" on the grade colour —
@@ -17,7 +17,7 @@ export function SignGradeTile({
   variant = "header",
   className,
 }: {
-  gradeLevel: GradeLevelValue;
+  gradeLevel: string;
   variant?: "header" | "card";
   className?: string;
 }) {

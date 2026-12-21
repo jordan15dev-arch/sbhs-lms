@@ -15,7 +15,11 @@ const assessmentTypes: Record<string, AssessmentType> = { TERM_ACTIVITY: "ACTIVI
 async function fixture(term: Term = "PRELIM") {
   const subjectId = randomUUID();
   const termId = `${subjectId}-${term}`;
-  await prisma.subject.create({ data: { id: subjectId, title: "Math", teacherId: "teacher" } });
+  const definitionId = `def-${subjectId}`;
+  await prisma.subjectDefinition.create({
+    data: { id: definitionId, title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+  });
+  await prisma.subject.create({ data: { id: subjectId, title: "Math", teacherId: "teacher", subjectDefinitionId: definitionId } });
   const enrollment = await prisma.enrollment.create({ data: { subjectId, studentId: "alice", reviewStatus: "APPROVED" } });
   await prisma.enrollment.create({ data: { subjectId, studentId: "applicant", reviewStatus: "PENDING" } });
   await prisma.subjectTerm.create({ data: { id: termId, subjectId, term, examWeight: 100,

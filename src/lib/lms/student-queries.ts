@@ -27,7 +27,6 @@ import {
   TERM_ORDER,
   type TermValue
 } from "./terms";
-import type { GradeLevelValue } from "./grade-level";
 
 export const DEFAULT_WEIGHTS: Weights = {
   activities: 20,
@@ -291,7 +290,7 @@ export type StudentSubjectPage = {
     id: string;
     title: string;
     description: string | null;
-    gradeLevel: GradeLevelValue;
+    gradeLevel: string;
     teacherName: string;
     enrolledAt: Date;
   };
@@ -325,7 +324,7 @@ export async function getStudentSubjectPage(
   const enrollment = await prisma.enrollment.findUnique({
     where: { studentId_subjectId: { studentId, subjectId }, reviewStatus: "APPROVED" },
     include: {
-      subject: { include: { teacher: { select: { name: true } } } }
+      subject: { include: { teacher: { select: { name: true } }, subjectDefinition: { include: { gradeLevel: { select: { code: true } } } } } }
     }
   });
 
@@ -574,8 +573,8 @@ export async function getStudentSubjectPage(
       id: enrollment.subject.id,
       title: enrollment.subject.title,
       description: enrollment.subject.description,
-      gradeLevel: enrollment.subject.gradeLevel,
-      teacherName: enrollment.subject.teacher.name,
+      gradeLevel: enrollment.subject.subjectDefinition.gradeLevel.code,
+      teacherName: enrollment.subject.teacher?.name ?? "Unassigned",
       enrolledAt: enrollment.enrolledAt
     },
     terms,
@@ -594,7 +593,7 @@ export async function getStudentSubjectPage(
 }
 
 export type StudentModulePage = {
-  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; gradeLevel: string };
   term: TermValue;
   finalized: boolean;
   module: ModuleView;
@@ -628,7 +627,7 @@ export async function getStudentModulePage(
       position: true,
       term: true,
       subjectId: true,
-      subject: { select: { id: true, title: true, gradeLevel: true } },
+      subject: { select: { id: true, title: true, subjectDefinition: { select: { gradeLevel: { select: { code: true } } } } } },
       lessons: {
         orderBy: { position: "asc" },
         select: { id: true, title: true, position: true }
@@ -722,7 +721,7 @@ export async function getStudentModulePage(
   const moduleIndex = siblingModules.findIndex((m) => m.id === moduleRow.id);
 
   return {
-    subject: moduleRow.subject,
+    subject: { id: moduleRow.subject.id, title: moduleRow.subject.title, gradeLevel: moduleRow.subject.subjectDefinition.gradeLevel.code },
     term: moduleRow.term,
     finalized:
       subjectTerm?.finalizedAt !== null && subjectTerm?.finalizedAt !== undefined,
@@ -757,7 +756,7 @@ export async function getStudentModulePage(
 }
 
 export type StudentLessonPage = {
-  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; gradeLevel: string };
   module: { id: string; title: string; term: TermValue; position: number };
   lessonNav: {
     prev: { id: string; title: string; position: number } | null;
@@ -811,7 +810,7 @@ export async function getStudentLessonPage(
           position: true,
           term: true,
           subjectId: true,
-          subject: { select: { id: true, title: true, gradeLevel: true } }
+          subject: { select: { id: true, title: true, subjectDefinition: { select: { gradeLevel: { select: { code: true } } } } } }
         }
       }
     }
@@ -886,7 +885,7 @@ export async function getStudentLessonPage(
   const lessonIndex = moduleLessons.findIndex((l) => l.id === lessonId);
 
   return {
-    subject: lesson.module.subject,
+    subject: { id: lesson.module.subject.id, title: lesson.module.subject.title, gradeLevel: lesson.module.subject.subjectDefinition.gradeLevel.code },
     module: {
       id: lesson.module.id,
       title: lesson.module.title,
@@ -922,7 +921,7 @@ export type StudentAssessmentPage = {
     lessonId: string | null;
     position: number;
   };
-  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; gradeLevel: string };
   term: TermValue;
   finalized: boolean;
   finalizedAt: Date | null;
@@ -968,7 +967,7 @@ async function readAssessmentPage(tx: Prisma.TransactionClient, subjectTermId: s
         select: {
           term: true,
           finalizedAt: true,
-          subject: { select: { id: true, title: true, gradeLevel: true } }
+          subject: { select: { id: true, title: true, subjectDefinition: { select: { gradeLevel: { select: { code: true } } } } } }
         }
       },
       submissions: {
@@ -1009,7 +1008,7 @@ async function readAssessmentPage(tx: Prisma.TransactionClient, subjectTermId: s
       lessonId: assessment.lessonId,
       position: assessment.position
     },
-    subject: assessment.subjectTerm.subject,
+    subject: { id: assessment.subjectTerm.subject.id, title: assessment.subjectTerm.subject.title, gradeLevel: assessment.subjectTerm.subject.subjectDefinition.gradeLevel.code },
     term: assessment.subjectTerm.term,
     finalized,
     finalizedAt: assessment.subjectTerm.finalizedAt

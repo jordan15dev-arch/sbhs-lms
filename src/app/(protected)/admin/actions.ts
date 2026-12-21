@@ -12,7 +12,6 @@ import {
   type AdminUserProfileInput,
 } from "@/lib/lms/admin-domain";
 import { failure, optionalText, requiredText, OK, type ActionResult } from "@/lib/lms/action-result";
-import { isGradeLevelValue } from "@/lib/lms/grade-level";
 import type { AppRole } from "@/lib/roles";
 
 function revalidateAdmin() {
@@ -185,19 +184,15 @@ export async function getDeleteBlockersAction(
 export async function createSubjectState(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const auth = await requireSession(["admin"]);
   if (!auth.ok) return failure("Administrator access required.");
-  const title = requiredText(form.get("title")) ?? "";
-  const gradeLevel = form.get("gradeLevel");
+  const subjectDefinitionId = requiredText(form.get("subjectDefinitionId"));
   const teacherId = requiredText(form.get("teacherId"));
+  if (!subjectDefinitionId) return failure("Choose a subject.");
   if (!teacherId) return failure("Choose a teacher for this subject.");
-  if (typeof gradeLevel !== "string" || !isGradeLevelValue(gradeLevel)) {
-    return failure("Choose a grade level.");
-  }
   try {
     await createAdminSubject(prisma, auth.data.user.id, {
-      title,
-      description: optionalText(form.get("description")),
-      gradeLevel,
+      subjectDefinitionId,
       teacherId,
+      academicYear: optionalText(form.get("academicYear")),
     });
   } catch (error) {
     return failure(error instanceof Error ? error.message : "Could not create the subject.");

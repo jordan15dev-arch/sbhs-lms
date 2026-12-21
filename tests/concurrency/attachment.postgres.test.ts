@@ -43,7 +43,10 @@ test("PostgreSQL attachment concurrency", async (t) => {
       { id: "teacher", name: "Teacher", email: "teacher@example.org", emailVerified: true, role: "teacher", teacherReview: "APPROVED" },
     ],
   });
-  await prisma.subject.create({ data: { id: "math", title: "Math", teacherId: "teacher", published: true } });
+  await prisma.subjectDefinition.create({
+    data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+  });
+  await prisma.subject.create({ data: { id: "math", title: "Math", teacherId: "teacher", published: true, subjectDefinitionId: "def-shared" } });
   const term = await prisma.subjectTerm.create({ data: { subjectId: "math", term: "PRELIM" } });
   const moduleRow = await prisma.module.create({
     data: { subjectId: "math", term: "PRELIM", title: "M1", position: 1 },

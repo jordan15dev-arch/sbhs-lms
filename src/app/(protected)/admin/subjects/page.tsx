@@ -62,10 +62,10 @@ export default async function AdminSubjectsPage() {
                 <div className="flex flex-wrap items-start gap-2">
                   <ReassignTeacherForm
                     subjectId={subject.id}
-                    teacherId={subject.teacherId}
+                    teacherId={subject.teacherId ?? ""}
                     teachers={teachers}
                     subjectTitle={subject.title}
-                    currentTeacher={{ id: subject.teacherId, name: subject.teacherName, email: subject.teacherEmail }}
+                    currentTeacher={{ id: subject.teacherId ?? "", name: subject.teacherName, email: subject.teacherEmail }}
                   />
                   <PublishSubjectForm subjectId={subject.id} published={subject.published} subjectTitle={subject.title} />
                 </div>

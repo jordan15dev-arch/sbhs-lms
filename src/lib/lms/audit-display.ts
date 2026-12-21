@@ -41,6 +41,21 @@ const AUDIT_FIELDS = [
   ["teacherId", "Teacher"],
   ["passwordSet", "Password set"],
   ["success", "Completed"],
+  ["sectionName", "Section"],
+  ["academicYear", "Academic year"],
+  ["provisionedCount", "Offerings provisioned"],
+  ["createdCount", "Enrollments created"],
+  ["flippedPendingCount", "Pending flipped"],
+  ["revivedRevokedCount", "Revoked revived"],
+  ["alreadyApprovedCount", "Already enrolled"],
+  ["sharedPreservedCount", "Shared preserved"],
+  ["revokedSolelyPreviousCount", "Revoked (section ended)"],
+  ["skippedRejectedCount", "Skipped (rejected)"],
+  ["skippedUnpublishedCount", "Skipped (unpublished)"],
+  ["addedCount", "Added"],
+  ["removedCount", "Removed"],
+  ["archivedAt", "Archived at"],
+  ["sortOrder", "Sort order"],
 ] as const;
 
 const SENSITIVE_KEY_PATTERN =
@@ -232,6 +247,44 @@ export function summarizeAuditChange(input: {
       const published = diffFor("published");
       if (!published) return "Subject publication updated";
       return published.after === "Yes" ? "Subject published" : "Subject unpublished";
+    }
+    case "SECTION_CREATED": {
+      const provisioned = isRecord(input.after) && typeof input.after.provisionedCount === "number"
+        ? ` (${input.after.provisionedCount} offering${input.after.provisionedCount === 1 ? "" : "s"} provisioned)` : "";
+      return `Section created${provisioned}`;
+    }
+    case "SECTION_UPDATED":
+      return "Section updated";
+    case "SECTION_ARCHIVED":
+      return "Section archived";
+    case "SECTION_SUBJECT_ASSIGNED":
+      return "Subject assigned to section";
+    case "SECTION_SUBJECT_REMOVED":
+      return "Subject removed from section";
+    case "SECTION_ENROLLMENT_APPROVED":
+      return `Section enrollment approved${transition("reviewStatus")}`;
+    case "SECTION_ENROLLMENT_REJECTED":
+      return `Section enrollment rejected${transition("reviewStatus")}`;
+    case "SECTION_ENROLLMENT_REVERSED":
+      return `Section enrollment reversed${transition("reviewStatus")}`;
+    case "STUDENT_SECTION_UNASSIGNED":
+      return "Student unassigned from section";
+    case "ENROLLMENT_REVOKED":
+      return `Enrollment revoked${transition("reviewStatus")}`;
+    case "GRADE_LEVEL_CREATED":
+      return "Grade level created";
+    case "GRADE_LEVEL_UPDATED":
+      return "Grade level updated";
+    case "GRADE_LEVEL_ARCHIVED":
+      return "Grade level archived";
+    case "SUBJECT_DEFINITION_CREATED":
+      return "Subject definition created";
+    case "SUBJECT_DEFINITION_UPDATED":
+      return "Subject definition updated";
+    case "GRADE_TEMPLATE_UPDATED": {
+      const added = isRecord(input.after) && typeof input.after.addedCount === "number" ? input.after.addedCount : 0;
+      const removed = isRecord(input.after) && typeof input.after.removedCount === "number" ? input.after.removedCount : 0;
+      return `Grade template updated (+${added}/−${removed} defaults)`;
     }
     default:
       return diffs.length

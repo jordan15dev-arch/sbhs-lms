@@ -43,7 +43,10 @@ test("oversight: viewer/writer separation, impersonation blocks, stored-state gu
       role: "teacher", teacherReview: "APPROVED"
     } });
     await user("s1", "student");
-    await prisma.subject.create({ data: { id: "sub1", title: "Math", teacherId: "t1", published: true } });
+    await prisma.subjectDefinition.create({
+      data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
+    await prisma.subject.create({ data: { id: "sub1", title: "Math", teacherId: "t1", published: true, subjectDefinitionId: "def-shared" } });
     const term = await prisma.subjectTerm.create({ data: { id: "pre1", subjectId: "sub1", term: "PRELIM" } });
     const mod = await prisma.module.create({ data: { id: "mod1", title: "M1", position: 1, term: "PRELIM", subjectId: "sub1" } });
     const act = await prisma.assessment.create({ data: {
@@ -53,9 +56,9 @@ test("oversight: viewer/writer separation, impersonation blocks, stored-state gu
       data: { studentId: "s1", subjectId: "sub1", reviewStatus: "APPROVED" }
     });
     const lesson = await prisma.lesson.create({ data: { id: "les1", title: "L1", position: 1, moduleId: mod.id } });
-    await prisma.subject.create({ data: { id: "subBanned", title: "BannedTeachSub", teacherId: "tbanned", published: true } });
-    await prisma.subject.create({ data: { id: "subUnver", title: "UnverTeachSub", teacherId: "tunver", published: true } });
-    await prisma.subject.create({ data: { id: "draftBanned", title: "DraftBanned", teacherId: "tbanned", published: false } });
+    await prisma.subject.create({ data: { id: "subBanned", title: "BannedTeachSub", teacherId: "tbanned", published: true, subjectDefinitionId: "def-shared" } });
+    await prisma.subject.create({ data: { id: "subUnver", title: "UnverTeachSub", teacherId: "tunver", published: true, subjectDefinitionId: "def-shared" } });
+    await prisma.subject.create({ data: { id: "draftBanned", title: "DraftBanned", teacherId: "tbanned", published: false, subjectDefinitionId: "def-shared" } });
 
     const probe = async (tx: Parameters<Parameters<typeof withWritableTerm>[2]>[0]) => {
       await tx.subjectTerm.update({ where: { id: term.id }, data: { activitiesWeight: 20 } });
@@ -113,8 +116,11 @@ test("oversight: viewer/writer separation, impersonation blocks, stored-state gu
     await changeUserRole(prisma, "a1", { targetId: "tbanned", role: "student", expectedRole: "teacher" });
 
     // Subject creation seeds all three terms in the creation transaction.
+    await prisma.subjectDefinition.create({
+      data: { id: "def-science", title: "Science", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
     const created = await createAdminSubject(prisma, "a1", {
-      title: "Science", gradeLevel: "GRADE_10", teacherId: "t2"
+      subjectDefinitionId: "def-science", teacherId: "t2"
     });
     const seeded = await prisma.subjectTerm.findMany({ where: { subjectId: created.id }, orderBy: { term: "asc" } });
     assert.deepEqual(seeded.map(row => row.term).sort(), ["FINALS", "MIDTERM", "PRELIM"]);

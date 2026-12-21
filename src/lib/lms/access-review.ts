@@ -18,10 +18,13 @@ export function parseReview(form: FormData): AccessReview | null {
   const decision = form.get("decision");
   const reason = form.get("reason");
   if ((kind !== "teacher" && kind !== "enrollment") || typeof id !== "string" || !id ||
-      (expected !== "" && expected !== "PENDING" && expected !== "APPROVED" && expected !== "REJECTED") ||
+      (expected !== "" && expected !== "PENDING" && expected !== "APPROVED" && expected !== "REJECTED" && expected !== "REVOKED") ||
       (decision !== "APPROVED" && decision !== "REJECTED") || expected === decision) return null;
+  // REVOKED enrollments (section-lifecycle withdrawal) may only be
+  // individually restored to APPROVED, with a reason (SEC-15).
+  if (expected === "REVOKED" && decision !== "APPROVED") return null;
   const trimmedReason = typeof reason === "string" ? reason.trim() : "";
-  const reversal = expected === "APPROVED" || expected === "REJECTED";
+  const reversal = expected === "APPROVED" || expected === "REJECTED" || expected === "REVOKED";
   if (trimmedReason.length > MAX_AUDIT_REASON_LENGTH) return null;
   if (reversal && !trimmedReason) return null;
   return { kind, id, expected: expected || null, decision, reason: trimmedReason || null };
@@ -30,7 +33,7 @@ export function parseReview(form: FormData): AccessReview | null {
 /** Read the reviewer from the database inside the same transaction as the decision. */
 export async function reviewAccess(db: PrismaClient, reviewerId: string, review: AccessReview) {
   const reason = review.reason?.trim() || null;
-  if ((review.expected === "APPROVED" || review.expected === "REJECTED") && !reason) {
+  if ((review.expected === "APPROVED" || review.expected === "REJECTED" || review.expected === "REVOKED") && !reason) {
     throw new Error("A reason is required to reverse a decision.");
   }
   if (reason && reason.length > MAX_AUDIT_REASON_LENGTH) throw new Error("Reason is too long.");

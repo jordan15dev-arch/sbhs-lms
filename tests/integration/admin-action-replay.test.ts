@@ -66,8 +66,11 @@ test("administrator replay of grading/curriculum/finalization is denied; teacher
     await user("admin", "admin");
     await user("teacher", "teacher", { teacherReview: "APPROVED" });
     await user("s1", "student");
+    await prisma.subjectDefinition.create({
+      data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
     const subject = await prisma.subject.create({
-      data: { id: "sub1", title: "Math", teacherId: "teacher", published: true },
+      data: { id: "sub1", title: "Math", teacherId: "teacher", published: true, subjectDefinitionId: "def-shared" },
     });
     const term = await prisma.subjectTerm.create({
       data: {

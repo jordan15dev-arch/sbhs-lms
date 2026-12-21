@@ -8,7 +8,6 @@ import type {
 } from "@/generated/prisma/client";
 
 import { deriveDisplayStatus, type DisplayStatus } from "./assessment-status";
-import type { GradeLevelValue } from "./grade-level";
 import { currentTerm, TERM_ORDER, type TermValue } from "./terms";
 import { buildTermViews, weightsFromTerm } from "./student-queries";
 import type { Weights } from "./grades";
@@ -19,7 +18,7 @@ import { hasAnyRole } from "../roles";
 export type TeacherSubjectCard = {
   id: string;
   title: string;
-  gradeLevel: GradeLevelValue;
+  gradeLevel: string;
   published: boolean;
   currentTerm: TermValue;
   moduleCount: number;
@@ -39,7 +38,7 @@ export async function getTeacherDashboard(
     select: {
       id: true,
       title: true,
-      gradeLevel: true,
+      subjectDefinition: { select: { gradeLevel: { select: { code: true } } } },
       published: true,
       subjectTerms: { select: { term: true, finalizedAt: true } },
       modules: { select: { term: true } }
@@ -64,7 +63,7 @@ export async function getTeacherDashboard(
       return {
         id: subject.id,
         title: subject.title,
-        gradeLevel: subject.gradeLevel,
+        gradeLevel: subject.subjectDefinition.gradeLevel.code,
         published: subject.published,
         currentTerm: current,
         moduleCount: subject.modules.filter(
@@ -397,7 +396,7 @@ const assessmentSelect = {
 } as const;
 
 export type TeacherTermPage = {
-  subject: { id: string; title: string; teacherName: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; teacherName: string; gradeLevel: string };
   term: TermValue;
   subjectTerm: SubjectTermRow;
   weights: Weights;
@@ -426,7 +425,7 @@ export async function getTeacherTermPage(
     select: {
       id: true,
       title: true,
-      gradeLevel: true,
+      subjectDefinition: { select: { gradeLevel: { select: { code: true } } } },
       teacher: { select: { name: true } },
       subjectTerms: { select: { term: true, finalizedAt: true } }
     }
@@ -505,8 +504,8 @@ export async function getTeacherTermPage(
     subject: {
       id: subject.id,
       title: subject.title,
-      teacherName: subject.teacher.name,
-      gradeLevel: subject.gradeLevel
+      teacherName: subject.teacher?.name ?? "Unassigned",
+      gradeLevel: subject.subjectDefinition.gradeLevel.code
     },
     term,
     subjectTerm,
@@ -542,7 +541,7 @@ export async function getTeacherTermPage(
 }
 
 export type TeacherModulePage = {
-  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; gradeLevel: string };
   module: {
     id: string;
     title: string;
@@ -565,7 +564,7 @@ export async function getTeacherModulePage(
       title: true,
       position: true,
       term: true,
-      subject: { select: { id: true, title: true, gradeLevel: true } },
+      subject: { select: { id: true, title: true, subjectDefinition: { select: { gradeLevel: { select: { code: true } } } } } },
       lessons: {
         orderBy: { position: "asc" },
         select: { id: true, title: true, position: true }
@@ -587,7 +586,7 @@ export async function getTeacherModulePage(
   );
 
   return {
-    subject: moduleRow.subject,
+    subject: { id: moduleRow.subject.id, title: moduleRow.subject.title, gradeLevel: moduleRow.subject.subjectDefinition.gradeLevel.code },
     module: {
       id: moduleRow.id,
       title: moduleRow.title,
@@ -602,7 +601,7 @@ export async function getTeacherModulePage(
 }
 
 export type TeacherLessonPage = {
-  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; gradeLevel: string };
   module: { id: string; title: string; term: TermValue };
   lesson: {
     id: string;
@@ -630,7 +629,7 @@ export async function getTeacherLessonPage(
           id: true,
           title: true,
           term: true,
-          subject: { select: { id: true, title: true, gradeLevel: true } }
+          subject: { select: { id: true, title: true, subjectDefinition: { select: { gradeLevel: { select: { code: true } } } } } }
         }
       },
       assessments: {
@@ -650,7 +649,7 @@ export async function getTeacherLessonPage(
   );
 
   return {
-    subject: lesson.module.subject,
+    subject: { id: lesson.module.subject.id, title: lesson.module.subject.title, gradeLevel: lesson.module.subject.subjectDefinition.gradeLevel.code },
     module: {
       id: lesson.module.id,
       title: lesson.module.title,
@@ -684,7 +683,7 @@ export type TeacherSubmissionRow = {
 };
 
 export type TeacherAssessmentPage = {
-  subject: { id: string; title: string; gradeLevel: GradeLevelValue };
+  subject: { id: string; title: string; gradeLevel: string };
   term: TermValue;
   subjectTerm: SubjectTermRow;
   finalized: boolean;
@@ -737,7 +736,7 @@ export async function getTeacherAssessmentPage(
           examWeight: true,
           finalizedAt: true,
           finalizedById: true,
-          subject: { select: { id: true, title: true, gradeLevel: true } }
+          subject: { select: { id: true, title: true, subjectDefinition: { select: { gradeLevel: { select: { code: true } } } } } }
         }
       },
       module: { select: { id: true, title: true } },
@@ -793,7 +792,7 @@ export async function getTeacherAssessmentPage(
   );
 
   return {
-    subject: assessment.subjectTerm.subject,
+    subject: { id: assessment.subjectTerm.subject.id, title: assessment.subjectTerm.subject.title, gradeLevel: assessment.subjectTerm.subject.subjectDefinition.gradeLevel.code },
     term: assessment.subjectTerm.term,
     subjectTerm: {
       id: assessment.subjectTerm.id,

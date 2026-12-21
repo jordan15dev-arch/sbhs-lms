@@ -104,7 +104,10 @@ test("PostgreSQL admin audit concurrency (Phase 1B)", async t => {
     await prisma.user.update({ where: { id: adminA.id }, data: { banned: true } });
     await assert.rejects(bootstrapFirstAdmin(prisma, emails[0]), /active ban/);
     await prisma.user.update({ where: { id: adminA.id }, data: { banned: false } });
-    const owned = await prisma.subject.create({ data: { title: "Bootstrap ownership check", teacherId: adminA.id } });
+    await prisma.subjectDefinition.create({
+      data: { id: "def-bootstrap", title: "Bootstrap ownership check", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
+    const owned = await prisma.subject.create({ data: { title: "Bootstrap ownership check", teacherId: adminA.id, subjectDefinitionId: "def-bootstrap" } });
     await assert.rejects(bootstrapFirstAdmin(prisma, emails[0]), /Reassign subjects first/);
     await prisma.subject.delete({ where: { id: owned.id } });
     await gate.query("SELECT pg_advisory_lock($1)", [ADMIN_GUARD_LOCK_KEY]);

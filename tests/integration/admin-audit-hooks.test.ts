@@ -91,7 +91,10 @@ before(async () => {
   await prisma.user.update({ where: { id: student1.id }, data: { role: "student", emailVerified: true } });
   await prisma.user.update({ where: { id: teacher1.id }, data: { role: "teacher", teacherReview: "APPROVED", emailVerified: true } });
   await prisma.user.update({ where: { id: clean1.id }, data: { role: "student", emailVerified: true } });
-  await prisma.subject.create({ data: { id: "subT", title: "Math", teacherId: teacher1.id } });
+  await prisma.subjectDefinition.create({
+    data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+  });
+  await prisma.subject.create({ data: { id: "subT", title: "Math", teacherId: teacher1.id, subjectDefinitionId: "def-shared" } });
   adminCookie = await cookieFor("admin1@example.org");
   studentCookie = await cookieFor("student1@example.org");
 });

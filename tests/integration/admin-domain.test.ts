@@ -60,7 +60,10 @@ test("audited admin domain: role guards, subjects, guarded delete", async () => 
     assert.deepEqual(verification.before, { emailVerified: false });
     assert.deepEqual(verification.after, { emailVerified: true });
     await user("s4", "student");
-    await prisma.subject.create({ data: { id: "sub1", title: "Math", teacherId: "t1", published: true } });
+    await prisma.subjectDefinition.create({
+      data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
+    await prisma.subject.create({ data: { id: "sub1", title: "Math", teacherId: "t1", published: true, subjectDefinitionId: "def-shared" } });
     const term = await prisma.subjectTerm.create({ data: { id: "pre1", subjectId: "sub1", term: "PRELIM" } });
     const assessment = await prisma.assessment.create({ data: {
       id: "act1", subjectTermId: term.id, scope: "TERM", type: "EXAM", title: "Quiz", maxScore: 10, position: 1,
@@ -112,24 +115,28 @@ test("audited admin domain: role guards, subjects, guarded delete", async () => 
       changeUserRole(prisma, "a1", { targetId: "s2", role: "student", expectedRole: "student" }),
       /changed/);
 
-    // Subject creation (draft minimal) + publish toggle.
+    // Offering creation from a definition (draft minimal) + publish toggle.
+    await prisma.subjectDefinition.create({
+      data: { id: "def-filipino", title: "Filipino", description: "Wika", gradeLevel: { connect: { code: "GRADE_9" } } }
+    });
     const created = await createAdminSubject(prisma, "a1", {
-      title: " Filipino ", description: "Wika", gradeLevel: "GRADE_9", teacherId: "t2",
+      subjectDefinitionId: "def-filipino", teacherId: "t2",
     });
     assert.equal(created.title, "Filipino");
     assert.equal(created.published, false);
     assert.equal(created.juniorHighWorkflow, false);
-    assert.equal(created.gradeLevel, "GRADE_9");
+    assert.equal(
+      (await prisma.subjectDefinition.findUniqueOrThrow({
+        where: { id: created.subjectDefinitionId }, include: { gradeLevel: true }
+      })).gradeLevel.code,
+      "GRADE_9");
     assert.ok(await prisma.auditEvent.findFirst({ where: { action: "SUBJECT_CREATED", subjectId: created.id } }));
     await assert.rejects(createAdminSubject(prisma, "a1", {
-      title: "X", gradeLevel: "GRADE_9", teacherId: "s4",
+      subjectDefinitionId: "def-filipino", teacherId: "s4",
     }), /approved teacher/);
     await assert.rejects(createAdminSubject(prisma, "a1", {
-      title: "X", gradeLevel: "GRADE_11" as never, teacherId: "t2",
-    }), /grade level/);
-    await assert.rejects(createAdminSubject(prisma, "a1", {
-      title: "  ", gradeLevel: "GRADE_9", teacherId: "t2",
-    }), /title/);
+      subjectDefinitionId: "def-missing", teacherId: "t2",
+    }), /found/);
     await setSubjectPublished(prisma, "a1", { subjectId: created.id, published: true });
     const pubAuditCount = await prisma.auditEvent.count({ where: { action: "SUBJECT_PUBLISHED" } });
     assert.equal(pubAuditCount, 1);

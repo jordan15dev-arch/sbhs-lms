@@ -108,8 +108,11 @@ test("submission integrity across deadlines, retries, concurrency and finalizati
       }))
     });
 
+    await prisma.subjectDefinition.create({
+      data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
     await prisma.subject.create({
-      data: { id: "math", title: "Math", teacherId: "teacher", published: true }
+      data: { id: "math", title: "Math", teacherId: "teacher", published: true, subjectDefinitionId: "def-shared" }
     });
 
     await prisma.enrollment.createMany({

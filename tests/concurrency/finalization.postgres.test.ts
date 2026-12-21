@@ -73,7 +73,11 @@ test("PostgreSQL finalization", async t => {
     teacherReview: id === "teacher" || id === "teacher2" ? "APPROVED" : null
   })) });
   async function fixture() {
-    const { id: subjectId } = await prisma.subject.create({ data: { title: "Math", teacherId: "teacher" } });
+    const definitionId = `def-${randomUUID()}`;
+    await prisma.subjectDefinition.create({
+      data: { id: definitionId, title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
+    const { id: subjectId } = await prisma.subject.create({ data: { title: "Math", teacherId: "teacher", subjectDefinitionId: definitionId } });
     await prisma.enrollment.createMany({ data: students.map(studentId => ({
       studentId, subjectId, reviewStatus: studentId === "applicant" ? "PENDING" : "APPROVED"
     })) });

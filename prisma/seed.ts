@@ -561,12 +561,22 @@ async function seedSubject(teacherId: string, seed: SeedSubject) {
   }
 
   if (!subject) {
+    const definition = await prisma.subjectDefinition.findFirst({
+      where: { title: seed.title, gradeLevel: { code: "GRADE_10" } }
+    }) ?? await prisma.subjectDefinition.create({
+      data: {
+        title: seed.title,
+        description: seed.description,
+        gradeLevel: { connect: { code: "GRADE_10" } }
+      }
+    });
     subject = await prisma.subject.create({
       data: {
         title: seed.title,
         description: seed.description,
         published: seed.published,
-        teacherId
+        teacherId,
+        subjectDefinitionId: definition.id
       }
     });
     console.log(`created: ${seed.title}`);

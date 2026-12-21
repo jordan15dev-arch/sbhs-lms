@@ -21,7 +21,7 @@ export function NoEnrollments() {
         </EmptyMedia>
         <EmptyTitle className="text-base font-extrabold [font-family:var(--font-display)]">No subjects yet</EmptyTitle>
         <EmptyDescription>
-          No approved enrollments yet. Browse subjects to request access or check a request.
+          No approved enrollments yet. Your published subjects appear here after section approval.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

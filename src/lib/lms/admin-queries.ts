@@ -1,4 +1,4 @@
-import type { AuditAction, GradeLevel, ReviewStatus } from "@/generated/prisma/client";
+import type { AuditAction, ReviewStatus } from "@/generated/prisma/client";
 import { prisma } from "@/server/db/prisma";
 import { academicRoles } from "@/lib/roles";
 
@@ -12,10 +12,17 @@ export const AUDIT_ACTION_VALUES: AuditAction[] = [
   "USER_DELETED", "SESSION_REVOKED", "SESSIONS_REVOKED", "PASSWORD_SET",
   "IMPERSONATED", "IMPERSONATION_STOPPED", "SUBJECT_CREATED",
   "SUBJECT_TEACHER_REASSIGNED", "SUBJECT_PUBLISHED",
+  "SECTION_CREATED", "SECTION_UPDATED", "SECTION_ARCHIVED",
+  "SECTION_SUBJECT_ASSIGNED", "SECTION_SUBJECT_REMOVED",
+  "SECTION_ENROLLMENT_APPROVED", "SECTION_ENROLLMENT_REJECTED",
+  "SECTION_ENROLLMENT_REVERSED", "STUDENT_SECTION_UNASSIGNED",
+  "ENROLLMENT_REVOKED", "GRADE_LEVEL_CREATED", "GRADE_LEVEL_UPDATED",
+  "GRADE_LEVEL_ARCHIVED", "SUBJECT_DEFINITION_CREATED",
+  "SUBJECT_DEFINITION_UPDATED", "GRADE_TEMPLATE_UPDATED",
 ];
 
 export function isQueueStatus(value: string | undefined): value is QueueStatus {
-  return value === "PENDING" || value === "APPROVED" || value === "REJECTED" || value === "ALL";
+  return value === "PENDING" || value === "APPROVED" || value === "REJECTED" || value === "REVOKED" || value === "ALL";
 }
 
 export function parsePage(value: string | undefined): number {
@@ -54,7 +61,7 @@ export async function teacherQueue(input: { page: number; status: QueueStatus; q
     prisma.user.count({ where: base }),
   ]);
   const counts: Record<QueueStatus, number> = {
-    PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount, ALL: allCount,
+    PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount, REVOKED: 0, ALL: allCount,
   };
   const total = input.status === "ALL" ? allCount : counts[input.status];
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -80,15 +87,16 @@ export async function enrollmentQueue(input: { page: number; status: QueueStatus
       }
     : {};
   const base = search;
-  const countWhere = (s: "PENDING" | "APPROVED" | "REJECTED") => ({ AND: [base, { reviewStatus: s }] });
-  const [pendingCount, approvedCount, rejectedCount, allCount] = await Promise.all([
+  const countWhere = (s: ReviewStatus) => ({ AND: [base, { reviewStatus: s }] });
+  const [pendingCount, approvedCount, rejectedCount, revokedCount, allCount] = await Promise.all([
     prisma.enrollment.count({ where: countWhere("PENDING") }),
     prisma.enrollment.count({ where: countWhere("APPROVED") }),
     prisma.enrollment.count({ where: countWhere("REJECTED") }),
+    prisma.enrollment.count({ where: countWhere("REVOKED") }),
     prisma.enrollment.count({ where: base }),
   ]);
   const counts: Record<QueueStatus, number> = {
-    PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount, ALL: allCount,
+    PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount, REVOKED: revokedCount, ALL: allCount,
   };
   const total = input.status === "ALL" ? allCount : counts[input.status];
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -107,11 +115,12 @@ export async function enrollmentQueue(input: { page: number; status: QueueStatus
 }
 
 export async function pendingCounts() {
-  const [teachers, enrollments] = await Promise.all([
+  const [teachers, enrollments, sections] = await Promise.all([
     prisma.user.count({ where: { teacherReview: "PENDING" } }),
     prisma.enrollment.count({ where: { reviewStatus: "PENDING" } }),
+    prisma.sectionEnrollmentRequest.count({ where: { reviewStatus: "PENDING" } }),
   ]);
-  return { teachers, enrollments };
+  return { teachers, enrollments, sections };
 }
 
 /** Unified audit history, newest first, filterable by action and text. */
@@ -144,9 +153,9 @@ export type AdminSubjectRow = {
   id: string;
   title: string;
   description: string | null;
-  gradeLevel: GradeLevel;
+  gradeLevel: string;
   published: boolean;
-  teacherId: string;
+  teacherId: string | null;
   teacherName: string;
   teacherEmail: string;
   enrollmentCount: number;
@@ -154,9 +163,10 @@ export type AdminSubjectRow = {
 
 export async function adminSubjects(): Promise<AdminSubjectRow[]> {
   const subjects = await prisma.subject.findMany({
-    orderBy: [{ gradeLevel: "asc" }, { title: "asc" }],
+    orderBy: [{ subjectDefinition: { gradeLevel: { sortOrder: "asc" } } }, { title: "asc" }],
     include: {
       teacher: { select: { name: true, email: true } },
+      subjectDefinition: { include: { gradeLevel: { select: { code: true } } } },
       _count: { select: { enrollments: true } },
     },
   });
@@ -164,11 +174,11 @@ export async function adminSubjects(): Promise<AdminSubjectRow[]> {
     id: subject.id,
     title: subject.title,
     description: subject.description,
-    gradeLevel: subject.gradeLevel,
+    gradeLevel: subject.subjectDefinition.gradeLevel.code,
     published: subject.published,
     teacherId: subject.teacherId,
-    teacherName: subject.teacher.name,
-    teacherEmail: subject.teacher.email,
+    teacherName: subject.teacher?.name ?? "Unassigned",
+    teacherEmail: subject.teacher?.email ?? "",
     enrollmentCount: subject._count.enrollments,
   }));
 }

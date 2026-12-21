@@ -1,6 +1,9 @@
-import { Prisma, type AuditAction, type GradeLevel, type PrismaClient } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { writeAuditEvent } from "@/lib/lms/audit-write";
+
+export { writeAuditEvent, type AuditEventInput } from "@/lib/lms/audit-write";
 import { academicRoles, hasActiveAccount, type AppRole } from "@/lib/roles";
-import { isGradeLevelValue } from "@/lib/lms/grade-level";
+import { emptyGrantOutcome, grantOffering, grantOutcomeCounts, type GrantOutcome } from "@/lib/lms/enrollment-grants";
 
 export const MAX_AUDIT_REASON_LENGTH = 500;
 
@@ -22,37 +25,6 @@ export async function lockAdminGuard(tx: Tx) {
 type Tx = Prisma.TransactionClient;
 type Db = PrismaClient | Tx;
 
-export type AuditEventInput = {
-  actorId: string;
-  actorEmail: string;
-  action: AuditAction;
-  targetId?: string | null;
-  targetEmail?: string | null;
-  subjectId?: string | null;
-  subjectTitle?: string | null;
-  reason?: string | null;
-  before?: Prisma.InputJsonValue;
-  after?: Prisma.InputJsonValue;
-};
-
-/** Append the unified audit record inside the caller's transaction (ADR 0001 §5). */
-export async function writeAuditEvent(tx: Db, event: AuditEventInput) {
-  await tx.auditEvent.create({
-    data: {
-      actorId: event.actorId,
-      actor: event.actorEmail,
-      action: event.action,
-      targetId: event.targetId ?? null,
-      target: event.targetEmail ?? null,
-      subjectId: event.subjectId ?? null,
-      subject: event.subjectTitle ?? null,
-      reason: event.reason ?? null,
-      ...(event.before !== undefined ? { before: event.before } : {}),
-      ...(event.after !== undefined ? { after: event.after } : {})
-    }
-  });
-}
-
 /**
  * Lock every stored-admin row FOR SHARE and count those currently active
  * (verified, not banned). Locking closes the two-admins-demote-each-other
@@ -65,14 +37,14 @@ export async function lockActiveAdmins(tx: Tx): Promise<number> {
   return admins.filter(user => academicRoles(user).includes("admin")).length;
 }
 
-async function requireAdminActor(tx: Tx, actorId: string) {
+export async function requireAdminActor(tx: Tx, actorId: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${actorId} FOR SHARE`;
   const actor = await tx.user.findUnique({ where: { id: actorId } });
   if (!actor || !academicRoles(actor).includes("admin")) throw new Error("Administrator access required.");
   return actor;
 }
 
-async function lockUser(tx: Tx, id: string) {
+export async function lockUser(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
   return tx.user.findUniqueOrThrow({ where: { id } });
 }
@@ -85,7 +57,7 @@ async function assertTeacherReassignable(tx: Tx, teacherId: string) {
   }
 }
 
-async function requireEffectiveTeacher(tx: Tx, teacherId: string) {
+export async function requireEffectiveTeacher(tx: Tx, teacherId: string) {
   // FOR SHARE serializes against a concurrent demotion/ban of this teacher
   // (finding #10): the eligibility read below then sees the committed state.
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${teacherId} FOR SHARE`;
@@ -269,32 +241,50 @@ export async function updateAdminUserProfile(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
-/** Admin subject creation (ADR 0001 §1, OPEN-2): draft, one approved teacher. */
+/** Seed all three terms for a new offering (owner Option C decision). */
+export async function seedOfferingTerms(tx: Tx, subjectId: string) {
+  await tx.subjectTerm.createMany({
+    data: (["PRELIM", "MIDTERM", "FINALS"] as const).map(term => ({ subjectId, term }))
+  });
+}
+
+/**
+ * Admin offering creation from a reusable definition (SEC-20): draft, one
+ * effective teacher, title/description snapshotted from the definition.
+ */
 export async function createAdminSubject(
   db: PrismaClient,
   actorId: string,
-  input: { title: string; description?: string | null; gradeLevel: string; teacherId: string }
+  input: { subjectDefinitionId: string; teacherId: string; academicYear?: string | null }
 ) {
-  const title = input.title.trim();
-  if (!title) throw new Error("Subject title is required.");
-  if (!isGradeLevelValue(input.gradeLevel)) throw new Error("Invalid grade level.");
-  const description = input.description?.trim() || null;
+  if (!input.subjectDefinitionId) throw new Error("Choose a subject.");
   return db.$transaction(async tx => {
     const actor = await requireAdminActor(tx, actorId);
     const teacher = await requireEffectiveTeacher(tx, input.teacherId);
+    const definition = await tx.subjectDefinition.findUniqueOrThrow({
+      where: { id: input.subjectDefinitionId }, include: { gradeLevel: true }
+    });
+    if (definition.gradeLevel.archivedAt) throw new Error("That grade level is archived.");
+    const academicYear = input.academicYear?.trim() || null;
     const subject = await tx.subject.create({
-      data: { title, description, gradeLevel: input.gradeLevel as GradeLevel, teacherId: teacher.id }
+      data: {
+        title: definition.title,
+        description: definition.description,
+        subjectDefinitionId: definition.id,
+        teacherId: teacher.id,
+        academicYear
+      }
     });
-    // Seed all three terms transactionally (owner Option C decision) so
-    // oversight reads never need lazy backfill writes.
-    await tx.subjectTerm.createMany({
-      data: (["PRELIM", "MIDTERM", "FINALS"] as const).map(term => ({ subjectId: subject.id, term }))
-    });
+    await seedOfferingTerms(tx, subject.id);
     await writeAuditEvent(tx, {
       actorId, actorEmail: actor.email, action: "SUBJECT_CREATED",
       targetId: teacher.id, targetEmail: teacher.email,
       subjectId: subject.id, subjectTitle: subject.title,
-      after: { title: subject.title, gradeLevel: subject.gradeLevel, teacherId: teacher.id, published: false }
+      after: {
+        title: subject.title, gradeLevel: definition.gradeLevel.code,
+        subjectDefinitionId: definition.id, teacherId: teacher.id,
+        published: false, academicYear
+      }
     });
     return subject;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
@@ -325,30 +315,88 @@ export async function reassignSubjectTeacher(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
-/** Publish/unpublish a subject. No-op (and no audit) when already in that state. */
+async function withSerializationRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt < 3 && error instanceof Prisma.PrismaClientKnownRequestError
+        && (error.code === "P2034" || (error.code === "P2010" && /40001|40P01/.test(error.message)))) {
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+/**
+ * Publish/unpublish an offering. No-op (and no audit) when already in that
+ * state. Publishing requires an effective teacher and, for section-assigned
+ * offerings, atomically enrolls the section's current members (SEC-21
+ * enroll-on-publish) in the same transaction.
+ */
 export async function setSubjectPublished(
   db: PrismaClient,
   actorId: string,
   input: { subjectId: string; published: boolean }
-) {
-  return db.$transaction(async tx => {
+): Promise<{ subject: Awaited<ReturnType<PrismaClient["subject"]["findUniqueOrThrow"]>>; sync: GrantOutcome | null }> {
+  return withSerializationRetry(() => db.$transaction(async tx => {
+    // Serialize roster discovery with assignment and membership changes.
+    await lockAdminGuard(tx);
     const actor = await requireAdminActor(tx, actorId);
+    // SEC-21 discovery before row locks so the global order stays
+    // students (id order) -> section -> offering (SEC-10).
+    let sectionId: string | null = null;
+    if (input.published) {
+      const join = await tx.sectionSubject.findFirst({
+        where: { subjectId: input.subjectId, endedAt: null }, select: { sectionId: true }
+      });
+      if (join) {
+        sectionId = join.sectionId;
+        const members = await tx.studentSectionMembership.findMany({
+          where: { sectionId: join.sectionId, endedAt: null },
+          select: { studentId: true }, orderBy: { studentId: "asc" }
+        });
+        for (const member of members) await lockUser(tx, member.studentId);
+        await tx.$queryRaw`SELECT id FROM "Section" WHERE id = ${join.sectionId} FOR SHARE`;
+      }
+    }
     await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${input.subjectId} FOR UPDATE`;
     const subject = await tx.subject.findUniqueOrThrow({ where: { id: input.subjectId } });
-    if (subject.published === input.published) return subject;
+    if (subject.published === input.published) return { subject, sync: null };
     // Publishing revalidates the assigned teacher is still effective (#11);
     // unpublishing is always allowed so a subject can be pulled from the catalogue.
-    if (input.published) await requireEffectiveTeacher(tx, subject.teacherId);
+    if (input.published) {
+      if (!subject.teacherId) throw new Error("Assign a teacher before publishing this subject.");
+      await requireEffectiveTeacher(tx, subject.teacherId);
+    }
     const updated = await tx.subject.update({
       where: { id: subject.id }, data: { published: input.published }
     });
+    let sync: GrantOutcome | null = null;
+    if (input.published && sectionId) {
+      sync = emptyGrantOutcome();
+      const memberships = await tx.studentSectionMembership.findMany({
+        where: { sectionId, endedAt: null },
+        select: { studentId: true, sourceRequestId: true },
+        orderBy: { studentId: "asc" }
+      });
+      for (const membership of memberships) {
+        await grantOffering(
+          tx, actor, membership.studentId,
+          { id: updated.id, title: updated.title, published: true },
+          membership.sourceRequestId, sync
+        );
+      }
+    }
     await writeAuditEvent(tx, {
       actorId, actorEmail: actor.email, action: "SUBJECT_PUBLISHED",
       subjectId: subject.id, subjectTitle: subject.title,
-      before: { published: subject.published }, after: { published: input.published }
+      before: { published: subject.published },
+      after: { published: input.published, ...(sync ? grantOutcomeCounts(sync) : {}) }
     });
-    return updated;
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    return { subject: updated, sync };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }));
 }
 
 /**
@@ -357,15 +405,17 @@ export async function setSubjectPublished(
  * snapshots. Bare PENDING/REJECTED enrollments without progress do not block.
  */
 export async function deleteBlockers(db: Db, targetId: string): Promise<string[]> {
-  const [subjects, asStudent, asGrader, grades, finalized, progress] = await Promise.all([
+  const [subjects, asStudent, asGrader, grades, finalized, progress, memberships] = await Promise.all([
     db.subject.count({ where: { teacherId: targetId } }),
     db.submission.count({ where: { studentId: targetId } }),
     db.submission.count({ where: { gradedById: targetId } }),
     db.termGrade.count({ where: { studentId: targetId } }),
     db.subjectTerm.count({ where: { finalizedById: targetId } }),
-    db.enrollment.count({ where: { studentId: targetId, lessonProgress: { some: {} } } })
+    db.enrollment.count({ where: { studentId: targetId, lessonProgress: { some: {} } } }),
+    db.studentSectionMembership.count({ where: { studentId: targetId } })
   ]);
   const blockers: string[] = [];
+  if (memberships) blockers.push("has section membership history");
   if (subjects) blockers.push(`owns ${subjects} subject${subjects === 1 ? "" : "s"} as teacher`);
   if (asStudent) blockers.push(`has ${asStudent} submission${asStudent === 1 ? "" : "s"}`);
   if (asGrader) blockers.push(`graded ${asGrader} submission${asGrader === 1 ? "" : "s"}`);

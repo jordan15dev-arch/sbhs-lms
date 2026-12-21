@@ -67,8 +67,11 @@ test("attachment registration: verified, quarantined, capped, frozen, deletable"
         { id: "student", name: "Student", email: "student@example.org", emailVerified: true, role: "student" },
       ],
     });
+    await prisma.subjectDefinition.create({
+      data: { id: "def-shared", title: "Math", gradeLevel: { connect: { code: "GRADE_10" } } }
+    });
     await prisma.subject.create({
-      data: { id: "math", title: "Math", teacherId: "teacher", published: true },
+      data: { id: "math", title: "Math", teacherId: "teacher", published: true, subjectDefinitionId: "def-shared" },
     });
     const term = await prisma.subjectTerm.create({ data: { subjectId: "math", term: "PRELIM" } });
     const finalizedTerm = await prisma.subjectTerm.create({

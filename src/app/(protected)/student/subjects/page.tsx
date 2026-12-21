@@ -11,12 +11,10 @@ import { gradeColor } from "@/components/dashboard/grade-color";
 
 import { effectiveRole } from "@/components/layouts/workspace-config";
 import { signTokensClass } from "@/components/sign/sign-classes";
-import { EnrollButton } from "@/components/lms/student/enroll-button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { prisma } from "@/server/db/prisma";
 import { parseRoles } from "@/lib/roles";
 
-import { enrollInSubject } from "./actions";
 
 export const metadata = { title: "Browse Subjects" };
 
@@ -25,15 +23,17 @@ export const metadata = { title: "Browse Subjects" };
 export const instant = false;
 
 /** Enrollment status as a sign chip (text always carries the state). */
-function StatusChip({ kind }: { kind: "enrolled" | "awaiting" | "rejected" }) {
+function StatusChip({ kind }: { kind: "enrolled" | "awaiting" | "rejected" | "revoked" }) {
   const labels = {
     enrolled: "Enrolled",
     awaiting: "Awaiting approval",
     rejected: "Request rejected",
+    revoked: "Access ended",
   } as const;
   const styles = {
     enrolled: "bg-[var(--sign-panel)] text-[var(--sign-paper)]",
     awaiting: "border-2 border-[var(--sign-line)] text-[var(--sign-fg)]",
+    revoked: "border-2 border-[var(--sign-line)] text-[var(--sign-muted)]",
     rejected:
       "border-2 border-[#B91C1C] text-[#B91C1C] dark:border-[#FF9AA0] dark:text-[#FF9AA0]",
   } as const;
@@ -67,10 +67,11 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   const needsPageSignTokens = effectiveRole(roles) === "admin";
 
   const subjects = await prisma.subject.findMany({
-    where: { published: true, ...(grade ? { gradeLevel: grade } : {}) },
-    orderBy: [{ gradeLevel: "asc" }, { createdAt: "asc" }],
+    where: { published: true, ...(grade ? { subjectDefinition: { gradeLevel: { code: grade } } } : {}) },
+    orderBy: [{ subjectDefinition: { gradeLevel: { sortOrder: "asc" } } }, { createdAt: "asc" }],
     include: {
       teacher: { select: { name: true } },
+      subjectDefinition: { select: { gradeLevel: { select: { code: true } } } },
       modules: { include: { lessons: { select: { id: true } } } },
       // Which of these is the student already in (empty array for
       // non-students — they see the catalogue read-only).
@@ -92,8 +93,8 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
         </h1>
         <p className="text-sm text-[var(--sign-muted)]">
           {isStudent
-            ? "Request enrollment. An administrator verifies access to each subject."
-            : "Published subjects across Grades 7–10."}
+            ? "When an administrator approves your section, you get access to its published subjects."
+            : "Published subjects across all grades."}
         </p>
       </header>
 
@@ -152,13 +153,13 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
               >
                 <div
                   aria-hidden
-                  className={`flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:w-20 ${gradeColor(subject.gradeLevel).tileClass}`}
+                  className={`flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:w-20 ${gradeColor(subject.subjectDefinition.gradeLevel.code).tileClass}`}
                 >
                   <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
                     Grade
                   </span>
                   <span className="text-3xl font-black leading-none [font-family:var(--font-display)]">
-                    {subject.gradeLevel.slice("GRADE_".length)}
+                    {subject.subjectDefinition.gradeLevel.code.slice("GRADE_".length)}
                   </span>
                 </div>
 
@@ -168,7 +169,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                       {subject.title}
                     </h2>
                     <p className="mt-1 text-xs text-[var(--sign-muted)]">
-                      {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher.name} · {lessonCount} lessons
+                      {gradeLevelLabel(subject.subjectDefinition.gradeLevel.code)} · {subject.teacher?.name ?? "Unassigned"} · {lessonCount} lessons
                     </p>
                   </div>
 
@@ -178,20 +179,11 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
                     {status === "REJECTED" ? (
-                      <>
-                        <StatusChip kind="rejected" />
-                        <form action={enrollInSubject}>
-                          <input type="hidden" name="subjectId" value={subject.id} />
-                          <EnrollButton label="Request again" />
-                        </form>
-                      </>
+                      <StatusChip kind="rejected" />
+                    ) : status === "REVOKED" ? (
+                      <StatusChip kind="revoked" />
                     ) : status ? (
                       <StatusChip kind={status === "APPROVED" ? "enrolled" : "awaiting"} />
-                    ) : isStudent ? (
-                      <form action={enrollInSubject} className="ml-auto">
-                        <input type="hidden" name="subjectId" value={subject.id} />
-                        <EnrollButton />
-                      </form>
                     ) : (
                       <span className="text-xs font-bold text-[var(--sign-muted)]">
                         Read-only catalogue

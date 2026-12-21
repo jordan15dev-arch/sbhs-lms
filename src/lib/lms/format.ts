@@ -58,6 +58,7 @@ const REVIEW_STATUS_LABELS: Record<string, string> = {
   PENDING: "Pending",
   APPROVED: "Approved",
   REJECTED: "Rejected",
+  REVOKED: "Revoked",
 };
 
 /**

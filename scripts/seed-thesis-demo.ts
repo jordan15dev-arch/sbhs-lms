@@ -317,11 +317,17 @@ async function upsertDemoUser(acct: CredAccount) {
 }
 
 async function ensureDemoSubject(teacherId: string, def: SubjectDef) {
+  const grade = await prisma.gradeLevel.findUniqueOrThrow({ where: { code: "GRADE_10" } });
+  const definition = await prisma.subjectDefinition.findFirst({
+    where: { title: def.title, gradeLevelId: grade.id },
+  }) ?? await prisma.subjectDefinition.create({
+    data: { title: def.title, description: def.description, gradeLevelId: grade.id },
+  });
   const existing = await prisma.subject.findFirst({ where: { title: def.title, teacherId } });
   if (existing) {
     return prisma.subject.update({
       where: { id: existing.id },
-      data: { description: def.description, published: true, gradeLevel: "GRADE_10", juniorHighWorkflow: true },
+      data: { description: def.description, published: true, juniorHighWorkflow: true, subjectDefinitionId: definition.id },
     });
   }
   return prisma.subject.create({
@@ -329,9 +335,9 @@ async function ensureDemoSubject(teacherId: string, def: SubjectDef) {
       title: def.title,
       description: def.description,
       published: true,
-      gradeLevel: "GRADE_10",
       juniorHighWorkflow: true,
       teacherId,
+      subjectDefinitionId: definition.id,
     },
   });
 }

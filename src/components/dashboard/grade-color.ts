@@ -39,6 +39,6 @@ const GRADE_COLORS: Record<GradeLevelValue, GradeColor> = {
   },
 };
 
-export function gradeColor(gradeLevel: GradeLevelValue): GradeColor {
-  return GRADE_COLORS[gradeLevel] ?? GRADE_COLORS.GRADE_7;
+export function gradeColor(gradeLevel: string): GradeColor {
+  return GRADE_COLORS[gradeLevel as GradeLevelValue] ?? GRADE_COLORS.GRADE_7;
 }

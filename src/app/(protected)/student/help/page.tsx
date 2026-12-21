@@ -113,12 +113,12 @@ export default async function StudentHelpPage() {
             <Link href="/student/subjects" className={linkClass}>
               Browse subjects
             </Link>{" "}
-            to request enrollment. An administrator
-            approves each request, and approved subjects appear on your{" "}
+            to see published subjects. When an administrator approves your section,
+            its approved subjects appear on your{" "}
             <Link href="/student" className={linkClass}>
               Overview
             </Link>
-            . While a request is still waiting, the subject stays locked.
+            . Contact your administrator if a subject is missing.
           </p>
         </div>
       </section>
