@@ -53,7 +53,7 @@ A missing role has no academic access. A pending or rejected teacher is treated 
 ### Student
 
 1. Sign up, verify email and choose Student.
-2. Request enrollment in a published subject; wait for approval.
+2. Request enrollment in a published subject; wait for approval. *(Proposed revision, Phase 1 spec revision 2026-12-21 — not implemented: request a **section** instead; approval atomically creates the section's subject enrollments. See §7A and SEC-12/13.)*
 3. Read lessons, save drafts and turn in text or an HTTP(S) link.
 4. For a designated Junior High subject, complete published and required component work, start the exam, then confirm the attempt.
 5. Review scores, feedback and the provisional or final term grade.
@@ -189,7 +189,10 @@ approves the proposals and implementation lands:
 | Proposal | Document |
 | --- | --- |
 | 18 modules per subject divided 6/6/6 across terms; eligibility/completion re-denominated (36/term max) | [2026-12-20-module-distribution-and-exam-eligibility.md](2026-12-20-module-distribution-and-exam-eligibility.md) |
+| Student sections + Teacher Students consolidated plan (2026-12-21: assignment rollout, build sequence, gates) | [2026-12-21-student-sections-and-teacher-students-plan.md](2026-12-21-student-sections-and-teacher-students-plan.md) |
 | Administrator-managed sections with membership history and audit | [2026-12-20-section-management.md](2026-12-20-section-management.md) |
+| **ACC-04 revision (Phase 1, 2026-12-21; OD-SEC-3 superseded, R1a–R5a approved, R6/R7 revised)** | Section-based enrollment: student requests a section (SEC-12, only student-facing method); admin approval atomically creates/flips APPROVED subject enrollments with provenance (`source` + `sectionRequestId`, SEC-13/15); transfers/unassign/reversal revoke solely-section enrollments to a new **REVOKED** status (distinct from REJECTED), preserve shared subjects, and never delete academic records (SEC-14/16). The APPROVED-enrollment gate itself (ACC-04, `term-write.ts`) is unchanged; the individual request action is retired at implementation. |
+| **Multi-grade structure (Phase 1b, 2026-12-21; OD-SEC-1 superseded, OD-GRD-1…6 proposed)** | Grade levels become administrator-configurable rows (CUR-08's hard-coded enum is replaced at implementation); reusable subject **definitions** are distinguished from per-section **offerings** (the existing `Subject` row, with its own teacher/curriculum/terms/enrollments — ACC-05 gates resolve per offering); grade **templates** provision new sections' offerings snapshot-only (SEC-18/19/20). Grade 10 is the research/demo focus, not a system limit. |
 | Teacher Students page (unique-student roster + detail, read-only) | [2026-12-20-teacher-students.md](2026-12-20-teacher-students.md) |
 | Schema + non-destructive data migration (demo rebuilt; sparse subjects re-termed; started/finalized grandfathered) | [2026-12-20-database-schema-and-migration-plan.md](2026-12-20-database-schema-and-migration-plan.md) |
 | Role/permission deltas | [2026-12-20-role-and-permission-matrix.md](2026-12-20-role-and-permission-matrix.md) |

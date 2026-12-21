@@ -118,12 +118,18 @@ as today; weights remain the schema defaults (no policy invented).
 | S4 Carlo | Math PRELIM 36/36 graded | Exam SUBMITTED, ungraded |
 | S5 Bea | Math PRELIM 36/36 graded + exam GRADED 87/100; Science PRELIM 1–6 + MIDTERM modules 7–9 complete | Confirmed-attempt lock; `examStartedAt` stamped from first turned-in exam |
 
-**Sections (proposed demo data):** two Grade 10 demo sections for
-SY2026-2027 (e.g. one named for a heroine/hero, split across S2–S5), with
-S1 left unassigned to demonstrate the "No section assigned" state — final
-names/split at execution approval. Assignments are seed writes through the
-same audited domain path the app will use; accounts/approvals
-(`TEACHER_APPROVED` ×1, `ENROLLMENT_APPROVED` ×15) are unchanged by upsert.
+**Sections (proposed demo data; Phase 1/1b revisions 2026-12-21):** two
+Grade 10 demo sections for SY2026-2027 (e.g. one named for a heroine/hero,
+split across S2–S5). The seed creates the three demo **definitions**, a
+Grade-10 **template** defaulting to them, and provisions each section's
+offerings from that template (demo teacher assigned, published); S1
+submitting no section request demonstrates the
+"No section assigned" state — final names/split at execution approval. The
+seed submits S2–S5 section requests and approves them through the section
+domain path the app will use, so demo enrollments carry
+`SECTION_APPROVAL` provenance (`ENROLLMENT_APPROVED` ×15 via section
+approvals, plus `TEACHER_APPROVED` ×1; `--verify-only` counts updated
+accordingly); idempotent re-runs no-op already-approved requests/subjects.
 
 **Execution sketch (each step gated; see migration plan §6):** revise the
 seed on a branch → disposable PG18 rehearsal (migrate deploy → execute ×2

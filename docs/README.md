@@ -47,8 +47,9 @@ These proposals do **not** describe current behavior. Until the owner approves t
 
 | Document | Owns | Status |
 | --- | --- | --- |
+| [specifications/2026-12-21-student-sections-and-teacher-students-plan.md](specifications/2026-12-21-student-sections-and-teacher-students-plan.md) | Consolidated planning entry point: section-based enrollment (request→approval auto-enrolls; rollout for the 7 currently enrolled students, legacy grandfathered) + Teacher Students list/detail; sequence, gates, decisions. Rules live in the SEC/TST specs below. | Proposed |
 | [specifications/2026-12-20-module-distribution-and-exam-eligibility.md](specifications/2026-12-20-module-distribution-and-exam-eligibility.md) | 18 modules per subject split 6/6/6 across terms; readiness, completion, eligibility, authoring deltas (MOD/ELG/AUTH). | Proposed |
-| [specifications/2026-12-20-section-management.md](specifications/2026-12-20-section-management.md) | Section CRUD/archive, academic-year association, membership history, transfers, audit (SEC). | Proposed |
+| [specifications/2026-12-20-section-management.md](specifications/2026-12-20-section-management.md) | Multi-grade sections, definitions/templates/offerings, student requests, atomic approval/auto-enroll with provenance, REVOKED lifecycle, transfers/reversal, audit (SEC-01…20; Phase 1/1b revisions 2026-12-21). | Proposed |
 | [specifications/2026-12-20-teacher-students.md](specifications/2026-12-20-teacher-students.md) | Teacher Students roster + student detail pages (TST). | Proposed |
 | [specifications/2026-12-20-database-schema-and-migration-plan.md](specifications/2026-12-20-database-schema-and-migration-plan.md) | Schema deltas, subject classification (A–D), non-destructive data move, demo rebuild boundary, backup/rollback (MIG). | Proposed |
 | [specifications/2026-12-20-role-and-permission-matrix.md](specifications/2026-12-20-role-and-permission-matrix.md) | Permission deltas for sections/Students/module ranges (PRM). | Proposed |

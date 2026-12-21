@@ -48,8 +48,10 @@ path that duplicates existing grading/submission actions.
 
 - "My students" = unique students with ≥1 enrollment (any status) in
   `Subject.teacherId = viewer`. APPROVED rows carry progress/eligibility;
-  PENDING/REJECTED rows display status only (completion is meaningless
-  without access — TST-03; see OD-TST-1 for the alternative).
+  PENDING/REJECTED/REVOKED rows display status only (completion is
+  meaningless without access — TST-03; see OD-TST-1 for the alternative).
+  REVOKED (section-lifecycle withdrawal, SEC-15) is shown as its own chip,
+  never conflated with REJECTED.
 - Section shown is the student's *current* membership (SEC-03), read-only
   here; a transfer is reflected immediately.
 - Finalized terms show the frozen snapshot and label it finalized (GRD-05);
@@ -125,6 +127,8 @@ by the teacher's subject count). Proposed query module:
 
 ## 11. Dependencies and cross-references
 
+- Consolidated planning entry point (2026-12-21 addendum: build sequence
+  after sections, gates): [`2026-12-21-student-sections-and-teacher-students-plan.md`](2026-12-21-student-sections-and-teacher-students-plan.md).
 - Shell/navigation: [`2026-12-16-teacher-dashboard-and-navigation-design.md`](../superpowers/specs/2026-12-16-teacher-dashboard-and-navigation-design.md) (route×role table gains `/teacher/students*`).
 - Sections: [`2026-12-20-section-management.md`](2026-12-20-section-management.md) (column/filter; page can ship showing "No section assigned" only if sections slip — not recommended).
 - Module distribution: [`2026-12-20-module-distribution-and-exam-eligibility.md`](2026-12-20-module-distribution-and-exam-eligibility.md) (36-max denominators on this page too).

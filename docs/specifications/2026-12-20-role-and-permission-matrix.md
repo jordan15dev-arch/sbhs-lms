@@ -27,9 +27,18 @@ Legend: ✔ allowed · R read-only · — denied · ★ new/changed by this prop
 | Start term exam (JH-designated) | — | — | — | ✔ if eligible (36-max term ★) | `examStartedAt` lock |
 | **Teacher Students list `/teacher/students` ★** | ✔ all (R) | ✔ own subjects' students | ✔ own only (scope is the point) | — | scoped query TST-01 |
 | **Teacher Students detail `/teacher/students/[id]` ★** | ✔ all (R) | ✔ if ≥1 owned-subject enrollment | — (NOT_FOUND) | — | eligibility/progress reuse |
-| **Create/edit/archive Section ★** | ✔ audited | — | — | — | partial unique name |
-| **Assign / transfer / unassign student ↔ Section ★** | ✔ audited | — | — | — | one-active partial unique |
-| View sections/rosters | ✔ all | R via Students page (own students' sections) | — | own label at most | — |
+| **Create/edit/archive Section ★** | ✔ audited | — | — | — | partial unique name; creation provisions template offerings |
+| **Manage grade levels ★** (create/edit/archive) | ✔ audited | — | — | — | archive-reference guard |
+| **Manage subject definitions ★** | ✔ audited | — | — | — | grade guard |
+| **Manage grade templates ★** (future sections only) | ✔ audited | — | — | — | active-pair partial unique |
+| **Create offering from definition / assign teacher / publish ★** | ✔ audited | — | — | — | publish needs effective teacher |
+| **Author/grade/finalize offerings** | R (oversight) | ✔ own offerings only | — | — | offering.teacherId gates (ACC-05) |
+| **Assign/remove subject ↔ Section ★** (published + grade-match; backfill) | ✔ audited | — | — | — | active-pair partial unique |
+| **Request section enrollment ★** | — | — | — | ✔ own request | one-PENDING partial unique |
+| **Approve/reject/reverse section request ★** (approval creates subject enrollments; reversal/transfers revoke solely-section access) | ✔ audited | — | — | — | atomic tx, SEC-13/14/16 |
+| **Unassign student ↔ Section ★** | ✔ audited | — | — | — | one-active partial unique; solely-section rows → REVOKED |
+| **Individual subject request ★** (retired) | — | — | — | — refused | action refuses; catalogue read-only |
+| View sections/rosters | ✔ all | R via Students page (own students' sections) | — | own membership/request state + available sections | — |
 | Approve teacher / enrollment requests | ✔ audited | — | — | — | `reviewAccess` txn |
 | Manage users/roles/bans/sessions/subjects (publish, reassign) | ✔ audited | — | — | — | last-admin guard |
 | Run Category A data move / demo rebuild | ✔ owner-operated script only | — | — | — | dry-run + confirm guards (MIG) |
@@ -40,18 +49,26 @@ Legend: ✔ allowed · R read-only · — denied · ★ new/changed by this prop
 | ID | Rule |
 | --- | --- |
 | **PRM-01** | Every ★ write re-reads the session and effective role server-side and re-checks inside its transaction (ACC-01/05 house pattern); UI hiding is never the gate. |
-| **PRM-02** | Section membership is not an authorization input anywhere: no cell above grants subject access because of a section (SEC-06, OD-SEC-3 option (a)). |
-| **PRM-03** | Admin cells are read-only for teaching surfaces (curriculum, grading, finalize, exam config) exactly as today; the only new admin *writes* are section management and the existing domain actions, all audited. |
+| **PRM-02** | Section membership is not an authorization input anywhere: subject access still requires an APPROVED `Enrollment` (SEC-06 revised). The granting path is administrator approval of a section request (SEC-13), which creates those rows atomically — membership alone (e.g. while PENDING) grants nothing. |
+| **PRM-06** | Enrollment provenance is system-owned: `source`/`sectionRequestId` are written only by section approval/backfill/transfer/reversal transactions, never from form input (SEC-15). Lifecycle events may revoke (→ REVOKED) only `SECTION_APPROVAL` rows attributed to the ended membership; `LEGACY_INDIVIDUAL` rows and REJECTED rows are never flipped by lifecycle events. Students see status only, never provenance. |
+| **PRM-03** | Admin cells are read-only for teaching surfaces (curriculum, grading, finalize, exam config) exactly as today; the only new admin *writes* are section/grade/definition/template/offering management and the existing domain actions, all audited. Offering `teacherId = null` (provisioned, unassigned) passes no teacher gate; admin oversight reads remain. |
+| **PRM-07** | Grade/template/definition cells never rewrite existing sections, offerings, or enrollments: templates snapshot at section creation (SEC-19), definition renames do not cascade to offering snapshot titles, and grade archival renders historical names without touching referencing history. |
 | **PRM-04** | Teacher Students detail denial is NOT_FOUND for out-of-scope students (TST-05/OD-TST-2) while subject-page denials keep today's FORBIDDEN/NOT_FOUND split; both are server-enforced. |
 | **PRM-05** | Operations scripts (data move, demo seed) are not roles: they require the owner-operated confirmations of the migration plan and leave audited approval events where the app domain owns the decision (demo seed already does). |
 
 ## 3. Acceptance criteria
 
-1. Matrix cells encoded as integration/browser cases per release phase (roadmap §Regression): cross-teacher detail NOT_FOUND, admin section writes audited, teacher section-write attempts refused by direct action call, student section assignment carries no enrollment.
+1. Matrix cells encoded as integration/browser cases per release phase (roadmap §Regression): cross-teacher detail NOT_FOUND, admin section writes audited, teacher section-write attempts refused by direct action call, PENDING section membership carries no enrollment, approval creates exactly the section's published subjects, transfer revokes solely-section access (REVOKED) while preserving shared and legacy access, individual student request refused.
 2. No proposal cell weakens an existing ACC-05 denial (oversight-access suite stays green).
 
 ## 4. Open decisions touching this matrix
 
-OD-SEC-3 (section↔enrollment coupling would add admin auto-enrollment cells
-and change PRM-02), OD-TST-1/2 (list scope and denial semantics),
+OD-SEC-3 is **superseded (owner, 2026-12-21)**: the cells above already
+reflect request+approval coupling, PRM-02 as amended, and PRM-06
+provenance. Phase 1b OD-GRD-1…6 (grade storage, offering model M1,
+template snapshot-only, nullable-teacher provisioning, OD-SEC-1
+supersession, definition backfill grouping) were **approved by the owner
+2026-12-21**; the ★ cells above reflect the approved options, including
+enroll-on-publish (SEC-21).
+Remaining open items: OD-TST-1/2 (list scope and denial semantics),
 OD-MOD-4 (ranges for non-designated subjects). See companion specs.

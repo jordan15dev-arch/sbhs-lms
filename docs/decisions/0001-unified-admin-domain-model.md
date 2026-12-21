@@ -244,6 +244,37 @@ preserving the single-role architecture and the unified `DashboardShell`:
   `FOR SHARE` eligibility locking on subject create/reassign, publish-time
   teacher revalidation, and the reassign form's ineligible-current-teacher option.
 
+## Amendment — 2026-12-21: section-based enrollment (specification revision; implementation pending)
+
+Owner instruction superseding the proposed OD-SEC-3(a) independence model
+(section spec §13). **Specification revision only — no code or database
+change has landed under this amendment;** current behavior remains §3's
+individual subject requests until the phased implementation (roadmap
+Phase 2′) ships and the Phase 5 docs cutover runs.
+
+- **Enrollment path:** students request a **section** (the only
+  student-facing enrollment method); administrators assign published,
+  grade-matching subjects to sections and approve/reject/reverse section
+  requests through the same audited transaction pattern (§§3/5:
+  expected-status guards, reversal-with-reason, `AuditEvent` in-tx).
+  Approval atomically creates the membership plus APPROVED subject
+  enrollments — the ACC-04 APPROVED gate itself is unchanged.
+- **Provenance & lifecycle:** enrollments record their origin
+  (`SECTION_APPROVAL` attributed to the granting request vs
+  `LEGACY_INDIVIDUAL` for pre-migration rows). Transfers, unassignment, and
+  approval reversal revoke solely-section access to a new **REVOKED**
+  status (distinct from REJECTED), preserve subjects shared between
+  sections, and never delete enrollments, submissions, grades, or progress.
+- **Safeguards unchanged:** single role (§2), guarded delete (§4), unified
+  audit (§5), last-admin/bootstrap (§6), paged one-by-one queues with no
+  bulk decisions (§7) — section requests join Reviews as a third queue.
+  Details: [section management](../specifications/2026-12-20-section-management.md)
+  SEC-11…17. **Phase 1b (2026-12-21, proposed):** grade levels become
+  administrator-configured (not Grade-10-only); reusable subject definitions
+  are distinguished from per-section offerings (the existing `Subject` row,
+  own teacher/curriculum/enrollments); grade templates provision new
+  sections snapshot-only (SEC-18/19/20, OD-GRD-1…6 pending owner approval).
+
 ## Glossary pointers
 
 Terms introduced or sharpened here are defined in [../glossary.md](../glossary.md):

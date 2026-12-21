@@ -7,7 +7,9 @@
   the database by schema profile, verified backup with recorded SHA-256,
   full SQL inspection, rollback path, owner approval at each gate.
 - **Covers:** module redistribution (1–18 across terms), sections +
-  memberships, audit enum additions. Companion specs:
+  memberships + section subjects/requests (Phase 1 revision 2026-12-21:
+  section-based enrollment, enrollment provenance, REVOKED status), audit
+  enum additions. Companion specs:
   [`module distribution`](2026-12-20-module-distribution-and-exam-eligibility.md),
   [`section management`](2026-12-20-section-management.md),
   [`teacher students`](2026-12-20-teacher-students.md).
@@ -56,18 +58,61 @@ under OD-MOD-1 option (b); it is excluded from the recommended path.
 ### 2.2 New tables
 
 ```prisma
+// Phase 1b (2026-12-21): configurable grades + reusable definitions.
+// GradeLevel rows are seeded GRADE_7…GRADE_10 by the migration (codes
+// preserved for enum mapping); administrators add more without a migration.
+model GradeLevel {
+  id         String    @id @default(cuid())
+  code       String    @unique          // immutable, e.g. "GRADE_10"
+  name       String                     // display, e.g. "Grade 10"
+  sortOrder  Int       @default(0)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  definitions SubjectDefinition[]
+  sections    Section[]
+  templates   GradeSubjectTemplate[]
+  @@index([archivedAt, sortOrder])
+}
+
+model SubjectDefinition {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  gradeLevelId  String
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  gradeLevel    GradeLevel @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict)
+  offerings     Subject[]              // Subject row = offering (SEC-20)
+  @@index([gradeLevelId])
+}
+
+model GradeSubjectTemplate {
+  id                  String    @id @default(cuid())
+  gradeLevelId        String
+  subjectDefinitionId String
+  assignedById        String?
+  assignedAt          DateTime  @default(now())
+  endedAt             DateTime?
+  gradeLevel          GradeLevel        @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade)
+  subjectDefinition   SubjectDefinition @relation(fields: [subjectDefinitionId], references: [id], onDelete: Restrict)
+  @@index([gradeLevelId])
+}
+
 model Section {
   id           String    @id @default(cuid())
   name         String
-  gradeLevel   GradeLevel @default(GRADE_10)
+  gradeLevelId String
   academicYear String            // validated YYYY-YYYY, second = first+1
   archivedAt   DateTime?
   createdById  String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  gradeLevel   GradeLevel @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict)
   memberships  StudentSectionMembership[]
   createdBy    User?     @relation("SectionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  @@index([gradeLevel, academicYear])
+  @@index([gradeLevelId, academicYear])
   @@index([archivedAt])
 }
 
@@ -75,15 +120,49 @@ model StudentSectionMembership {
   id          String    @id @default(cuid())
   studentId   String
   sectionId   String
-  assignedById String?
+  sourceRequestId String   // granting section enrollment request (SEC-03)
+  assignedById String?     // approving administrator
   assignedAt  DateTime  @default(now())
   endedAt     DateTime?
   student     User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   section     Section   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  sourceRequest SectionEnrollmentRequest @relation(fields: [sourceRequestId], references: [id], onDelete: Restrict)
   assignedBy  User?     @relation("MembershipAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
   @@index([studentId])
   @@index([sectionId])
   @@index([endedAt])
+}
+
+model SectionSubject {
+  id          String    @id @default(cuid())
+  sectionId   String
+  subjectId   String    // offering (Subject row)
+  subjectDefinitionId String  // denormalized at assign/provision for the DB unique (SEC-11)
+  assignedById String?
+  assignedAt  DateTime  @default(now())
+  endedAt     DateTime?
+  section     Section   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  subjectDefinition SubjectDefinition @relation(fields: [subjectDefinitionId], references: [id], onDelete: Restrict)
+  assignedBy  User?     @relation("SectionSubjectAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  @@index([sectionId])
+  @@index([subjectId])
+}
+
+model SectionEnrollmentRequest {
+  id          String    @id @default(cuid())
+  studentId   String
+  sectionId   String
+  reviewStatus ReviewStatus @default(PENDING)
+  requestedAt DateTime  @default(now())
+  decidedAt   DateTime?
+  student     User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section     Section   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  memberships StudentSectionMembership[]
+  enrollments Enrollment[]
+  @@index([studentId])
+  @@index([sectionId])
+  @@index([reviewStatus, requestedAt])
 }
 ```
 
@@ -92,16 +171,30 @@ them — noted in a schema comment, the house pattern for DB-only guarantees):
 
 ```sql
 CREATE UNIQUE INDEX "Section_active_name_key"
-  ON "Section" ("gradeLevel", "academicYear", lower("name")) WHERE "archivedAt" IS NULL;
+  ON "Section" ("gradeLevelId", "academicYear", lower("name")) WHERE "archivedAt" IS NULL;
 CREATE UNIQUE INDEX "Membership_one_active_per_student"
   ON "StudentSectionMembership" ("studentId") WHERE "endedAt" IS NULL;
+CREATE UNIQUE INDEX "SectionSubject_one_active_per_pair"
+  ON "SectionSubject" ("sectionId", "subjectId") WHERE "endedAt" IS NULL;
+CREATE UNIQUE INDEX "SectionSubject_one_definition_per_section"
+  ON "SectionSubject" ("sectionId", "subjectDefinitionId") WHERE "endedAt" IS NULL;
+CREATE UNIQUE INDEX "SectionSubject_one_active_section_per_offering"
+  ON "SectionSubject" ("subjectId") WHERE "endedAt" IS NULL;
+CREATE UNIQUE INDEX "GradeTemplate_one_active_per_pair"
+  ON "GradeSubjectTemplate" ("gradeLevelId", "subjectDefinitionId") WHERE "endedAt" IS NULL;
+CREATE UNIQUE INDEX "SectionRequest_one_pending_per_student"
+  ON "SectionEnrollmentRequest" ("studentId") WHERE "reviewStatus" = 'PENDING';
 ```
 
 ### 2.3 `AuditAction` enum additions (non-destructive)
 
 `SECTION_CREATED`, `SECTION_UPDATED`, `SECTION_ARCHIVED`,
-`STUDENT_SECTION_ASSIGNED`, `STUDENT_SECTION_TRANSFERRED`,
-`STUDENT_SECTION_UNASSIGNED`. PostgreSQL `ALTER TYPE … ADD VALUE` inside a
+`SECTION_SUBJECT_ASSIGNED`, `SECTION_SUBJECT_REMOVED`,
+`SECTION_ENROLLMENT_APPROVED`, `SECTION_ENROLLMENT_REJECTED`,
+`SECTION_ENROLLMENT_REVERSED`, `STUDENT_SECTION_UNASSIGNED`,
+`ENROLLMENT_REVOKED`, `GRADE_LEVEL_CREATED`, `GRADE_LEVEL_UPDATED`,
+`GRADE_LEVEL_ARCHIVED`, `SUBJECT_DEFINITION_CREATED`,
+`SUBJECT_DEFINITION_UPDATED`, `GRADE_TEMPLATE_UPDATED`. PostgreSQL `ALTER TYPE … ADD VALUE` inside a
 transaction block has textbook restrictions (new values cannot be *used*
 in the same transaction in older versions); PG18 allows the add in a
 transaction but not its use in that same transaction — the migration file
@@ -109,11 +202,67 @@ therefore adds values with no statements consuming them (app code consumes
 them only after deploy). The migration SQL must be inspected with this in
 mind at review time.
 
-### 2.4 Explicitly unchanged
+`ReviewStatus` gains **`REVOKED`** the same way (section-lifecycle access
+withdrawal; deliberately distinct from `REJECTED` — section spec SEC-15).
+Every existing APPROVED-only gate excludes REVOKED by construction; the
+enrollment queue gains a REVOKED filter/count at implementation.
 
-`User` (relation only), `Enrollment`, `Lesson`, `LessonProgress`,
-`SubjectTerm`, `Assessment`, `Submission`, `TermGrade`, `CurriculumSlot`,
-`Attachment`, `AuditEvent`, `AccessDecision`: no column changes. Weights,
+### 2.4 Enrollment provenance (Phase 1 revision)
+
+`Enrollment` gains two additive columns (no other changes):
+
+```prisma
+enum EnrollmentSource { SECTION_APPROVAL  LEGACY_INDIVIDUAL }
+
+model Enrollment {
+  // … existing fields unchanged …
+  source           EnrollmentSource @default(LEGACY_INDIVIDUAL)
+  sectionRequestId String?
+  sectionRequest   SectionEnrollmentRequest? @relation(fields: [sectionRequestId], references: [id], onDelete: SetNull)
+  @@index([sectionRequestId])
+}
+```
+
+The `LEGACY_INDIVIDUAL` default backfills every pre-migration row in the
+schema migration itself (no separate data script); `sectionRequestId` stays
+null for legacy rows. Section-granted rows are written only by app code
+(SEC-13/14), never by the migration.
+
+### 2.5 Offerings: definitions, nullable teacher, enum drop (Phase 1b)
+
+`Subject` (the offering row) changes, in one inspected migration deployed
+together with the matching code:
+
+1. Add `subjectDefinitionId String?`, `academicYear String?`; index on
+   `subjectDefinitionId`.
+2. Seed `GradeLevel` rows for the four current codes (`GRADE_7`…`GRADE_10`,
+   names/sortOrder from today's labels).
+3. Backfill **one definition per existing subject** (OD-GRD-6a): title,
+   description, and `gradeLevelId` mapped from `Subject.gradeLevel` by code;
+   set `subject.subjectDefinitionId`. No merging, no row id changes.
+4. `ALTER … SET NOT NULL` on `subjectDefinitionId`; drop `Subject.gradeLevel`
+   column (+ its indexes); drop the `GradeLevel` enum type if no column
+   remains (historical audit JSON strings are unaffected).
+5. `teacherId` becomes nullable (FK action → `Restrict`; guarded delete
+   already blocks deleting a teacher who owns offerings). Existing rows all
+   keep their teacher.
+6. `GradeSubjectTemplate` and section tables start **empty** (admin/demo-seed
+   configured after deploy; no template rows invented for production).
+
+Downstream tables are untouched: `Module.subjectId`, `SubjectTerm.subjectId`,
+`Enrollment.subjectId` keep referencing offering rows, so progress,
+submissions, attachments, snapshots, and audit subject snapshots are
+byte-identical after migration. App queries that read `subject.gradeLevel`
+(~15 sites: teacher/student/admin queries, catalogue, audit display) switch
+to the definition join in the same release; `grade-level.ts` helpers are
+replaced by DB-driven grade lists (legacy enum strings in audit payloads
+still render via the existing fallback).
+
+### 2.6 Explicitly unchanged
+
+`User` (relations only), `Lesson`, `LessonProgress`, `SubjectTerm`,
+`Assessment`, `Submission`, `TermGrade`, `CurriculumSlot`, `Attachment`,
+`AuditEvent`, `AccessDecision`: no column changes beyond §§2.4–2.5. Weights,
 deadlines, exam windows, and timestamps are never rewritten by the schema
 migration.
 
@@ -248,12 +397,20 @@ which is acceptable **only because these rows are demo records**.
 
 ## 5. Sections data migration
 
-Additive only: new tables start empty. No student is auto-assigned
-(SEC-07); production assignment is a later, owner-operated admin action.
-The revised demo seed creates demo sections and assigns demo students
-(demo appendix). If OD-SEC-3 option (b)/(c) were chosen, enrollment
-creation would be a separate owner-approved script — not part of this
-migration.
+Additive except §2.5: new tables start empty and no student is
+auto-assigned
+(SEC-07). Existing `Enrollment` rows gain `source = LEGACY_INDIVIDUAL` /
+`sectionRequestId = NULL` from the column defaults in §2.4 — a schema
+default, not a data rewrite; statuses, timestamps, and all academic rows
+are untouched. The §2.5 definition backfill (one definition per subject,
+grade mapped by code) is the only data write in the schema migration;
+offering ids and all downstream rows are untouched. Section-driven
+enrollment creation after deploy is
+application behavior (student request → admin approval, SEC-12/13), never
+migration SQL and never a bulk script: the revised demo seed submits demo
+requests and approves them through the same audited domain path (demo
+appendix). Production rollout is manual per §7 of the consolidated plan
+(maintainers re-measure the student set at execution time).
 
 ## 6. Backup, verification, rollback
 
@@ -293,8 +450,10 @@ Per `AGENTS.md` database safety and the `database-recovery` skill:
 | **MIG-02** | Schema migration is additive except the trigger replacement; partial uniques created; enum values added unused-in-transaction. | `prisma migrate deploy` on disposable; `\d` inspection matches §2. |
 | **MIG-03** | Category A move follows §3.3 guards; B/C/D untouched. | Post-move verification: ids/counts/snapshots preserved; readiness cleared exactly on affected terms. |
 | **MIG-04** | Demo path follows §4 only with backup + approval; non-demo rows never deleted. | Verify-only passes; preservation check on non-demo ids/counts. |
-| **MIG-05** | Sections tables land empty; no auto-assignment. | Counts = 0 post-migration (prod); demo assignments only via revised seed. |
+| **MIG-05** | Sections tables land empty; no auto-assignment; existing enrollments backfilled to `LEGACY_INDIVIDUAL` by column default. | New-table counts = 0 post-migration (prod); all pre-existing enrollments read `LEGACY_INDIVIDUAL` with null request; demo memberships only via revised seed. |
 | **MIG-06** | Backup/rollback per §6 with SHA-256 recorded (hash outside repo logs per house rules — recorded in PROGRESS as truncated fingerprint/digest as previous entries did). | Runbook entry written before execution. |
+| **MIG-07** | Grade/offering migration (§2.5): seed 4 grade levels; one definition per existing subject; drop enum column; nullable teacher. | Disposable: subject ids/counts/progress/submissions/snapshots identical pre/post; every offering has a definition whose grade matches the old enum; catalogue/teacher/admin queries return identical rows via the join. |
+| **MIG-08** | Templates land empty in production (no invented defaults); sections land empty. | Counts = 0 post-migration (prod); demo template/sections only via revised seed. |
 
 ## 8. Security and concurrency considerations
 

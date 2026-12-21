@@ -188,18 +188,41 @@ implementation lands. The proposed structural deltas, for reviewers:
   (`Module.term` + `position` suffice; only the `check_module_position`
   trigger becomes term-aware). `curriculumProgress`/`configured` scope per
   term already; denominators become 36/term max.
-- **Sections:** new `Section` + `StudentSectionMembership` (one active
-  membership per student via partial unique index; history preserved),
-  `User` gains a relation only; student↔section is independent of
-  `Enrollment` (section membership grants no subject access).
-- **Routes:** `/admin/sections` (admin writes, audited), `/teacher/students`
+- **Sections (Phase 1 revision 2026-12-21 — section-based enrollment):** new
+  `Section` + `StudentSectionMembership` (one active membership via partial
+  unique index; `sourceRequestId` provenance), `SectionSubject` (published,
+  grade-matching subjects per section; active-pair partial unique), and
+  `SectionEnrollmentRequest` (one PENDING per student). `Enrollment` gains
+  `source` (`SECTION_APPROVAL` | `LEGACY_INDIVIDUAL`) + `sectionRequestId`;
+  `ReviewStatus` gains `REVOKED` for lifecycle withdrawal (distinct from
+  `REJECTED`). Approval of a section request atomically creates/flips
+  APPROVED enrollments; transfers/unassign/reversal revoke solely-section
+  rows to REVOKED, preserve subjects shared between sections, and never
+  touch legacy rows or academic records. Membership alone still grants no
+  access — the APPROVED-enrollment gate is unchanged.
+- **Multi-grade structure (Phase 1b, 2026-12-21, proposed):** `GradeLevel`
+  becomes an administrator-managed table (seeded Grade 7–10; Grade 10 is the
+  demo/research focus only); `SubjectDefinition` holds reusable catalog
+  identity per grade while the existing `Subject` row becomes the
+  **offering** (own teacher — nullable until assigned — curriculum, terms,
+  enrollments; `subjectDefinitionId` + `academicYear` snapshot added;
+  `gradeLevel` enum column dropped). `GradeSubjectTemplate` provisions new
+  sections' offerings snapshot-only. Downstream FKs keep pointing at
+  offering rows, so curriculum/assessment/finalization/progress shapes are
+  unchanged; grade reads switch to the definition join.
+- **Routes:** `/admin/sections` (admin writes, audited) + section queue in
+  `/admin/reviews`, `/student/sections` (student requests), `/teacher/students`
   and `/teacher/students/[studentId]` (teacher-scoped reads; admin oversight
   read-only) in the existing `DashboardShell` sign variant.
 - **Transactions:** new section writes follow the `admin-domain.ts` pattern
-  (actor re-read + row locks + `AuditEvent` in one transaction); term-write
-  locking for academic writes is unchanged.
+  (admin-guard advisory → student `FOR UPDATE` → section `FOR SHARE` →
+  subjects `FOR NO KEY UPDATE` in id order → actor re-read → guarded writes +
+  `AuditEvent`s in one transaction), preserving approval-vs-finalization
+  ordering on the Subject lock; term-write locking for academic writes is
+  unchanged.
 
-Details: [module distribution](../specifications/2026-12-20-module-distribution-and-exam-eligibility.md),
+Details: [student sections + Teacher Students consolidated plan (2026-12-21)](../specifications/2026-12-21-student-sections-and-teacher-students-plan.md),
+[module distribution](../specifications/2026-12-20-module-distribution-and-exam-eligibility.md),
 [sections](../specifications/2026-12-20-section-management.md),
 [Teacher Students](../specifications/2026-12-20-teacher-students.md),
 [schema & migration](../specifications/2026-12-20-database-schema-and-migration-plan.md),

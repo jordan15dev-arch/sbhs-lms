@@ -23,12 +23,17 @@ At the thesis adviser's request, three revisions are specified as proposals (own
 | Proposal | Status | Note |
 | --- | --- | --- |
 | 18 modules per subject divided across terms (Preliminary 1–6, Midterm 7–12, Finals 13–18), one exam per term | **Proposed** | Would amend CUR-01/CUR-05; demo dataset rebuilt to /36-per-term scenarios; sparse non-demo subjects re-termed in place; started/finalized subjects grandfathered. See [module distribution spec](docs/specifications/2026-12-20-module-distribution-and-exam-eligibility.md) + [migration plan](docs/specifications/2026-12-20-database-schema-and-migration-plan.md). |
-| Student sections (admin-managed, per academic year, membership history + audit) | **Proposed** | New `Section`/`StudentSectionMembership`; independent of enrollment approval (ACC-04 unchanged). See [section management spec](docs/specifications/2026-12-20-section-management.md). |
+| Student sections + section-based enrollment, multi-grade (configurable grade levels/definitions/templates; offerings per section with own teachers) | **Proposed — Phase 1/1b spec revisions 2026-12-21 (OD-SEC-3 superseded; OD-SEC-1 superseded by Phase 1b)** | New `GradeLevel`/`SubjectDefinition`/`GradeSubjectTemplate`/`Section`/`StudentSectionMembership`/`SectionSubject`/`SectionEnrollmentRequest`; `Subject` row becomes the offering. Students request a section (only student-facing method) and approval atomically creates offering enrollments with provenance; transfers/unassign/reversal revoke solely-section access (REVOKED), preserving shared/legacy access and all records. See [section management spec](docs/specifications/2026-12-20-section-management.md). |
 | Teacher Students page (dedicated roster + per-student progress/grades/eligibility, read-only) | **Proposed** | `/teacher/students` + detail, unique students scoped to owned subjects; grading stays on existing pages. See [Teacher Students spec](docs/specifications/2026-12-20-teacher-students.md). |
 
 Full proposal set (incl. permission matrix and regression/acceptance matrix):
 [docs/README.md](docs/README.md#proposed-documents-2026-12-20-adviser-revisions--not-implemented) ·
-[roadmap](docs/superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md).
+[roadmap](docs/superpowers/plans/2026-12-20-adviser-revisions-implementation-roadmap.md) ·
+[consolidated student-sections + Teacher Students plan (2026-12-21)](docs/specifications/2026-12-21-student-sections-and-teacher-students-plan.md)
+(rollout for the 7 currently enrolled students — additive empty tables,
+legacy enrollments grandfathered, membership via student request + admin
+approval; Teacher Students ships after sections so its section
+column/filter works on day one).
 Until approved and implemented, the existing criteria below and
 `academic-workflows.md` govern; the "Class sections…" deferred row remains in
 force as current status.
