@@ -10,6 +10,52 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Coordinated release procedure implemented and verified locally
+
+Based on `f8d7088`. Remote `2f9f975` still uses migration during build and the
+push-triggered Cloud workflow. Its Vercel failure was Prisma P1001 before
+Next compilation. The exact network cause in `las1` remains unknown. No push,
+Cloud dispatch, Vercel configuration change, deployment or production write.
+Both encrypted production archives still match their verified checksums.
+
+- `npm run build` now runs `prisma generate && next build`. No install/build
+  migration, including previews with the former override. The local Prisma
+  Cloud workflow requires manual branch dispatch. Enrollment code, Prisma
+  schema and migrations are unchanged.
+- `npm run release:check -- --production` on the designated Windows operator
+  workstation verified TLS, PostgreSQL 17.2, `ppg` + `public`, 23 tables,
+  9 enums, 48 labels and 14 finished migration names/checksums read-only.
+  Prisma 7 status connected and exited 1 as expected for pending migration
+  `20261221120000_section_enrollment_grades`. No production apply attempted.
+  Explicit operator target, release SHA, maintenance confirmation and Prisma
+  locking are described in the [release checklist](docs/deployment/2026-12-21-section-enrollment.md).
+- `npm run test:release` 8/8, `npm run test:postgres` 66/66 (30,178.4916 ms),
+  `npm test` 75/75 (191,507.3839 ms); no failures or skips. Edge desktop
+  sections, subjects, reviews and unified shell on disposable PGlite 5/5
+  (6.6 min). TypeScript, scoped ESLint and diff whitespace checks passed.
+- Temporary local rehearsal on PostgreSQL 18.6 with synthetic data: preview
+  and production-mode builds each preserved the 14-migration baseline and
+  contents. Detected and drained a second connection, verified refusals for
+  preview, missing confirmation, wrong target and repeat, then verified the
+  explicit migration, 15 finished migrations, seven partial indexes, grades,
+  legacy enrollments and academic history. The old grade query failed as
+  expected after migration and worked on the restored baseline. Same build
+  ID served locally after migration. Health and login returned 200.
+- Two temporary harness assumptions corrected: streamed 200 on protected
+  routes required browser verification (both reached `/auth/sign-in` with
+  password input); the upgraded archive after smoke contained two verification
+  rows instead of one. Rechecked recovery separately from the same verified
+  archives: baseline 1 session / 1 verification, upgraded 1 / 2; all cleared
+  to zero, all other tables preserved. Disposable databases removed and control
+  database empty. Synthetic dump SHA-256: baseline `391140d5e71e7d0592f6b241a90dd1031123d13d9561c350955c6be8b3318aef`,
+  upgraded `1d1d41e996c5eb9cbb57c534c7886c1803dc1d27dcf07be577861f6305476b12`.
+
+**Pending separate approval:** verify actual provider triggers, edge maintenance,
+drain and alias protections; stage the exact candidate, repeat connectivity
+and frozen backup/restore checks, then separately authorize migration and
+promotion. Local tests simulate these procedures; they do not exercise live
+traffic controls, platform networking or the provider extension.
+
 ### 2026-12-22 — Native PostgreSQL verification passed; awaiting owner release review
 
 Supersedes the pause below. Tested `f7e88d6` (application unchanged from `2f9f975`) on the owner's loopback PostgreSQL 18.6 service. The ignored `.env.test.local` supplied the test connection only to verification processes. The dedicated owner had CREATEDB without superuser, CREATEROLE or BYPASSRLS. Preflight confirmed only the public application schema, zero tables/enums and no migration history. No authentication changes, administrator recovery, production connection, push or deployment.

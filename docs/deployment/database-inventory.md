@@ -109,8 +109,8 @@ unchanged: identify by schema profile, never by name alone.
 
 ### 6. Preview deployments — no database
 
-- Preview builds skip `migrate deploy` (`scripts/migrate-deploy.mjs` unless
-  `ALLOW_PREVIEW_MIGRATIONS=true`); prod `DATABASE_URL` is Production-only
+- All builds omit migrations, even with `ALLOW_PREVIEW_MIGRATIONS=true`.
+  Keep the production `DATABASE_URL` Production-only
   in Vercel, so previews must not inherit a production credential.
 
 ## Environment variable map (names and scope only — never values)

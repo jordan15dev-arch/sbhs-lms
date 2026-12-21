@@ -4,7 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && node scripts/migrate-deploy.mjs && next build",
+    "build": "prisma generate && next build",
+    "release:check": "node scripts/migrate-deploy.mjs check",
+    "release:migrate": "node scripts/migrate-deploy.mjs apply",
+    "test:release": "node --test tests/release/guards.test.mjs",
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",

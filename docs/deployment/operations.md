@@ -52,24 +52,21 @@ Never commit `.env` or real values. The repository ignores `.env*` except `.env.
 
 ```text
 prisma generate
-node scripts/migrate-deploy.mjs
 next build
 ```
 
-`scripts/migrate-deploy.mjs` runs `prisma migrate deploy` against `DATABASE_URL` unless `VERCEL_ENV=preview`. Preview deployments skip migrations because they may share the production environment. Set `ALLOW_PREVIEW_MIGRATIONS=true` only when that preview has its own disposable or dedicated database. The script logs the target host and database, never credentials.
+Builds never invoke Prisma migrations. The former `ALLOW_PREVIEW_MIGRATIONS` override has no effect. Keep production credentials out of previews. See the [section release checklist](2026-12-21-section-enrollment.md) for separate operator preflight, staging, migration and rollback.
 
-Production deploys from `main`. The last promoted application revision is `2274bb9`; the public deployment is `https://sbhs-lms-six.vercel.app`. Verify reachability with:
+Record the actual current deployment and branch settings in Vercel before each release. Check HTTP reachability separately from database access:
 
 ```bash
-curl https://sbhs-lms-six.vercel.app/api/auth/ok
+curl https://sbhslms.online/api/auth/ok
 # {"ok":true}
 ```
 
-The custom domain is configured in Vercel but is not recorded in this repository, so it is **not verified** here.
-
 ### Prisma Cloud workflow
 
-`.github/workflows/prisma-deploy.yml` deploys the separate service under `cloud/` on every push or manual dispatch. It:
+The revised `.github/workflows/prisma-deploy.yml` deploys the separate service under `cloud/` only on manual branch dispatch. Older refs may still deploy on push. This workflow:
 
 - installs dependencies and deploys the `cloud/` module to Prisma Cloud;
 - builds the app with `DATABASE_URL=postgresql://localhost/build`;
@@ -79,11 +76,10 @@ Do not treat a successful `prisma-deploy` run as evidence that the application d
 
 ### Migration rules
 
-- Eight application migrations are in `prisma/migrations/`. Their history and purposes are recorded in [PROGRESS.md](../../PROGRESS.md#migration-history).
+- Application migrations live in `prisma/migrations/`. Check their names and checksums against the targeted database.
 - `prisma/migrations/**` is marked `-text` in `.gitattributes` to preserve line endings on Windows.
 - Never run `prisma migrate reset`, `prisma db push`, or a destructive seed against a database holding real records.
-- Apply migrations with `npx prisma migrate deploy`, then regenerate Prisma Client. Check state with `npx prisma migrate status`.
-- `npm run build` applies migrations. Use a disposable database for build verification, or take a fresh backup first.
+- Use direct `prisma migrate deploy` for verified disposable setup only. Production enrollment migration requires the approved operator procedure and a verified backup. Test builds against a disposable database.
 
 ### Production safety
 
@@ -99,17 +95,12 @@ Do not treat a successful `prisma-deploy` run as evidence that the application d
 1. Take a custom-format backup without echoing the URL:
 
    ```bash
-   pg_dump --format=custom --file=sbhs-$(date +%Y%m%d-%H%M).dump "$DATABASE_URL"
+   pg_dump --format=custom --file=sbhs-$(date +%Y%m%d-%H%M).dump
    ```
 
-   On PowerShell, use an equivalent timestamp expression. Keep the dump outside version control; `*.dump`, `*.backup` and `*.bak` are git-ignored.
+   Use a private working directory outside the repository and verified libpq process variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGSSLMODE`, private password). Encrypt the archive, verify SHA-256 and follow the release checklist. Never pass credentials on the command line.
 
-2. Prove the backup is restorable into a throwaway PostgreSQL cluster:
-
-   ```bash
-   createdb sbhs_restore_check
-   pg_restore --dbname=sbhs_restore_check --no-owner --no-privileges sbhs-YYYYMMDD-HHMM.dump
-   ```
+2. Clear the source connection variables. Follow the recovery procedure to verify a distinct, empty disposable destination by schema profile before restoring with `pg_restore --exit-on-error --no-owner --no-privileges`. Never reuse the production connection for rehearsal.
 
 3. Compare record counts and a grade digest between the source and restore. Do not proceed if they differ.
 
@@ -236,7 +227,8 @@ The authoritative list is in [specs/academic-workflows.md §7](../specifications
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Development server. |
-| `npm run build` | Generate, migrate and build. Database-writing. |
+| `npm run build` | Generate Prisma Client and compile Next.js. |
+| `npm run test:release` | Check release scripts and refusal paths offline. |
 | `npm start` | Serve the build. |
 | `npm run lint` | ESLint. |
 | `npm test` | Regression suite. |

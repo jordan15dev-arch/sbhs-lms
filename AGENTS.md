@@ -36,7 +36,7 @@ Before the final response, run one reporting pass. If candidates remain, from th
 - Track learning completion separately from grades. Count published, required components; use school-approved grading policy. Check exam eligibility on the server.
 - Authorize academic reads and writes using trusted Student, Teacher, or Admin records, verified enrollment, and teacher assignment. Apply the same rules to password and Google sessions.
 - Keep finalization checks and academic writes in a shared transaction using `src/lib/lms/term-write.ts`. Finalized terms and grade snapshots must remain immutable.
-- `npm run build` runs `prisma migrate deploy` before `next build`. Only test the production build against a disposable database.
+- `npm run build` generates Prisma Client and compiles Next.js only. Keep migrations out of builds. Test with disposable databases; follow `docs/deployment/2026-12-21-section-enrollment.md` for the separately approved maintenance migration and staged promotion.
 
 ## Database safety (mandatory)
 

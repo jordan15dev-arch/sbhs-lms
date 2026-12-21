@@ -318,8 +318,8 @@ export default async function globalSetup() {
     }
 
     const buildOutput = run("npm run build", env, 900_000);
-    if (!buildOutput.includes(`${new URL(PHASE5_DATABASE_URL).hostname}:${PHASE5_DB_PORT}/${PHASE5_DB_NAME}`)) {
-      throw new Error("Build migrate step did not confirm the disposable database target — aborting.");
+    if (/migrate deploy|\[migrate\]|Applying migration/i.test(buildOutput)) {
+      throw new Error("Build unexpectedly invoked database migration.");
     }
 
     // Test-only ClamAV REST fixture: scans request bytes for the

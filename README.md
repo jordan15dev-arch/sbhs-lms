@@ -53,7 +53,7 @@ npx tsx prisma/seed.ts student@example.com
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the development server. |
-| `npm run build` | Generate Prisma Client, apply pending migrations, then build. Vercel preview builds skip migrations. |
+| `npm run build` | Generate Prisma Client and compile Next.js. No migration in any environment. |
 | `npm start` | Serve the production build. |
 | `npm run lint` | ESLint. |
 | `npm test` | 34 regression tests: terms, status derivation, grade math, password reset, access review, submission integrity and Manila deadlines. |
@@ -63,7 +63,7 @@ npx tsx prisma/seed.ts student@example.com
 | `npx prisma migrate deploy` | Apply pending migrations to `DATABASE_URL`. |
 | `npx tsx prisma/seed.ts` | Seed Grade 10 subjects and the Science 10 demo course (idempotent). |
 
-**Build safety:** `npm run build` applies migrations to `DATABASE_URL`. Only run it against a disposable or intended database, and never without a fresh backup when the target holds real records.
+**Release safety:** Use disposable databases for build tests and isolated credentials for previews. Follow the [maintenance and staged promotion procedure](docs/deployment/2026-12-21-section-enrollment.md) for the separately approved application migration.
 
 ## Documentation map
 

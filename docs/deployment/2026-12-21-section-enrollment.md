@@ -4,7 +4,7 @@ Scope: multi-grade definitions, offerings, templates and section enrollment only
 No production action is authorized by this document. No module redistribution,
 demo reseed, role changes or historical data cleanup belongs in this release.
 
-## 2026-12-22 — Disposable PostgreSQL evidence
+## 2026-12-22 — Historical evidence before build separation
 
 Tested `f7e88d6` on native loopback PostgreSQL 18.6. Independent-session
 tests passed 66/66, including competing approvals and both finalization
@@ -50,20 +50,57 @@ Synthetic archives under `%LOCALAPPDATA%\PostgreSQL\SBHS-Rehearsals\4439e217fa53
    PostgreSQL sessions for `npm run test:postgres` (including competing
    approvals and both orderings against finalization), and browser tests.
    PGlite is supplementary. Rehearse the full build twice on a separate
-   verified disposable PostgreSQL instance; the second run must apply zero
-   migrations. Test recovery there. Retain a sanitized result log.
+   verified disposable PostgreSQL instance; both builds must leave the baseline
+   untouched. Exercise the separate migration and recovery. Retain sanitized results.
 3. Get explicit owner approval before **each** external action: push, access
    to production for inventory/backup, migration and deployment. Check GitHub
-   auto-deploy settings first: a push to a connected production branch may
-   start the build and migration immediately. Keep automatic deployment
-   disabled or use a branch with isolated preview credentials until release
-   approval and the backup gate are complete.
+   auto-deploy settings first. Never retry the old `2f9f975` build: it can
+   migrate before compilation. Its P1001 failure did not exercise Next.js.
+
+## Stage before maintenance (separate approval required)
+
+1. Freeze competing releases. Record the currently serving Vercel deployment ID,
+   SHA, domain aliases, maximum function duration and protected rollback URL.
+   Verify the effective install and build overrides: only client generation
+   and `next build`; check there are no external migration hooks. Verify
+   production credentials are scoped to Production. No preview override enables
+   migration. Use isolated databases for preview and integration testing.
+2. Before any push, verify Vercel Git auto-deployment is paused or specifically
+   approved for staging. Disable automatic production domain assignment and
+   rolling releases. Check for pending jobs. The existing remote Prisma Cloud
+   workflow runs on branch pushes; pause it before the transition if necessary.
+   The revised workflow is manual-only. Check other refs, provider integrations
+   and queued runs too. Do not dispatch Cloud as part of this release: it
+   provisions its own contract database and service, independently of Vercel.
+3. After authorization, create one protected **staged Production** build
+   (`vercel --prod --skip-domain` from the linked, clean release checkout or
+   equivalent dashboard staging). Require READY, matching SHA, no migration
+   output, unchanged current domains, and verified access restrictions on
+   generated URLs. Staging uses production variables. Block public requests,
+   jobs and database-dependent probes until migration. A preview promotion
+   rebuilds; promote only the exact staged Production artifact.
+4. The designated runner is the owner's Windows workstation, repository root,
+   pinned local Prisma 7 CLI, independent of Vercel's build network. Inject
+   `RELEASE_DATABASE_URL` privately into this process only, matching the
+   verified direct production target. Do not put it on the command line or in
+   Vercel. `npm run release:check -- --production` performs read-only TLS,
+   profile and ordered checksum checks. The guard expects PostgreSQL 17.2 and
+   exactly the 14-migration baseline. Investigate any drift before proceeding.
+   Verify the Vercel runtime points to the same database independently.
+   No ambient `DATABASE_URL` fallback. No CI or Vercel runner.
 
 ## Owner-controlled maintenance window
 
 - Record the operator, start time, maintenance notice and abort criteria.
-  Drain old instances and pause academic, auth, background and administrative
-  writes. Keep the site closed through validation. Old code reads the removed
+  Use a tested edge maintenance rule or external gateway independent of the
+  application. Serve 503 with Retry-After, allow only authorized operator checks
+  on the protected candidate. Test anonymous and signed-in traffic, direct URLs,
+  cached pages, old tabs, API routes, POST/server actions and callbacks. Stop
+  cron, queues, webhooks and background writes. Block old deployment aliases
+  and skew-pinned sessions. Verify zero new invocations for at least the longest
+  request/background timeout and inspect database activity for remaining writers.
+  Abort if isolation or drain cannot be proven. Keep maintenance through validation.
+  Old code reads the removed
   `Subject.gradeLevel` column and cannot safely run against the new schema.
 - Verify the actual target using `database-inventory.md`: compare PostgreSQL
   version, schemas, tables, enums, migration names, checksums and finished
@@ -80,15 +117,26 @@ Synthetic archives under `%LOCALAPPDATA%\PostgreSQL\SBHS-Rehearsals\4439e217fa53
   enrollment statuses and IDs, terms, modules, lessons, progress, assessments,
   submissions including feedback, attachments, exam starts, finalized snapshots,
   access decisions and audit history. Rehearse the migration on this restored
-  copy and verify the following invariants before approving the live build.
+  copy and verify the following invariants before authorizing live migration.
 
 ## Code and migration together
 
-Use the reviewed application build once against the verified target. Its
-`npm run build` invokes Prisma generation, guarded migration deployment and
-Next build in that order. Never apply the production migration early. A build
-failure after migration requires recovery assessment even if no new version
-was promoted.
+Only after the owner approves the exact SHA, staged deployment, frozen backup
+and migration, repeat preflight and run one operator session. Set process-only
+`RELEASE_SHA` to the full staged Git SHA, `RELEASE_CONFIRM` to
+`20261221120000_section_enrollment_grades` and `RELEASE_MAINTENANCE` to `drained`
+only after the checks above. Invoke `npm run release:migrate -- --production`
+once. Clear all release variables on exit. These are operator attestations;
+the script cannot enforce edge rules, evidence of approval or backup freshness.
+It checks the clean production checkout, rechecks the baseline, runs Prisma
+with its migration lock enabled, then verifies migration 15. Keep a single
+operator throughout: the lock does not span promotion. On timeout, disconnect
+or P1001 inspect target and history before any further action. Never auto-retry.
+
+For disposable rehearsal only use `--rehearsal` with an isolated loopback
+`sbhs_verify_` database (32 lowercase hex suffix), port 5432, `sbhs_test_runner`,
+14 finished migrations and synthetic records. Check busy-client detection,
+refusals, explicit application, candidate access and recovery on a separate copy.
 
 - Require 15 finished migrations for this baseline, no failures, four seeded
   grade rows with exact legacy codes, one definition per original offering,
@@ -101,13 +149,19 @@ was promoted.
 
 ## Live smoke checks and rollback
 
-While still in maintenance, check `https://sbhslms.online` with authorized
+Complete the frozen-data comparison **before** any interactive smoke test.
+Record operator activity separately: even anonymous sign-in page checks can
+create verification state. Compare counts again afterward and investigate
+any unexpected writes. While still in maintenance, check the protected candidate with authorized
 accounts: sign-in and sign-out, Admin grade list and definitions, review queues
 and history, teacher ownership and read-only oversight, student catalogue,
 existing approved subject access, progress and finalized grades. Verify role
 denials and no individual request controls. Check server errors and migration
 logs. Keep mutation scenarios on disposable data unless the owner separately
-authorizes real enrollment changes. Reopen only on owner sign-off, monitor
+authorizes real enrollment changes. With approval promote that exact staged
+deployment without rebuilding. Verify Current, all aliases and logs for
+`https://sbhslms.online`, repeat checks through the operator exception, verify
+old URLs remain blocked and refresh stale clients. Reopen only on owner sign-off, monitor
 errors and lock waits, and record final SHA and timestamps.
 
 On failure, keep writes paused, preserve the failed target and capture its state.
@@ -115,8 +169,13 @@ If no schema change occurred, verify the prior build against the unchanged
 database. After schema changes, code-only rollback is unsafe. Follow the
 `database-recovery` approval gates: verify the pre-release backup again,
 restore to a distinct empty destination, compare all counts and digests,
-clear `Session` and `Verification` on the restored copy before cutover,
-and redeploy the previous SHA with the verified restored database. Recheck
+record aggregate `Session` and `Verification` counts on the restored copy,
+clear both there before cutover and require zero remaining rows in each,
+and stage the previous compatible SHA against the verified restored database.
+Override its legacy build command with `prisma generate && next build` to
+avoid automatic migrations. Verify the restored connection and newly captured
+environment before promoting; Vercel Instant Rollback retains old bindings.
+Recheck
 sign-in, role gates and academics before reopening. If any writes occurred
 after backup, stop for owner-reviewed reconciliation before switching;
 never automatically merge histories or discard those writes. No reset,
