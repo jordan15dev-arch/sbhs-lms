@@ -10,6 +10,32 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-21 — Section enrollment backend, Admin and Student UI implemented locally; native PostgreSQL verification blocked
+
+Supersedes the earlier UI review stop. The owner authorized continued local implementation and verification. No GitHub push, production connection, production migration, live smoke test or deployment. The unrelated module redistribution and dedicated Teacher Students phase remain outside this checkpoint.
+
+**Local commits on `main`** after approved specifications `3217269`:
+
+| Commit | Evidence |
+| --- | --- |
+| `a31b26d` | Previous verified Phase 2 backend, migration and preservation tests. |
+| `cb103ea` | Stale roster guard, template/definition serialization, grant notices, teacher assignment audit wording, publication rollback and transfer race checks. Pending requests must be decided before archival so they cannot strand the student's single pending request. |
+| `9a44d19` | `/admin/sections` grade/template management, automatic draft provisioning, roster/history, unassigned students and offering assignment; `/admin/subjects` definition catalog, grouped offerings, teacher assignment and publishing; `/admin/reviews` section queue, named previews, decisions and reasoned reversal. |
+| `2b46325` | `/student/sections` membership, requests, re-requests and transfers, published offerings only, mobile navigation, read-only subject catalog and configured grade filters. |
+| `9fcbec5` | Disposable browser runner, role replay, migration preservation, rollback and native PostgreSQL race cases. |
+| `c3c0436` | Impersonation guard on both individual review endpoints, direct replay assertions and browser rejection/re-request coverage. |
+
+**Verified locally:**
+
+- `npm test`: **75 passed, 0 failed, 0 skipped, 0 cancelled**, 84,666.7908 ms on the last run. Final `npx tsc --noEmit` and scoped ESLint clean.
+- PGlite populated upgrade: transactional rollback and reapplication, exact Grade 7–10 mapping, legacy enrollment identity, unchanged term, grade snapshot, submission, feedback and progress; no invented templates, sections or memberships. Injected audit and enrollment failures rolled back provisioning and publication. Verified legacy access, rejected skips, revival, transfer without merging, stale decisions/unassignment, superseded reversal, guarded deletion, teacher isolation and impersonation/forged student ID refusals.
+- Two fresh in-memory PGlite browser rehearsals with `prisma migrate deploy`, `npm run build` (including repeated migration deployment), synthetic accounts, local server and teardown. Initial localhost socket setup hit P1001; using explicit IPv4 loopback and disabling SSL only for the disposable socket resolved it. PowerShell: set `$env:PHASE5_PGLITE='1'` only for the Playwright process; run `npx playwright test sections.spec.ts subjects.spec.ts reviews.spec.ts unified-shell.spec.ts --project=desktop`. Edge **5/5 passed** both times (6.4 min, then 3.4 min). Latest run includes Grade 11 template, two independent offerings/teachers, hidden drafts, rejection and re-request, approval, enroll-on-publish, transfer, reversal, unauthorized routes, 390px student viewport, existing reviews, publication, reassignment and shell regression. Scoped browser coverage only.
+- PGlite duplicate approval and publish-versus-transfer attempts passed. These use a multiplexed backend. Independent PostgreSQL lock contention and finalization order are **unverified**.
+
+**Release blocked:** `npm run test:postgres` reported **0 passed / 3 failed at setup** (`Invalid URL`, `FINALIZATION_TEST_POSTGRES_URL` absent). Windows Application Control refused PostgreSQL 18 `initdb.exe`; no Docker or installed WSL distribution available. No connection to the existing local PostgreSQL service. Use an approved loopback test server with permission to create/drop isolated databases. Run the native suite, including the new competing-approval and approval-versus-finalization cases, and rehearse the migration and recovery on native PostgreSQL before release review.
+
+**Draft only:** [section enrollment release checklist](docs/deployment/2026-12-21-section-enrollment.md). Production identification, fresh backup with SHA-256, restore validation, write freeze, code-coupled migration, rollback and live checks remain owner-gated. A push may trigger deployment; obtain approval before either action.
+
 ### 2026-12-21 — Phase 2 backend implemented locally; stopped for owner review before Admin UI
 
 - **Scope and Git:** OD-GRD-1…6 approved. Separate specification commit `3217269` on `main` (previous `5f310b7`). Phase 2 code, migration, tests and SEC-14 clarification remain uncommitted. Disposable PGlite only; no production access, push, deployment or production build during this phase. This entry supersedes the earlier phase-status notes below.
