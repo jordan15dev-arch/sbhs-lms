@@ -10,6 +10,21 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Website reopened after owner approval; release complete
+
+Standard Protection restored (`all_except_custom_domains`) with automatic
+domain assignment still disabled. Public verification: `/api/auth/ok` 200,
+anonymous get-session `null`, login page renders Sign In, root and
+`/admin`, `/teacher`, `/student` plus section routes stream to sign-in with
+no application errors, and a fabricated sign-in returned
+401 `INVALID_EMAIL_OR_PASSWORD` (healthy DB/auth path). Prisma migrate
+status reports up to date. The domain resolves to READY
+`dpl_9dg9zuHHRqmDT6h5LsrmEzD17ecU`, **final live commit
+`52934b39f499b57917a84ed7f919375a00db15ec`**. Authenticated role workflows
+were browser-verified pre-release on the identical build; no real user
+credentials were used live. No critical issue appeared, so maintenance
+protection was not restored.
+
 ### 2026-12-22 — Controlled production release executed; awaiting reopening approval
 
 Prisma Personal workspace authenticated. Project `sbhs-lms-prod` production
