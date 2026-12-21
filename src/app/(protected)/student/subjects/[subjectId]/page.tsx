@@ -151,7 +151,7 @@ export default async function StudentSubjectPage({
               Grade
             </span>
             <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">
-              {data.subject.gradeLevel.slice("GRADE_".length)}
+              {data.subject.gradeLevel.replace(/^GRADE_/, "")}
             </span>
           </div>
           <div className="min-w-0">

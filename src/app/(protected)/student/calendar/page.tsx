@@ -87,7 +87,7 @@ export default async function DeadlinesPage() {
               aria-hidden
               className={`flex size-11 shrink-0 items-center justify-center text-lg font-black [font-family:var(--font-display)] ${gradeColor(item.subjectTerm.subject.subjectDefinition.gradeLevel.code).tileClass}`}
             >
-              {item.subjectTerm.subject.subjectDefinition.gradeLevel.code.slice("GRADE_".length)}
+              {item.subjectTerm.subject.subjectDefinition.gradeLevel.code.replace(/^GRADE_/, "")}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-bold leading-snug underline-offset-4 group-hover:underline">

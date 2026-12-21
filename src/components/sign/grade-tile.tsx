@@ -35,7 +35,7 @@ export function SignGradeTile({
         Grade
       </span>
       <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">
-        {gradeLevel.slice("GRADE_".length)}
+        {gradeLevel.replace(/^GRADE_/, "")}
       </span>
     </div>
   );

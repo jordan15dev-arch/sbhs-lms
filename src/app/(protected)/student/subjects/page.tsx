@@ -6,7 +6,7 @@ import {
   NoticeBanner,
   unavailableNotice
 } from "@/components/lms/student/notice-banner";
-import { GRADE_LEVELS, gradeLevelLabel, isGradeLevelValue } from "@/lib/lms/grade-level";
+import { listGradeLevels } from "@/lib/lms/section-queries";
 import { gradeColor } from "@/components/dashboard/grade-color";
 
 import { effectiveRole } from "@/components/layouts/workspace-config";
@@ -56,7 +56,9 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   const params = await searchParams;
   const gradeParam = typeof params.grade === "string" ? params.grade : "";
   const notice = typeof params.notice === "string" ? params.notice : "";
-  const grade = isGradeLevelValue(gradeParam) ? gradeParam : null;
+  const grades = await listGradeLevels(prisma);
+  const selected = grades.find(g => g.code === gradeParam);
+  const grade = selected?.code ?? null;
 
   const roles = parseRoles(session.user.role);
   const isStudent = roles.includes("student");
@@ -71,7 +73,8 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
     orderBy: [{ subjectDefinition: { gradeLevel: { sortOrder: "asc" } } }, { createdAt: "asc" }],
     include: {
       teacher: { select: { name: true } },
-      subjectDefinition: { select: { gradeLevel: { select: { code: true } } } },
+      subjectDefinition: { select: { gradeLevel: { select: { code: true, name: true } } } },
+      sectionAssignments: { where: { endedAt: null }, select: { section: { select: { name: true, academicYear: true } } } },
       modules: { include: { lessons: { select: { id: true } } } },
       // Which of these is the student already in (empty array for
       // non-students — they see the catalogue read-only).
@@ -95,6 +98,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
           {isStudent
             ? "When an administrator approves your section, you get access to its published subjects."
             : "Published subjects across all grades."}
+          {isStudent && <Link href="/student/sections" className="ml-1 font-bold underline">Choose a section</Link>}
         </p>
       </header>
 
@@ -103,12 +107,12 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
       ) : null}
 
       <nav aria-label="Filter by grade level" className="flex flex-wrap gap-2">
-        {[{ value: null, label: "All grades" }, ...GRADE_LEVELS.map(value => ({ value, label: gradeLevelLabel(value) }))].map(({ value, label }) => {
+        {[{ value: null, label: "All grades" }, ...grades.map(g => ({ value: g.code, label: g.name }))].map(({ value, label }) => {
           const active = grade === value;
           const colors = value ? gradeColor(value) : null;
           return (
             <Link
-              key={label}
+              key={value ?? "all"}
               href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
               aria-current={active || undefined}
               className={`inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none ${
@@ -131,7 +135,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
       {subjects.length === 0 ? (
         <Empty className="w-full border-2 border-solid border-[var(--sign-line)] bg-[var(--sign-card)]">
           <EmptyHeader>
-            <EmptyTitle>{grade ? `No ${gradeLevelLabel(grade)} subjects published yet` : "No subjects published yet"}</EmptyTitle>
+            <EmptyTitle>{selected ? `No ${selected.name} subjects published yet` : "No subjects published yet"}</EmptyTitle>
             <EmptyDescription>
               Check back soon — teachers are still writing material.
             </EmptyDescription>
@@ -159,7 +163,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                     Grade
                   </span>
                   <span className="text-3xl font-black leading-none [font-family:var(--font-display)]">
-                    {subject.subjectDefinition.gradeLevel.code.slice("GRADE_".length)}
+                    {subject.subjectDefinition.gradeLevel.code.replace(/^GRADE_/, "")}
                   </span>
                 </div>
 
@@ -169,8 +173,9 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                       {subject.title}
                     </h2>
                     <p className="mt-1 text-xs text-[var(--sign-muted)]">
-                      {gradeLevelLabel(subject.subjectDefinition.gradeLevel.code)} · {subject.teacher?.name ?? "Unassigned"} · {lessonCount} lessons
+                      {subject.subjectDefinition.gradeLevel.name} · {subject.teacher?.name ?? "Unassigned"} · {lessonCount} lessons
                     </p>
+                    {subject.sectionAssignments.map(({ section }) => <p key={section.name} className="text-sm">{section.name} · {section.academicYear}</p>)}
                   </div>
 
                   {subject.description ? (

@@ -110,10 +110,10 @@ export default async function StudentHelpPage() {
         <div className="flex flex-col gap-3">
           <p className={bodyClass}>
             Tap{" "}
-            <Link href="/student/subjects" className={linkClass}>
-              Browse subjects
+            <Link href="/student/sections" className={linkClass}>
+              Sections
             </Link>{" "}
-            to see published subjects. When an administrator approves your section,
+            to request your section or a transfer. When an administrator approves your section,
             its approved subjects appear on your{" "}
             <Link href="/student" className={linkClass}>
               Overview

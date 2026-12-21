@@ -123,7 +123,7 @@ export async function getStudentSectionState(db: Db, studentId: string) {
     }),
     db.sectionEnrollmentRequest.findMany({
       where: { studentId },
-      include: { section: { select: { id: true, name: true } } },
+      include: { section: { select: { id: true, name: true, academicYear: true } } },
       orderBy: { requestedAt: "desc" },
       take: 10
     })

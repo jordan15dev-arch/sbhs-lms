@@ -28,9 +28,9 @@ export function NoEnrollments() {
         <Button
           nativeButton={false}
           className="min-h-11 bg-[var(--sign-panel)] text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85"
-          render={<Link href="/student/subjects" />}
+          render={<Link href="/student/sections" />}
         >
-          Browse subjects
+          Choose a section
         </Button>
         <Button
           nativeButton={false}
