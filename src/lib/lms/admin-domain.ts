@@ -259,6 +259,7 @@ export async function createAdminSubject(
 ) {
   if (!input.subjectDefinitionId) throw new Error("Choose a subject.");
   return db.$transaction(async tx => {
+    await lockAdminGuard(tx);
     const actor = await requireAdminActor(tx, actorId);
     const teacher = await requireEffectiveTeacher(tx, input.teacherId);
     const definition = await tx.subjectDefinition.findUniqueOrThrow({
@@ -266,6 +267,10 @@ export async function createAdminSubject(
     });
     if (definition.gradeLevel.archivedAt) throw new Error("That grade level is archived.");
     const academicYear = input.academicYear?.trim() || null;
+    if (academicYear && (!/^\d{4}-\d{4}$/.test(academicYear) ||
+        Number(academicYear.slice(5)) !== Number(academicYear.slice(0, 4)) + 1)) {
+      throw new Error("Academic year must look like 2026-2027.");
+    }
     const subject = await tx.subject.create({
       data: {
         title: definition.title,
@@ -364,11 +369,12 @@ export async function setSubjectPublished(
     await tx.$queryRaw`SELECT id FROM "Subject" WHERE id = ${input.subjectId} FOR UPDATE`;
     const subject = await tx.subject.findUniqueOrThrow({ where: { id: input.subjectId } });
     if (subject.published === input.published) return { subject, sync: null };
+    let teacherNameForSync: string | undefined;
     // Publishing revalidates the assigned teacher is still effective (#11);
     // unpublishing is always allowed so a subject can be pulled from the catalogue.
     if (input.published) {
       if (!subject.teacherId) throw new Error("Assign a teacher before publishing this subject.");
-      await requireEffectiveTeacher(tx, subject.teacherId);
+      teacherNameForSync = (await requireEffectiveTeacher(tx, subject.teacherId)).name;
     }
     const updated = await tx.subject.update({
       where: { id: subject.id }, data: { published: input.published }
@@ -384,7 +390,7 @@ export async function setSubjectPublished(
       for (const membership of memberships) {
         await grantOffering(
           tx, actor, membership.studentId,
-          { id: updated.id, title: updated.title, published: true },
+          { id: updated.id, title: updated.title, published: true, teacherName: teacherNameForSync },
           membership.sourceRequestId, sync
         );
       }

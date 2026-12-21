@@ -242,7 +242,7 @@ export function summarizeAuditChange(input: {
     case "SUBJECT_TEACHER_REASSIGNED":
       // Payloads carry teacher ids only; no name is invented here. The new
       // teacher is identified by the row's target snapshot in History.
-      return "Teacher reassigned";
+      return isRecord(input.before) && input.before.teacherId === null ? "Teacher assigned" : "Teacher reassigned";
     case "SUBJECT_PUBLISHED": {
       const published = diffFor("published");
       if (!published) return "Subject publication updated";

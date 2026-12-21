@@ -6,6 +6,7 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { reassignSubjectTeacher, setSubjectPublished } from "@/lib/lms/admin-domain";
 import {
   archiveGradeLevel,
+  assignOfferingToSection,
   createGradeLevel,
   createOfferingForSection,
   createSection,
@@ -171,7 +172,7 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
     await prisma.user.update({ where: { id: "s2" }, data: { banned: false } });
     const out2 = await decideSectionRequest(prisma, "a1", { ...retry, decision: "APPROVED" });
     assert.equal(out2.created, 1);
-    assert.deepEqual(out2.skippedRejected.map(row => row.title), ["Mathematics 10"]);
+    assert.deepEqual(out2.skippedRejected.map(row => row.title), ["Mathematics 10 (t1)"]);
     assert.equal(
       (await prisma.enrollment.findUniqueOrThrow({
         where: { studentId_subjectId: { studentId: "s2", subjectId: mathOff.id } }
@@ -184,6 +185,11 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
       sectionId: mabini.id, subjectDefinitionId: engDef.id, teacherId: "t1"
     });
     assert.equal(engOff.published, false);
+    await db.exec(`ALTER TABLE "Enrollment" ADD CONSTRAINT fail_sync CHECK ("studentId" <> 's2' OR "subjectId" <> '${engOff.id}')`);
+    await assert.rejects(setSubjectPublished(prisma, "a1", { subjectId: engOff.id, published: true }), /fail_sync/);
+    assert.equal(await prisma.enrollment.count({ where: { subjectId: engOff.id } }), 0);
+    assert.equal((await prisma.subject.findUniqueOrThrow({ where: { id: engOff.id } })).published, false);
+    await db.exec(`ALTER TABLE "Enrollment" DROP CONSTRAINT fail_sync`);
     const published = await setSubjectPublished(prisma, "a1", { subjectId: engOff.id, published: true });
     assert.equal(published.sync?.created, 2);
     assert.equal(
@@ -273,7 +279,9 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
       SubjectAccessError);
 
     // Unassign s2: section rows revoked, legacy REJECTED untouched.
-    const outU = await unassignSectionStudent(prisma, "a1", { studentId: "s2", reason: "Moved schools" });
+    const membership = await prisma.studentSectionMembership.findFirstOrThrow({ where: { studentId: "s2", endedAt: null } });
+    await assert.rejects(unassignSectionStudent(prisma, "a1", { studentId: "s2", membershipId: "stale" }), /Membership changed/);
+    const outU = await unassignSectionStudent(prisma, "a1", { studentId: "s2", membershipId: membership.id, reason: "Moved schools" });
     assert.ok(outU.revokedSolelyPrevious >= 2);
     assert.equal(
       (await prisma.enrollment.findUniqueOrThrow({
@@ -308,6 +316,19 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
     assert.equal(await prisma.studentSectionMembership.count({
       where: { studentId: "s3", endedAt: null }
     }), 1);
+    const backfill = await assignOfferingToSection(prisma, "a1", { sectionId: mabini.id, subjectId: sciOff.id });
+    assert.equal(backfill.created, 1);
+    await assert.rejects(assignOfferingToSection(prisma, "a1", { sectionId: rizal.id, subjectId: sciOff.id }), /already belongs/);
+    await setSubjectPublished(prisma, "a1", { subjectId: rizalMath.id, published: false });
+    const transfer = await requestSectionEnrollment(prisma, "s3", rizal.id);
+    assert.equal(transfer.kind, "requested");
+    await Promise.all([
+      decideSectionRequest(prisma, "a1", { ...transfer, decision: "APPROVED" }),
+      setSubjectPublished(prisma, "a1", { subjectId: rizalMath.id, published: true })
+    ]);
+    assert.deepEqual(await prisma.enrollment.findMany({
+      where: { studentId: "s3", reviewStatus: "APPROVED" }, select: { subjectId: true }
+    }), [{ subjectId: rizalMath.id }]);
   } finally {
     await prisma.$disconnect();
     await server.stop();

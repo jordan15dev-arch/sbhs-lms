@@ -430,6 +430,9 @@ export async function archiveSection(db: PrismaClient, actorId: string, sectionI
     if (section.archivedAt) return section;
     const members = await tx.studentSectionMembership.count({ where: { sectionId, endedAt: null } });
     if (members) throw new Error("Transfer or unassign members before archiving this section.");
+    if (await tx.sectionEnrollmentRequest.findFirst({ where: { sectionId, reviewStatus: "PENDING" } })) {
+      throw new Error("Review pending section requests before archiving this section.");
+    }
     const updated = await tx.section.update({ where: { id: sectionId }, data: { archivedAt: new Date() } });
     await writeAuditEvent(tx, {
       actorId, actorEmail: actor.email, action: "SECTION_ARCHIVED",
@@ -463,7 +466,7 @@ export async function assignOfferingToSection(
     if (section.archivedAt) throw new Error("That section is archived.");
     await lockSubjectsNoKeyUpdate(tx, [input.subjectId]);
     const subject = await tx.subject.findUniqueOrThrow({
-      where: { id: input.subjectId }, include: { subjectDefinition: true }
+      where: { id: input.subjectId }, include: { subjectDefinition: true, teacher: { select: { name: true } } }
     });
     if (!subject.published) throw new Error("Publish the subject before assigning it to a section.");
     if (subject.subjectDefinition.gradeLevelId !== section.gradeLevelId) {
@@ -490,7 +493,7 @@ export async function assignOfferingToSection(
     for (const member of members) {
       await grantOffering(
         tx, actor, member.studentId,
-        { id: subject.id, title: subject.title, published: subject.published },
+        { id: subject.id, title: subject.title, published: subject.published, teacherName: subject.teacher?.name },
         member.sourceRequestId, outcome
       );
     }
@@ -700,7 +703,7 @@ export async function decideSectionRequest(
     await lockSubjectsNoKeyUpdate(tx, [...oldSubjectIds, ...newSubjectIds]);
     const offerings = await tx.subject.findMany({
       where: { id: { in: newSubjectIds } },
-      select: { id: true, title: true, published: true },
+      select: { id: true, title: true, published: true, teacher: { select: { name: true } } },
       orderBy: { id: "asc" }
     });
     const changed = await tx.sectionEnrollmentRequest.updateMany({
@@ -718,7 +721,7 @@ export async function decideSectionRequest(
       if (!ended.count) throw new Error("This membership changed. Refresh before trying again.");
     }
     for (const offering of offerings) {
-      await grantOffering(tx, actor, student.id, offering, input.requestId, outcome, sharedFrom);
+      await grantOffering(tx, actor, student.id, { ...offering, teacherName: offering.teacher?.name }, input.requestId, outcome, sharedFrom);
     }
     if (oldMembership) {
       await revokeAttributedEnrollments(tx, actor, student.id, oldMembership.sourceRequestId, outcome);
@@ -804,7 +807,7 @@ export async function reverseSectionEnrollment(
 export async function unassignSectionStudent(
   db: PrismaClient,
   actorId: string,
-  input: { studentId: string; reason?: string | null }
+  input: { studentId: string; membershipId: string; reason?: string | null }
 ): Promise<SectionOutcome> {
   const reason = validateReason(input.reason);
   return db.$transaction(async tx => {
@@ -814,7 +817,7 @@ export async function unassignSectionStudent(
     const membership = await tx.studentSectionMembership.findFirst({
       where: { studentId: student.id, endedAt: null }
     });
-    if (!membership) throw new Error("That student is not assigned to a section.");
+    if (!membership || membership.id !== input.membershipId) throw new Error("Membership changed. Refresh the roster.");
     const section = await lockSection(tx, membership.sectionId);
     const attributed = await tx.enrollment.findMany({
       where: { studentId: student.id, source: "SECTION_APPROVAL", sectionRequestId: membership.sourceRequestId, reviewStatus: "APPROVED" },

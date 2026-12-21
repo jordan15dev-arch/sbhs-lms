@@ -41,7 +41,18 @@ export function grantOutcomeCounts(outcome: GrantOutcome): Record<string, number
   };
 }
 
-type OfferingRef = { id: string; title: string; published: boolean };
+type OfferingRef = { id: string; title: string; published: boolean; teacherName?: string };
+
+export function grantNotice(outcome: GrantOutcome) {
+  const enrolled = outcome.created + outcome.flippedPending + outcome.revivedRevoked;
+  const names = (rows: GrantOutcome["skippedRejected"]) =>
+    [...new Set(rows.map(row => row.title))].join(", ");
+  return [
+    `${enrolled} newly enrolled. ${outcome.revokedSolelyPrevious} revoked.`,
+    outcome.skippedRejected.length && `Rejected (${outcome.skippedRejected.length}): ${names(outcome.skippedRejected)}.`,
+    outcome.skippedUnpublished.length && `Unpublished: ${names(outcome.skippedUnpublished)}.`
+  ].filter(Boolean).join(" ");
+}
 
 /**
  * Apply the SEC-13 row rules for one offering to one student inside the
@@ -61,12 +72,13 @@ export async function grantOffering(
   outcome: GrantOutcome,
   sharedFromRequestId?: string | null
 ) {
+  const title = offering.teacherName ? `${offering.title} (${offering.teacherName})` : offering.title;
   const existing = await tx.enrollment.findUnique({
     where: { studentId_subjectId: { studentId, subjectId: offering.id } }
   });
   if (!existing) {
     if (!offering.published) {
-      outcome.skippedUnpublished.push({ subjectId: offering.id, title: offering.title });
+      outcome.skippedUnpublished.push({ subjectId: offering.id, title });
       return;
     }
     await tx.enrollment.create({
@@ -107,13 +119,13 @@ export async function grantOffering(
   }
 
   if (existing.reviewStatus === "REJECTED") {
-    outcome.skippedRejected.push({ subjectId: offering.id, title: offering.title });
+    outcome.skippedRejected.push({ subjectId: offering.id, title });
     return;
   }
 
   // PENDING or REVOKED: grant only while the offering is published.
   if (!offering.published) {
-    outcome.skippedUnpublished.push({ subjectId: offering.id, title: offering.title });
+    outcome.skippedUnpublished.push({ subjectId: offering.id, title });
     return;
   }
   const changed = await tx.enrollment.updateMany({
