@@ -10,6 +10,38 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Controlled production release executed; awaiting reopening approval
+
+Prisma Personal workspace authenticated. Project `sbhs-lms-prod` production
+database `sbhs-lms-prod1` showed 373 December operations and 0 GiB storage;
+platform backup list is empty (retention 0), so the manual dump remains the
+recovery source. A disposable database is within published Free limits.
+The preserved `sbhs-lms-recovery` database was not touched. Official Prisma
+docs require the direct hostname for `pg_restore`; pooled restores failed,
+then a full direct restore into a new ap-southeast-1 PostgreSQL 17.2 database
+matched the frozen manifest, rehearsal-migrated to 15 with records preserved,
+and was deleted and confirmed absent.
+
+All Deployments protection was enabled (anonymous 302, candidate bypass OK,
+zero active writers). Fresh frozen backup `f8d7088-1797881687104`
+(2026-12-21T19:34:41Z, 165,212 bytes, dump SHA-256
+`5ec30c73609cdd28574713eb5eea4db4be16433bdf43a1d0c66a3aa4270538e4`, encrypted
+SHA-256 `c469a59b9d0e94da4918cf1d763e1a6317d1aff78e0d9a76d66c24e437873d75`)
+was copied to C: and D:. Production compared unchanged after the backup.
+Guarded migration from detached candidate `52934b3` verified 23 tables /
+14 migrations, applied migration 15, then verified 30 tables / 15 migrations.
+Post-migration comparison against the frozen manifest preserved academic
+records. Candidate health, login and protected-section redirects passed via
+bypass with no errors.
+
+Staged deployment `dpl_9dg9zuHHRqmDT6h5LsrmEzD17ecU` was promoted without
+rebuilding. The production domain now resolves to that READY deployment,
+**final live commit `52934b39f499b57917a84ed7f919375a00db15ec`**. Protection
+remains All Deployments and anonymous traffic still redirects to SSO: the
+website is **not reopened**. Awaiting explicit owner reopening approval;
+on approval set Standard Protection and verify public health/login.
+Code-only rollback is unsafe after this schema change.
+
 ### 2026-12-22 — Controlled release resumed; candidate staged, provider recovery gate blocked
 
 Documentation checkpoint `52934b3` (PROGRESS only) sits on approved `8c2c24f`.
