@@ -10,6 +10,12 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-22 — Paused by owner; native PostgreSQL verification remains blocked
+
+- Implementation preserved at `2f9f975`. PostgreSQL 18 is running locally, but no authorized disposable database connection is configured in `FINALIZATION_TEST_POSTGRES_URL`. Docker and WSL were unavailable and no separate Linux test host was configured.
+- A local copy of `pg_hba.conf` was verified outside the repository. This is a configuration backup only. No administrator recovery was performed, authentication settings were unchanged, and no database writes occurred.
+- No new test results. Independent-session concurrency, native migration and backup/restore rehearsals remain pending. The owner declined administrator recovery and authentication changes. Stop here until the owner resumes work with an authorized disposable target. No push, production migration or deployment.
+
 ### 2026-12-21 — Section enrollment backend, Admin and Student UI implemented locally; native PostgreSQL verification blocked
 
 Supersedes the earlier UI review stop. The owner authorized continued local implementation and verification. No GitHub push, production connection, production migration, live smoke test or deployment. The unrelated module redistribution and dedicated Teacher Students phase remain outside this checkpoint.

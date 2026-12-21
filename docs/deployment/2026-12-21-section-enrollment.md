@@ -6,6 +6,12 @@ demo reseed, role changes or historical data cleanup belongs in this release.
 
 ## Before requesting release approval
 
+**2026-12-22 — Paused by owner.** No disposable native PostgreSQL connection
+is configured. Independent-session locking, native migration and recovery
+checks remain pending. Leave PostgreSQL authentication unchanged and do not
+perform administrator recovery. Resume only with owner direction and an
+authorized disposable target. The release gate remains closed.
+
 1. Record the exact local release SHA, clean working tree and previous live
    build SHA. Confirm the only pending migration is
    `20261221120000_section_enrollment_grades`. Review its complete SQL against
