@@ -47,6 +47,7 @@ model User {
   sectionRequests   SectionEnrollmentRequest[]
   definedSubjects   SubjectDefinition[] @relation("DefinitionCreator")
   sectionsCreated   Section[] @relation("SectionCreator")
+  sectionsAdvised   Section[] @relation("SectionAdviser")
   membershipsAssigned SectionSubject[] @relation("SectionSubjectAssigner")
   grantedMemberships StudentSectionMembership[] @relation("MembershipAssigner")
   submissions       Submission[] @relation("SubmissionStudent")
@@ -272,6 +273,11 @@ model GradeSubjectTemplate {
 model Section {
   id           String    @id @default(cuid())
   name         String
+  // MIG-09 (SEC-24): positive when present; unique per grade+year incl.
+  // archived via raw-SQL partial index in the migration (archived-exempt
+  // name unique above/below stays as-is). Null for legacy/manual names.
+  number       Int?
+  adviserId    String?
   gradeLevelId String
   academicYear String
   archivedAt   DateTime?
@@ -281,6 +287,7 @@ model Section {
 
   gradeLevel  GradeLevel @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict)
   createdBy   User?      @relation("SectionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  adviser     User?      @relation("SectionAdviser", fields: [adviserId], references: [id], onDelete: SetNull)
   memberships StudentSectionMembership[]
   requests    SectionEnrollmentRequest[]
   assignments SectionSubject[]

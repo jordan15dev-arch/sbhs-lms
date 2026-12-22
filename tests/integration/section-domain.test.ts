@@ -378,3 +378,102 @@ test("section domain: grades, templates, provisioning, approval, transfer, rever
     await db.close();
   }
 });
+
+/**
+ * Migration 16 (MIG-09 / SEC-24): additive Section number + adviser.
+ * Populated pre-16 database is preserved byte-for-byte; number uniqueness
+ * covers archived sections; positivity is enforced by CHECK; adviser FK
+ * is SET NULL on user delete and refused for unknown users.
+ */
+test("migration 16 preserves populated data and enforces number/adviser constraints", async () => {
+  const db = await PGlite.create();
+  try {
+    const target = "20261222120000_section_number_adviser";
+    for (const entry of (await readdir("prisma/migrations", { withFileTypes: true }))
+      .filter(row => row.isDirectory() && row.name < target).map(row => row.name).sort()) {
+      await db.exec(await readFile(`prisma/migrations/${entry}/migration.sql`, "utf8"));
+    }
+    await db.exec(`
+      INSERT INTO "User" (id,name,email,"updatedAt") VALUES
+        ('admin16','Admin','admin16@example.org',now()),
+        ('teacher16','Teacher','teacher16@example.org',now()),
+        ('student16','Student','student16@example.org',now());
+      INSERT INTO "SubjectDefinition" (id,title,"gradeLevelId","createdAt","updatedAt")
+        VALUES ('def16','Mathematics 10','grade_10',now(),now());
+      INSERT INTO "Subject" (id,title,"teacherId","subjectDefinitionId",published,"academicYear","updatedAt")
+        VALUES ('subj16','Mathematics 10','teacher16','def16',true,'2026-2027',now());
+      INSERT INTO "SubjectTerm" (id,"subjectId",term,"updatedAt")
+        VALUES ('term16','subj16','PRELIM',now());
+      INSERT INTO "Enrollment" (id,"studentId","subjectId","reviewStatus")
+        VALUES ('enroll16','student16','subj16','APPROVED');
+      INSERT INTO "Section" (id,name,"gradeLevelId","academicYear","createdById","updatedAt")
+        VALUES ('sec-active','Mabini','grade_10','2026-2027','admin16',now()),
+               ('sec-archived','Rizal','grade_10','2026-2027','admin16',now());
+      UPDATE "Section" SET "archivedAt" = now() WHERE id = 'sec-archived';
+      INSERT INTO "AuditEvent" (id,"actorId",actor,action,"targetId","createdAt")
+        VALUES ('audit16','admin16','admin16@example.org','SECTION_CREATED','sec-active',now());
+    `);
+    type SnapshotRow = { users: number; subjects: number; terms: number; enrollments: number; audits: number;
+      sections_digest: string; subjects_digest: string; enrollments_digest: string };
+    const snapshot = async () => (await db.query(`
+      SELECT (SELECT count(*)::int FROM "User") AS users,
+        (SELECT count(*)::int FROM "Subject") AS subjects,
+        (SELECT count(*)::int FROM "SubjectTerm") AS terms,
+        (SELECT count(*)::int FROM "Enrollment") AS enrollments,
+        (SELECT count(*)::int FROM "AuditEvent") AS audits,
+        (SELECT md5(string_agg(row_to_json(s)::text, ',' ORDER BY s.id)) FROM "Section" s) AS sections_digest,
+        (SELECT md5(string_agg(row_to_json(s)::text, ',' ORDER BY s.id)) FROM "Subject" s) AS subjects_digest,
+        (SELECT md5(string_agg(row_to_json(e)::text, ',' ORDER BY e.id)) FROM "Enrollment" e) AS enrollments_digest`)).rows as SnapshotRow[];
+    const before = await snapshot();
+    const migration = await readFile(`prisma/migrations/${target}/migration.sql`, "utf8");
+    // Transactional rehearsal: inside BEGIN the new columns exist; after
+    // ROLLBACK they are gone and the snapshot is untouched.
+    await db.exec(`BEGIN;\n${migration}\nROLLBACK;`);
+    assert.deepEqual(await snapshot(), before);
+    await db.exec(migration);
+    const after = await snapshot();
+    assert.deepEqual(
+      { users: after[0].users, subjects: after[0].subjects, terms: after[0].terms,
+        enrollments: after[0].enrollments, audits: after[0].audits,
+        subjects_digest: after[0].subjects_digest, enrollments_digest: after[0].enrollments_digest },
+      { users: before[0].users, subjects: before[0].subjects, terms: before[0].terms,
+        enrollments: before[0].enrollments, audits: before[0].audits,
+        subjects_digest: before[0].subjects_digest, enrollments_digest: before[0].enrollments_digest });
+    assert.deepEqual((await db.query(
+      `SELECT id, number, "adviserId" FROM "Section" ORDER BY id`)).rows, [
+      { id: "sec-active", number: null, adviserId: null },
+      { id: "sec-archived", number: null, adviserId: null }]);
+
+    const insertSection = (id: string, number: number | null, extra = "NULL") => db.query(
+      `INSERT INTO "Section" (id,name,number,"gradeLevelId","academicYear","archivedAt","updatedAt") VALUES
+        ('${id}','${id}',${number === null ? "NULL" : number},'grade_10','2026-2027',${extra},now())`);
+    await insertSection("sec-1", 1);
+    await assert.rejects(insertSection("sec-1-dup", 1), /Section_active_number_key/);
+    await db.query(`UPDATE "Section" SET "archivedAt" = now() WHERE id = 'sec-1'`);
+    await assert.rejects(insertSection("sec-1-after-archive", 1), /Section_active_number_key/);
+    await assert.rejects(insertSection("sec-zero", 0), /Section_number_positive/);
+    await assert.rejects(insertSection("sec-neg", -3), /Section_number_positive/);
+    await insertSection("sec-null-1", null);
+    await insertSection("sec-null-2", null);
+    // Same number in another year or grade is a distinct scope.
+    await db.query(`INSERT INTO "Section" (id,name,number,"gradeLevelId","academicYear","updatedAt")
+      VALUES ('sec-1-other-year','sec-1-other-year',1,'grade_10','2027-2028',now()),
+              ('sec-1-other-grade','sec-1-other-grade',1,'grade_9','2026-2027',now())`);
+
+    await db.query(`UPDATE "Section" SET "adviserId" = 'teacher16' WHERE id = 'sec-active'`);
+    await assert.rejects(db.query(
+      `UPDATE "Section" SET "adviserId" = 'no-such-user' WHERE id = 'sec-active'`), /Section_adviserId_fkey/);
+    // The teacher also owns subj16 (teacherId RESTRICT): direct delete is
+    // refused while an offering references them; once unassigned at SQL
+    // level, the section FK proves SET NULL and the section survives.
+    await assert.rejects(db.query(`DELETE FROM "User" WHERE id = 'teacher16'`), /Subject_teacherId_fkey/);
+    await db.query(`UPDATE "Subject" SET "teacherId" = NULL WHERE id = 'subj16'`);
+    await db.query(`DELETE FROM "User" WHERE id = 'teacher16'`);
+    assert.deepEqual((await db.query(
+      `SELECT "adviserId" FROM "Section" WHERE id = 'sec-active'`)).rows, [{ adviserId: null }]);
+    assert.equal(((await db.query(
+      `SELECT count(*)::int AS c FROM "Section" WHERE id = 'sec-active'`)).rows as Array<{ c: number }>)[0].c, 1);
+  } finally {
+    await db.close();
+  }
+});
