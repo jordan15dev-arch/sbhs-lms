@@ -27,7 +27,14 @@ release (separate future amendment).
   build on a 16-migration disposable DB (44.8s). Bulk setup measured
   2,631 ms (80 sections / 640 offerings) on native PostgreSQL.
 
-## Gate 0 — decision required before release: Subjects page scale
+## Gate 0 — Subjects page scale: RESOLVED (Option A implemented 2026-12-22)
+
+Server-side pagination shipped locally (`adminSubjectsPage`, 50/page,
+deterministic order ending in subject id, SQL-side grade/year/section/q
+filters with accurate totals, clamped page state, accessible pagination
+nav preserving filters). Verified: sections+subjects+a11y browser specs
+in sequence (desktop), mobile a11y, `npm test` 77/77, disposable
+production build PASS. Original evaluation follows for the record.
 
 Measured with 640 provisioned draft offerings (native PG):
 `adminSubjects()` query 43–166 ms, 640 rows / ~477 KB JSON. The data path
