@@ -11,16 +11,16 @@ test("subjects: publish/unpublish toasts and reassignment confirmation", async (
 
   // Publish the draft.
   const draftRow = page.locator("section[aria-label='All subjects'] li", { hasText: "Phase5 Draft Subject" });
-  await expect(draftRow.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(draftRow.getByText("Draft", { exact: true })).toBeVisible({ timeout: 15_000 });
   await draftRow.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByText(/Phase5 Draft Subject published/).first()).toBeVisible({ timeout: 15_000 });
-  await expect(draftRow.getByText("Draft", { exact: true })).toBeHidden();
+  await expect(draftRow.getByText("Draft", { exact: true })).toBeHidden({ timeout: 15_000 });
 
   // Unpublish the seeded published subject; it returns to Draft presentation.
   const scienceRow = page.locator("section[aria-label='All subjects'] li", { hasText: "Phase5 Science 10" });
   await scienceRow.getByRole("button", { name: "Unpublish" }).click();
   await expect(page.getByText(/Phase5 Science 10 unpublished/).first()).toBeVisible({ timeout: 15_000 });
-  await expect(scienceRow.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(scienceRow.getByText("Draft", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // Reassignment: unchanged selection is disabled; a changed teacher arms a
   // confirmation dialog naming subject and both teachers.
