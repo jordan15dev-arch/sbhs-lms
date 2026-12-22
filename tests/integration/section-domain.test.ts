@@ -477,3 +477,188 @@ test("migration 16 preserves populated data and enforces number/adviser constrai
     await db.close();
   }
 });
+
+/**
+ * SEC-22…27 bulk provisioning on PGlite: read-only preview, per-grade
+ * rollback + retry, 80 sections / 640 draft offerings, idempotent re-runs,
+ * customized-template preservation, definition reuse, manual numbering
+ * (incl. archived), adviser validation, conflicts, and authorization.
+ */
+test("bulk academic-year provisioning: preview, idempotency, customization, numbering, advisers", async () => {
+  const db = await PGlite.create();
+  const server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 10 });
+  await server.start();
+  // Own client (not the DATABASE_URL singleton): this file's tests run
+  // concurrently and the sibling lifecycle test owns the singleton.
+  const { PrismaClient } = await import("@/generated/prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: `postgresql://postgres@${server.getServerConn()}/postgres` })
+  });
+  const {
+    createSection: createSectionWithNumber,
+    updateSection,
+    archiveSection: archiveSectionWithNumber,
+    suggestSectionNumber,
+    ensureDefaultSubjectTemplates,
+    previewAcademicYearSetup,
+    provisionAcademicYear
+  } = await import("@/lib/lms/section-domain");
+  try {
+    for (const entry of (await readdir("prisma/migrations", { withFileTypes: true }))
+      .filter(row => row.isDirectory()).map(row => row.name).sort()) {
+      await db.exec(await readFile(`prisma/migrations/${entry}/migration.sql`, "utf8"));
+    }
+    const user = (id: string, role: string, teacherReview: "APPROVED" | null = null) =>
+      prisma.user.create({ data: { id, name: id, email: `${id}@bulk.example.org`, emailVerified: true, role, teacherReview } });
+    await user("ba1", "admin");
+    await user("bt1", "teacher", "APPROVED");
+    await user("bt2", "teacher", "APPROVED");
+    await user("bs1", "student");
+
+    const counts = async () => ({
+      sections: await prisma.section.count(),
+      subjects: await prisma.subject.count(),
+      terms: await prisma.subjectTerm.count(),
+      definitions: await prisma.subjectDefinition.count(),
+      templates: await prisma.gradeSubjectTemplate.count({ where: { endedAt: null } }),
+      audits: await prisma.auditEvent.count()
+    });
+
+    // Preview purity on a clean database (SEC-23): 80 sections / 640
+    // offerings predicted, zero writes, zero audits.
+    const cleanCounts = await counts();
+    const preview = await previewAcademicYearSetup(prisma, "2026-2027");
+    assert.equal(preview.totalSectionsToCreate, 80);
+    assert.equal(preview.totalOfferingsToCreate, 640);
+    assert.ok(preview.grades.every(g => g.initializationWouldRun && g.effectiveTemplates === 8));
+    assert.deepEqual(await counts(), cleanCounts);
+    assert.deepEqual(await previewAcademicYearSetup(prisma, "2026-2027"), preview);
+
+    // Per-grade rollback: injected audit failure fails every grade, writes
+    // nothing, and a clean retry completes (SEC-27.6).
+    await db.exec(`ALTER TABLE "AuditEvent" ADD CONSTRAINT fail_bulk CHECK (action <> 'SECTION_CREATED')`);
+    const failedRun = await provisionAcademicYear(prisma, "ba1", "2026-2027");
+    assert.ok(failedRun.grades.every(g => g.status === "failed"));
+    assert.deepEqual(await counts(), cleanCounts);
+    await db.exec(`ALTER TABLE "AuditEvent" DROP CONSTRAINT fail_bulk`);
+
+    const run = await provisionAcademicYear(prisma, "ba1", "2026-2027");
+    assert.ok(run.grades.every(g => g.status === "completed" && g.templatesInitialized));
+    assert.equal(run.grades.reduce((s, g) => s + g.createdSections, 0), 80);
+    assert.equal(run.grades.reduce((s, g) => s + g.createdOfferings, 0), 640);
+    const afterRun = await counts();
+    assert.equal(afterRun.sections, 80);
+    assert.equal(afterRun.subjects, 640);
+    assert.equal(afterRun.terms, 1920);
+    assert.equal(afterRun.definitions, 32);
+    assert.equal(afterRun.templates, 32);
+    const draftFlags = await prisma.subject.findMany({
+      select: { published: true, teacherId: true, juniorHighWorkflow: true, academicYear: true }
+    });
+    assert.ok(draftFlags.every(s => !s.published && s.teacherId === null
+      && s.juniorHighWorkflow === false && s.academicYear === "2026-2027"));
+    for (const code of ["grade_7", "grade_8", "grade_9", "grade_10"]) {
+      const numbers = (await prisma.section.findMany({
+        where: { gradeLevelId: code, academicYear: "2026-2027" }, select: { number: true }
+      })).map(s => s.number).sort((x, y) => (x ?? 0) - (y ?? 0));
+      assert.deepEqual(numbers, Array.from({ length: 20 }, (_, i) => i + 1));
+    }
+
+    // Idempotent re-run: nothing created, audits unchanged (SEC-27.2).
+    const rerun = await provisionAcademicYear(prisma, "ba1", "2026-2027");
+    assert.ok(rerun.grades.every(g => g.status === "completed" && !g.templatesInitialized
+      && g.templatesPreserved && g.createdSections === 0 && g.skippedSections === 20));
+    assert.deepEqual(await counts(), afterRun);
+
+    // Duplicate-title guard (SEC-22) + definition reuse on a new grade.
+    await assert.rejects(createSubjectDefinition(prisma, "ba1", {
+      title: " mathematics 7 ", gradeLevelId: "grade_7"
+    }), /already exists/);
+    const grade12 = await createGradeLevel(prisma, "ba1", { code: "GRADE_12", name: "Grade 12", sortOrder: 12 });
+    const manualMath12 = await createSubjectDefinition(prisma, "ba1", {
+      title: "Mathematics 12", gradeLevelId: grade12.id
+    });
+    const init12 = await ensureDefaultSubjectTemplates(prisma, "ba1", grade12.id);
+    assert.equal(init12.initialized, true);
+    assert.deepEqual(init12.reusedDefinitionIds, [manualMath12.id]);
+    assert.equal(init12.createdDefinitionIds.length, 7);
+    assert.equal(init12.addedTemplateDefinitionIds.length, 8);
+    const init12Again = await ensureDefaultSubjectTemplates(prisma, "ba1", grade12.id);
+    assert.equal(init12Again.initialized, false);
+    assert.equal(init12Again.preserved, true);
+
+    // Customized templates preserved: remove one Grade-10 default; re-runs
+    // keep it removed and new sections provision only the remaining 7.
+    const grade10Template = await prisma.gradeSubjectTemplate.findMany({
+      where: { gradeLevelId: "grade_10", endedAt: null }, select: { subjectDefinitionId: true }
+    });
+    const english10 = await prisma.subjectDefinition.findFirstOrThrow({
+      where: { gradeLevelId: "grade_10", title: "English 10" }, select: { id: true }
+    });
+    await setGradeTemplate(prisma, "ba1", "grade_10",
+      grade10Template.filter(r => r.subjectDefinitionId !== english10.id)
+        .map(r => r.subjectDefinitionId));
+    await provisionAcademicYear(prisma, "ba1", "2026-2027");
+    assert.equal(await prisma.gradeSubjectTemplate.count({
+      where: { gradeLevelId: "grade_10", endedAt: null }
+    }), 7);
+    const run2027 = await provisionAcademicYear(prisma, "ba1", "2027-2028");
+    const g10of2027 = run2027.grades.find(g => g.gradeCode === "GRADE_10");
+    assert.equal(g10of2027?.createdOfferings, 140);
+
+    // Manual numbering + adviser (SEC-24): suggestion, defaults, guards.
+    assert.equal(await suggestSectionNumber(prisma, "grade_10", "2026-2027"), 21);
+    const { section: s21, provisionedSubjectIds } = await createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2026-2027", number: 21, adviserId: "bt1"
+    });
+    assert.equal(s21.name, "Section 21");
+    assert.equal(s21.number, 21);
+    assert.equal(s21.adviserId, "bt1");
+    assert.equal(provisionedSubjectIds.length, 7);
+    await assert.rejects(createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2026-2027", number: 21, name: "Other"
+    }), /number already exists/);
+    await assert.rejects(createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2026-2027", number: 0, name: "Zero"
+    }), /positive/);
+    await assert.rejects(createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2026-2027", number: 30, adviserId: "bs1"
+    }), /adviser must be an approved teacher/);
+    await assert.rejects(createSectionWithNumber(prisma, "bs1", {
+      gradeLevelId: "grade_10", academicYear: "2026-2027", number: 31
+    }), /Administrator access required/);
+
+    // Edit number/adviser without touching provisioned offerings.
+    const subjectsBefore = await prisma.subject.count({ where: { academicYear: "2026-2027" } });
+    const renumbered = await updateSection(prisma, "ba1", s21.id, { number: 22, adviserId: "bt2" });
+    assert.equal(renumbered.number, 22);
+    assert.equal(renumbered.adviserId, "bt2");
+    await assert.rejects(updateSection(prisma, "ba1", s21.id, { number: 1 }), /number already exists/);
+    const cleared = await updateSection(prisma, "ba1", s21.id, { adviserId: null });
+    assert.equal(cleared.adviserId, null);
+    assert.equal(await prisma.subject.count({ where: { academicYear: "2026-2027" } }), subjectsBefore);
+
+    // Archived numbers stay reserved (SEC-24 / OD-SET-6).
+    await archiveSectionWithNumber(prisma, "ba1", s21.id);
+    await assert.rejects(createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2026-2027", number: 22, name: "Replacement"
+    }), /number already exists/);
+    assert.equal(await suggestSectionNumber(prisma, "grade_10", "2026-2027"), 23);
+
+    // Conflicts reported, never overwritten (SEC-23): a manually named
+    // "Section 5" with number 99 blocks bulk number 5 for that grade.
+    await createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_9", academicYear: "2028-2029", number: 99, name: "Section 5"
+    });
+    const run2028 = await provisionAcademicYear(prisma, "ba1", "2028-2029");
+    const g9of2028 = run2028.grades.find(g => g.gradeCode === "GRADE_9");
+    assert.deepEqual(g9of2028?.conflicts, [{ number: 5, reason: "name_taken" }]);
+    assert.equal(g9of2028?.createdSections, 19);
+    assert.equal((await prisma.section.findUniqueOrThrow({ where: { id: s21.id } })).archivedAt !== null, true);
+  } finally {
+    await prisma.$disconnect();
+    await server.stop();
+    await db.close();
+  }
+});

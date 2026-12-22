@@ -41,6 +41,7 @@ export async function listSections(
     },
     include: {
       gradeLevel: { select: { id: true, code: true, name: true, sortOrder: true } },
+      adviser: { select: { id: true, name: true } },
       assignments: {
         where: { endedAt: null },
         include: {
@@ -55,7 +56,8 @@ export async function listSections(
       },
       _count: { select: { memberships: { where: { endedAt: null } } } }
     },
-    orderBy: [{ academicYear: "desc" }, { gradeLevel: { sortOrder: "asc" } }, { name: "asc" }]
+    orderBy: [{ academicYear: "desc" }, { gradeLevel: { sortOrder: "asc" } },
+      { number: { sort: "asc", nulls: "last" } }, { name: "asc" }]
   });
   return rows;
 }
@@ -66,6 +68,7 @@ export async function getSectionDetail(db: Db, sectionId: string) {
       where: { id: sectionId },
       include: {
         gradeLevel: { select: { id: true, code: true, name: true } },
+        adviser: { select: { id: true, name: true } },
         assignments: {
           where: { endedAt: null },
           include: {

@@ -37,6 +37,26 @@ function validateSectionName(value: string): string {
   return name;
 }
 
+/** SEC-22 base titles; default definition titles append the grade number. */
+export const DEFAULT_SUBJECT_BASE_TITLES = [
+  "English", "Filipino", "Mathematics", "Science", "Araling Panlipunan (AP)",
+  "Music, Arts, Physical Education and Health (MAPEH)",
+  "Technology and Livelihood Education (TLE)", "Values Education (VE)"
+] as const;
+
+/** Normalized comparison key for definition-title dedupe (SEC-22). */
+function titleKey(title: string): string {
+  return title.trim().toLowerCase();
+}
+
+/** SEC-24: section numbers are positive safe integers when present. */
+function validateSectionNumber(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error("Section number must be a positive whole number.");
+  }
+  return value;
+}
+
 function validateReason(reason: string | null | undefined): string | null {
   const trimmed = reason?.trim() || null;
   if (trimmed && trimmed.length > MAX_AUDIT_REASON_LENGTH) throw new Error("Reason is too long.");
@@ -166,6 +186,12 @@ export async function createSubjectDefinition(
     const actor = await requireAdminActor(tx, actorId);
     const grade = await lockGrade(tx, input.gradeLevelId);
     if (grade.archivedAt) throw new Error("That grade level is archived.");
+    // SEC-22 duplicate guard: one definition per normalized title per grade.
+    const duplicate = await tx.subjectDefinition.findFirst({
+      where: { gradeLevelId: grade.id, title: { equals: title, mode: "insensitive" } },
+      select: { id: true }
+    });
+    if (duplicate) throw new Error("A subject with that title already exists for this grade level.");
     const definition = await tx.subjectDefinition.create({
       data: { title, description, gradeLevelId: grade.id, createdById: actor.id }
     });
@@ -300,79 +326,180 @@ async function assertSectionNameFree(
   if (clash) throw new Error("A section with that name already exists for this grade and year.");
 }
 
+/**
+ * SEC-24: numbers are unique per grade+year including archived sections
+ * (DB backstop: Section_active_number_key). The name check above keeps
+ * its archived exemption; this one deliberately does not.
+ */
+async function assertSectionNumberFree(
+  tx: Tx,
+  gradeLevelId: string,
+  academicYear: string,
+  number: number,
+  excludeId?: string
+) {
+  const clash = await tx.section.findFirst({
+    where: {
+      gradeLevelId, academicYear, number,
+      ...(excludeId ? { id: { not: excludeId } } : {})
+    },
+    select: { id: true }
+  });
+  if (clash) throw new Error("A section with that number already exists for this grade and year.");
+}
+
+/** Validate an adviser id as an effective approved teacher (SEC-24). */
+async function resolveAdviser(tx: Tx, adviserId: string | null | undefined) {
+  if (!adviserId) return null;
+  try {
+    return await requireEffectiveTeacher(tx, adviserId);
+  } catch {
+    throw new Error("Section adviser must be an approved teacher.");
+  }
+}
+
+type Actor = Awaited<ReturnType<typeof requireAdminActor>>;
+type GradeRow = Awaited<ReturnType<typeof lockGrade>>;
+
+/**
+ * Shared SEC-19 provisioning core (SEC-22…24): caller owns the admin
+ * guard, actor re-read, and grade lock. Creates the section plus one
+ * draft, teacher-less offering per active template definition of the
+ * grade — never with `juniorHighWorkflow` inferred (SEC-25/CUR-04: the
+ * column default false stands; designation is a separate manager action).
+ */
+async function provisionSectionTx(
+  tx: Tx,
+  actor: Actor,
+  grade: GradeRow,
+  input: {
+    name: string; number: number | null; adviserId: string | null;
+    academicYear: string; provisioning?: string;
+  }
+) {
+  await assertSectionNameFree(tx, grade.id, input.academicYear, input.name);
+  if (input.number !== null) {
+    await assertSectionNumberFree(tx, grade.id, input.academicYear, input.number);
+  }
+  const section = await tx.section.create({
+    data: {
+      name: input.name, number: input.number, adviserId: input.adviserId,
+      gradeLevelId: grade.id, academicYear: input.academicYear, createdById: actor.id
+    }
+  });
+  // SEC-19 provisioning: snapshot the grade template as draft offerings.
+  const template = await tx.gradeSubjectTemplate.findMany({
+    where: { gradeLevelId: grade.id, endedAt: null },
+    include: { subjectDefinition: true },
+    orderBy: { subjectDefinitionId: "asc" }
+  });
+  const provisionedSubjectIds: string[] = [];
+  for (const row of template) {
+    const definition = row.subjectDefinition;
+    const subject = await tx.subject.create({
+      data: {
+        title: definition.title,
+        description: definition.description,
+        subjectDefinitionId: definition.id,
+        teacherId: null,
+        published: false,
+        juniorHighWorkflow: false,
+        academicYear: input.academicYear
+      }
+    });
+    await seedOfferingTerms(tx, subject.id);
+    await tx.sectionSubject.create({
+      data: {
+        sectionId: section.id,
+        subjectId: subject.id,
+        subjectDefinitionId: definition.id,
+        assignedById: actor.id
+      }
+    });
+    provisionedSubjectIds.push(subject.id);
+    await writeAuditEvent(tx, {
+      actorId: actor.id, actorEmail: actor.email, action: "SUBJECT_CREATED",
+      targetId: null, subjectId: subject.id, subjectTitle: subject.title,
+      after: {
+        title: subject.title, gradeLevel: grade.code, subjectDefinitionId: definition.id,
+        teacherId: null, published: false, academicYear: input.academicYear, sectionId: section.id
+      }
+    });
+  }
+  await writeAuditEvent(tx, {
+    actorId: actor.id, actorEmail: actor.email, action: "SECTION_CREATED",
+    targetId: section.id,
+    after: {
+      title: input.name, gradeLevel: grade.code, gradeLevelId: grade.id, academicYear: input.academicYear,
+      number: input.number, adviserId: input.adviserId,
+      ...(input.provisioning ? { provisioning: input.provisioning } : {}),
+      provisionedCount: provisionedSubjectIds.length,
+      provisionedDefinitionIds: template.map(row => row.subjectDefinitionId)
+    }
+  });
+  return { section, provisionedSubjectIds };
+}
+
 export async function createSection(
   db: PrismaClient,
   actorId: string,
-  input: { name: string; gradeLevelId: string; academicYear: string }
+  input: {
+    name?: string; number?: number | null; adviserId?: string | null;
+    gradeLevelId: string; academicYear: string;
+  }
 ) {
-  const name = validateSectionName(input.name);
+  const number = input.number === null || input.number === undefined
+    ? null : validateSectionNumber(input.number);
+  const name = validateSectionName(input.name?.trim() ? input.name : number !== null ? `Section ${number}` : "");
   const academicYear = validateAcademicYear(input.academicYear);
   return db.$transaction(async tx => {
     await lockAdminGuard(tx);
     const actor = await requireAdminActor(tx, actorId);
     const grade = await lockGrade(tx, input.gradeLevelId);
     if (grade.archivedAt) throw new Error("That grade level is archived.");
-    await assertSectionNameFree(tx, grade.id, academicYear, name);
-    const section = await tx.section.create({
-      data: { name, gradeLevelId: grade.id, academicYear, createdById: actor.id }
+    const adviser = await resolveAdviser(tx, input.adviserId);
+    return provisionSectionTx(tx, actor, grade, {
+      name, number, adviserId: adviser?.id ?? null, academicYear
     });
-    // SEC-19 provisioning: snapshot the grade template as draft offerings.
-    const template = await tx.gradeSubjectTemplate.findMany({
-      where: { gradeLevelId: grade.id, endedAt: null },
-      include: { subjectDefinition: true },
-      orderBy: { subjectDefinitionId: "asc" }
-    });
-    const provisionedSubjectIds: string[] = [];
-    for (const row of template) {
-      const definition = row.subjectDefinition;
-      const subject = await tx.subject.create({
-        data: {
-          title: definition.title,
-          description: definition.description,
-          subjectDefinitionId: definition.id,
-          teacherId: null,
-          published: false,
-          academicYear
-        }
-      });
-      await seedOfferingTerms(tx, subject.id);
-      await tx.sectionSubject.create({
-        data: {
-          sectionId: section.id,
-          subjectId: subject.id,
-          subjectDefinitionId: definition.id,
-          assignedById: actor.id
-        }
-      });
-      provisionedSubjectIds.push(subject.id);
-      await writeAuditEvent(tx, {
-        actorId, actorEmail: actor.email, action: "SUBJECT_CREATED",
-        targetId: null, subjectId: subject.id, subjectTitle: subject.title,
-        after: {
-          title: subject.title, gradeLevel: grade.code, subjectDefinitionId: definition.id,
-          teacherId: null, published: false, academicYear, sectionId: section.id
-        }
-      });
-    }
-    await writeAuditEvent(tx, {
-      actorId, actorEmail: actor.email, action: "SECTION_CREATED",
-      targetId: section.id,
-      after: {
-        title: name, gradeLevel: grade.code, gradeLevelId: grade.id, academicYear,
-        provisionedCount: provisionedSubjectIds.length,
-        provisionedDefinitionIds: template.map(row => row.subjectDefinitionId)
-      }
-    });
-    return { section, provisionedSubjectIds };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/**
+ * SEC-24 suggestion: max existing number (archived included) + 1; falls
+ * back to trailing integers in `Section N` names; else 1. Read-only.
+ */
+export async function suggestSectionNumber(
+  db: PrismaClient,
+  gradeLevelId: string,
+  academicYear: string
+): Promise<number> {
+  const year = validateAcademicYear(academicYear);
+  const sections = await db.section.findMany({
+    where: { gradeLevelId, academicYear: year },
+    select: { name: true, number: true }
+  });
+  let max = 0;
+  for (const section of sections) {
+    if (section.number !== null && section.number > max) max = section.number;
+    if (section.number === null) {
+      const match = /^Section\s+(\d+)$/i.exec(section.name.trim());
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+  }
+  return max + 1;
 }
 
 export async function updateSection(
   db: PrismaClient,
   actorId: string,
   sectionId: string,
-  input: { name?: string; gradeLevelId?: string; academicYear?: string }
+  input: {
+    name?: string; number?: number | null; adviserId?: string | null;
+    gradeLevelId?: string; academicYear?: string;
+  }
 ) {
+  const validatedNumber = input.number === undefined || input.number === null
+    ? input.number : validateSectionNumber(input.number);
   return db.$transaction(async tx => {
     await lockAdminGuard(tx);
     const actor = await requireAdminActor(tx, actorId);
@@ -391,9 +518,17 @@ export async function updateSection(
         throw new Error("Grade and academic year can only change before members or subjects are assigned.");
       }
     }
-    const data: { name?: string; gradeLevelId?: string; academicYear?: string } = {};
+    const data: {
+      name?: string; number?: number | null; adviserId?: string | null;
+      gradeLevelId?: string; academicYear?: string;
+    } = {};
     let gradeCode = section.gradeLevel.code;
     if (input.name !== undefined) data.name = validateSectionName(input.name);
+    if (validatedNumber !== undefined && validatedNumber !== section.number) data.number = validatedNumber;
+    if (input.adviserId !== undefined) {
+      const adviser = await resolveAdviser(tx, input.adviserId);
+      if ((adviser?.id ?? null) !== section.adviserId) data.adviserId = adviser?.id ?? null;
+    }
     if (input.gradeLevelId !== undefined && input.gradeLevelId !== section.gradeLevelId) {
       const grade = await lockGrade(tx, input.gradeLevelId);
       if (grade.archivedAt) throw new Error("That grade level is archived.");
@@ -407,16 +542,289 @@ export async function updateSection(
         data.name ?? section.name, sectionId
       );
     }
+    if (data.number !== undefined && data.number !== null) {
+      await assertSectionNumberFree(
+        tx, data.gradeLevelId ?? section.gradeLevelId, data.academicYear ?? section.academicYear,
+        data.number, sectionId
+      );
+    } else if (section.number !== null
+      && (data.gradeLevelId !== undefined || data.academicYear !== undefined)) {
+      // Identity moves carry the existing number into the new scope.
+      await assertSectionNumberFree(
+        tx, data.gradeLevelId ?? section.gradeLevelId, data.academicYear ?? section.academicYear,
+        section.number, sectionId
+      );
+    }
     if (!Object.keys(data).length) return section;
     const updated = await tx.section.update({ where: { id: sectionId }, data });
     await writeAuditEvent(tx, {
       actorId, actorEmail: actor.email, action: "SECTION_UPDATED",
       targetId: sectionId,
-      before: { title: section.name, gradeLevel: section.gradeLevel.code, academicYear: section.academicYear },
-      after: { title: updated.name, gradeLevel: gradeCode, academicYear: updated.academicYear }
+      before: {
+        title: section.name, gradeLevel: section.gradeLevel.code, academicYear: section.academicYear,
+        number: section.number, adviserId: section.adviserId
+      },
+      after: {
+        title: updated.name, gradeLevel: gradeCode, academicYear: updated.academicYear,
+        number: updated.number, adviserId: updated.adviserId
+      }
     });
     return updated;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+export type DefaultInitializationOutcome = {
+  gradeLevelId: string; gradeCode: string;
+  initialized: boolean; preserved: boolean; unsupportedCode: boolean;
+  createdDefinitionIds: string[]; reusedDefinitionIds: string[]; addedTemplateDefinitionIds: string[];
+};
+
+/**
+ * SEC-22 one-time initialization: acts only when the grade has NO template
+ * history (active or ended). Once history exists, customized templates are
+ * preserved verbatim and the initializer is a no-op. Existing definitions
+ * are reused by normalized title; titles append the GRADE_<digits> suffix.
+ * Caller owns guard/actor/grade lock and the surrounding transaction.
+ */
+async function ensureDefaultSubjectTemplatesTx(
+  tx: Tx,
+  actor: Actor,
+  grade: GradeRow
+): Promise<DefaultInitializationOutcome> {
+  const base = {
+    gradeLevelId: grade.id, gradeCode: grade.code,
+    initialized: false, preserved: false, unsupportedCode: false,
+    createdDefinitionIds: [] as string[], reusedDefinitionIds: [] as string[],
+    addedTemplateDefinitionIds: [] as string[]
+  };
+  const history = await tx.gradeSubjectTemplate.findFirst({
+    where: { gradeLevelId: grade.id }, select: { id: true }
+  });
+  if (history) return { ...base, preserved: true };
+  const suffix = /^GRADE_(\d+)$/.exec(grade.code.trim().toUpperCase())?.[1];
+  if (!suffix) return { ...base, unsupportedCode: true };
+  const titles = DEFAULT_SUBJECT_BASE_TITLES.map(title => `${title} ${suffix}`);
+  const existing = await tx.subjectDefinition.findMany({
+    where: { gradeLevelId: grade.id }, select: { id: true, title: true }
+  });
+  const byTitle = new Map(existing.map(row => [titleKey(row.title), row.id]));
+  const definitionIds: string[] = [];
+  for (const title of titles) {
+    const found = byTitle.get(titleKey(title));
+    if (found) {
+      base.reusedDefinitionIds.push(found);
+      definitionIds.push(found);
+      continue;
+    }
+    const definition = await tx.subjectDefinition.create({
+      data: { title, gradeLevelId: grade.id, createdById: actor.id }
+    });
+    base.createdDefinitionIds.push(definition.id);
+    definitionIds.push(definition.id);
+    await writeAuditEvent(tx, {
+      actorId: actor.id, actorEmail: actor.email, action: "SUBJECT_DEFINITION_CREATED",
+      targetId: definition.id,
+      after: { title, gradeLevel: grade.code, gradeLevelId: grade.id }
+    });
+  }
+  for (const definitionId of definitionIds) {
+    await tx.gradeSubjectTemplate.create({
+      data: { gradeLevelId: grade.id, subjectDefinitionId: definitionId, assignedById: actor.id }
+    });
+  }
+  base.addedTemplateDefinitionIds = definitionIds;
+  await writeAuditEvent(tx, {
+    actorId: actor.id, actorEmail: actor.email, action: "GRADE_TEMPLATE_UPDATED",
+    targetId: grade.id,
+    before: { gradeLevel: grade.code, addedCount: 0, removedCount: 0 },
+    after: {
+      gradeLevel: grade.code, gradeLevelId: grade.id,
+      addedCount: definitionIds.length, removedCount: 0,
+      addedIds: definitionIds, removedIds: [], initialization: true
+    }
+  });
+  return { ...base, initialized: true, preserved: false };
+}
+
+/** Standalone initializer (own transaction) for direct admin/test use. */
+export async function ensureDefaultSubjectTemplates(
+  db: PrismaClient,
+  actorId: string,
+  gradeLevelId: string
+): Promise<DefaultInitializationOutcome> {
+  return db.$transaction(async tx => {
+    await lockAdminGuard(tx);
+    const actor = await requireAdminActor(tx, actorId);
+    const grade = await lockGrade(tx, gradeLevelId);
+    if (grade.archivedAt) throw new Error("That grade level is archived.");
+    return ensureDefaultSubjectTemplatesTx(tx, actor, grade);
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+export type SectionConflict = { number: number; reason: "number_taken" | "name_taken" };
+export type GradeSetupPreview = {
+  gradeLevelId: string; gradeCode: string; gradeName: string;
+  initializationWouldRun: boolean; templatesPreserved: boolean;
+  activeTemplates: number; effectiveTemplates: number;
+  existingSections: number; sectionsToCreate: number[];
+  conflicts: SectionConflict[]; offeringsToCreate: number;
+};
+export type AcademicYearPreview = {
+  academicYear: string; grades: GradeSetupPreview[];
+  totalSectionsToCreate: number; totalOfferingsToCreate: number;
+};
+
+type ExistingSectionShape = { id: string; name: string; number: number | null };
+
+function classifyTargets(existing: ExistingSectionShape[], wanted: number[]) {
+  const byNumber = new Map(existing.filter(s => s.number !== null).map(s => [s.number as number, s]));
+  const byName = new Map(existing.map(s => [titleKey(s.name), s]));
+  const create: number[] = [];
+  const conflicts: SectionConflict[] = [];
+  let identical = 0;
+  for (const n of wanted) {
+    const name = `Section ${n}`;
+    const numberHit = byNumber.get(n);
+    const nameHit = byName.get(titleKey(name));
+    if (numberHit && titleKey(numberHit.name) === titleKey(name)) identical++;
+    else if (numberHit) conflicts.push({ number: n, reason: "number_taken" });
+    else if (nameHit) conflicts.push({ number: n, reason: "name_taken" });
+    else create.push(n);
+  }
+  return { create, conflicts, identical };
+}
+
+const DEFAULT_SECTION_COUNT = 20;
+const DEFAULT_SECTION_NUMBERS = Array.from({ length: DEFAULT_SECTION_COUNT }, (_, i) => i + 1);
+
+/** SEC-23 read-only preview: queries only — no writes, locks, or audit. */
+export async function previewAcademicYearSetup(
+  db: PrismaClient,
+  academicYear: string
+): Promise<AcademicYearPreview> {
+  const year = validateAcademicYear(academicYear);
+  const grades = await db.gradeLevel.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }]
+  });
+  const previews: GradeSetupPreview[] = [];
+  for (const grade of grades) {
+    const [historyCount, activeTemplates, existing] = await Promise.all([
+      db.gradeSubjectTemplate.count({ where: { gradeLevelId: grade.id } }),
+      db.gradeSubjectTemplate.count({ where: { gradeLevelId: grade.id, endedAt: null } }),
+      db.section.findMany({
+        where: { gradeLevelId: grade.id, academicYear: year },
+        select: { id: true, name: true, number: true }
+      })
+    ]);
+    const hasHistory = historyCount > 0;
+    const initializationWouldRun = !hasHistory && /^GRADE_\d+$/i.test(grade.code.trim());
+    const effectiveTemplates = initializationWouldRun
+      ? DEFAULT_SUBJECT_BASE_TITLES.length : activeTemplates;
+    const { create, conflicts } = classifyTargets(existing, DEFAULT_SECTION_NUMBERS);
+    previews.push({
+      gradeLevelId: grade.id, gradeCode: grade.code, gradeName: grade.name,
+      initializationWouldRun, templatesPreserved: hasHistory,
+      activeTemplates, effectiveTemplates,
+      existingSections: existing.length,
+      sectionsToCreate: create, conflicts,
+      offeringsToCreate: create.length * effectiveTemplates
+    });
+  }
+  return {
+    academicYear: year, grades: previews,
+    totalSectionsToCreate: previews.reduce((sum, g) => sum + g.sectionsToCreate.length, 0),
+    totalOfferingsToCreate: previews.reduce((sum, g) => sum + g.offeringsToCreate, 0)
+  };
+}
+
+export type ProvisionGradeOutcome = {
+  gradeLevelId: string; gradeCode: string; gradeName: string;
+  status: "completed" | "skipped" | "failed";
+  reason?: string; message?: string;
+  templatesInitialized: boolean; templatesPreserved: boolean;
+  createdSections: number; createdOfferings: number; skippedSections: number;
+  conflicts: SectionConflict[];
+};
+export type ProvisionAcademicYearResult = {
+  academicYear: string; grades: ProvisionGradeOutcome[];
+};
+
+/**
+ * SEC-23 apply: one transaction per grade (initialization + missing
+ * Sections 1–20). A failed grade rolls back only itself; re-running is
+ * idempotent and completes only the missing remainder. The admin guard
+ * serializes setup against manual creation (SEC-23 concurrency); the DB
+ * uniques backstop any residual race.
+ */
+export async function provisionAcademicYear(
+  db: PrismaClient,
+  actorId: string,
+  academicYear: string
+): Promise<ProvisionAcademicYearResult> {
+  const year = validateAcademicYear(academicYear);
+  const grades = await db.gradeLevel.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { id: true, code: true, name: true }
+  });
+  const outcomes: ProvisionGradeOutcome[] = [];
+  for (const gradeRow of grades) {
+    const outcome: ProvisionGradeOutcome = {
+      gradeLevelId: gradeRow.id, gradeCode: gradeRow.code, gradeName: gradeRow.name,
+      status: "completed", templatesInitialized: false, templatesPreserved: false,
+      createdSections: 0, createdOfferings: 0, skippedSections: 0, conflicts: []
+    };
+    try {
+      await db.$transaction(async tx => {
+        await lockAdminGuard(tx);
+        const actor = await requireAdminActor(tx, actorId);
+        const grade = await lockGrade(tx, gradeRow.id);
+        if (grade.archivedAt) {
+          outcome.status = "skipped";
+          outcome.reason = "grade_archived";
+          return;
+        }
+        const init = await ensureDefaultSubjectTemplatesTx(tx, actor, grade);
+        outcome.templatesInitialized = init.initialized;
+        outcome.templatesPreserved = init.preserved;
+        const templates = await tx.gradeSubjectTemplate.count({
+          where: { gradeLevelId: grade.id, endedAt: null }
+        });
+        if (!templates) {
+          outcome.status = "skipped";
+          outcome.reason = init.unsupportedCode ? "unsupported_grade_code" : "no_template";
+          return;
+        }
+        const existing = await tx.section.findMany({
+          where: { gradeLevelId: grade.id, academicYear: year },
+          select: { id: true, name: true, number: true }
+        });
+        const { create, conflicts, identical } = classifyTargets(existing, DEFAULT_SECTION_NUMBERS);
+        outcome.conflicts = conflicts;
+        outcome.skippedSections = identical + conflicts.length;
+        for (const n of create) {
+          const { provisionedSubjectIds } = await provisionSectionTx(tx, actor, grade, {
+            name: `Section ${n}`, number: n, adviserId: null,
+            academicYear: year, provisioning: "academic_year_setup"
+          });
+          outcome.createdSections++;
+          outcome.createdOfferings += provisionedSubjectIds.length;
+        }
+      }, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        maxWait: 30_000, timeout: 180_000
+      });
+    } catch (error) {
+      outcome.status = "failed";
+      outcome.createdSections = 0;
+      outcome.createdOfferings = 0;
+      outcome.message = error instanceof Error && !error.message.includes("\n")
+        ? error.message : "Grade provisioning failed; safe to retry.";
+    }
+    outcomes.push(outcome);
+  }
+  return { academicYear: year, grades: outcomes };
 }
 
 export async function archiveSection(db: PrismaClient, actorId: string, sectionId: string) {

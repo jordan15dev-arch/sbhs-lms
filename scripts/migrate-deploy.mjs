@@ -1,4 +1,13 @@
 // One release only. Never invoked by install, build or application startup.
+//
+// PRODUCTION-RELEASE BLOCKER (recorded 2026-12-22, migration 16 pending):
+// this runner hard-codes the migration-15 release (target
+// 20261221120000_section_enrollment_grades, baseline 14 -> 15, 23 -> 30
+// tables). Before any production release of migration 16
+// (20261222120000_section_number_adviser, SEC-22..27), the target, counts,
+// and profile expectations below MUST be updated to baseline 15 -> 16 and
+// the guarded rehearsal re-run on a disposable database. Do not deploy
+// migration 16 with this script as-is.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
