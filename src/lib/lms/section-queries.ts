@@ -118,6 +118,70 @@ export async function listAvailableSectionsForStudent(db: Db) {
   });
 }
 
+export {
+  compareStudentSections,
+  paginateStudentSections,
+  sectionNumberKey,
+  STUDENT_SECTIONS_PAGE_SIZE
+} from "@/lib/lms/student-sections";
+import { compareStudentSections, paginateStudentSections } from "@/lib/lms/student-sections";
+
+/**
+ * Paged, filterable sections for the student Sections page: active
+ * (non-archived) sections with published offerings only (SEC-08), an
+ * optional academic year / grade-level / free-text filter (name, number,
+ * or adviser — mirroring the admin Sections search), numeric ordering,
+ * and PAGE_SIZE pagination. The section set is bounded by the school's
+ * sections per year, so filtering, numeric sorting, and slicing run over
+ * the matched rows; `academicYear` resolves to null (all years) when the
+ * requested year has no sections. `years` lists every available year,
+ * newest first, for the year selector.
+ */
+export async function listStudentSectionsPage(
+  db: Db,
+  input: { academicYear?: string; gradeLevelId?: string; q?: string; page: number }
+) {
+  const years = (await db.section.findMany({
+    where: { archivedAt: null },
+    select: { academicYear: true },
+    distinct: ["academicYear"]
+  }))
+    .map(row => row.academicYear)
+    .sort()
+    .reverse();
+  const academicYear = input.academicYear && years.includes(input.academicYear)
+    ? input.academicYear : null;
+  const rows = await db.section.findMany({
+    where: {
+      archivedAt: null,
+      ...(academicYear ? { academicYear } : {}),
+      ...(input.gradeLevelId ? { gradeLevelId: input.gradeLevelId } : {})
+    },
+    include: {
+      gradeLevel: { select: { id: true, code: true, name: true, sortOrder: true } },
+      adviser: { select: { id: true, name: true } },
+      assignments: {
+        where: { endedAt: null, subject: { published: true } },
+        include: {
+          subject: {
+            select: { id: true, title: true, teacher: { select: { name: true } } }
+          }
+        },
+        orderBy: { subjectId: "asc" }
+      }
+    }
+  });
+  const query = input.q?.trim().toLowerCase() ?? "";
+  const matching = query
+    ? rows.filter(section =>
+        section.name.toLowerCase().includes(query)
+        || (section.number !== null && String(section.number).includes(query))
+        || (section.adviser?.name.toLowerCase().includes(query) ?? false))
+    : rows;
+  matching.sort(compareStudentSections);
+  return { ...paginateStudentSections(matching, input.page), years, academicYear };
+}
+
 export async function getStudentSectionState(db: Db, studentId: string) {
   const [membership, requests] = await Promise.all([
     db.studentSectionMembership.findFirst({

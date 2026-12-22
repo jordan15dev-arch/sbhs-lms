@@ -1,3 +1,7 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { apiSignIn } from "./helpers";
 import { PHASE5_EMAILS } from "./env-shared";
@@ -200,5 +204,103 @@ test("academic year setup: read-only preview, generation, idempotent re-run, man
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await page.close().catch(() => undefined);
+  }
+});
+
+test("student sections redesign: numeric order, filters, pagination, adviser, counts, axe, responsive", async ({ browser }) => {
+  test.setTimeout(240_000);
+  // Runs after the provisioning test above in this file: 2028-2029 Grade 10
+  // has Sections 1–21, with Section 21 advised by Phase5 Teacher.
+  const studentContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: { width: 1280, height: 900 }
+  });
+  const student = await studentContext.newPage();
+  student.on("dialog", dialog => dialog.accept());
+  const visit = async (url: string) => {
+    await student.goto(url);
+    await student.waitForLoadState("networkidle");
+  };
+  const shotDir = path.join(__dirname, "screenshots");
+  mkdirSync(shotDir, { recursive: true });
+  try {
+    await apiSignIn(student.context(), PHASE5_EMAILS.student1);
+
+    // Numeric ordering across the paged grid: 2 before 10, 20 last on page 1.
+    await visit("/student/sections?year=2028-2029&grade=GRADE_10");
+    const cards = student.locator("article");
+    await expect(cards).toHaveCount(20);
+    await expect(student.getByText(/21 sections · Page 1 of 2/)).toBeVisible();
+    const names = (await cards.locator("h2").allTextContents()).map(text => text.trim());
+    const orderOf = (name: string) => names.indexOf(name);
+    expect(orderOf("Section 1")).toBe(0);
+    expect(orderOf("Section 2")).toBeLessThan(orderOf("Section 10"));
+    expect(orderOf("Section 10")).toBeLessThan(orderOf("Section 20"));
+    expect(orderOf("Section 20")).toBe(19);
+    await expect(student.getByRole("navigation", { name: "Sections pagination" })).toBeVisible();
+
+    // Page 2 holds Section 21 with its adviser and published-subject count.
+    await student.getByRole("link", { name: "Next page" }).click();
+    await student.waitForLoadState("networkidle");
+    const last = student.locator("article").filter({ hasText: "Section 21" });
+    await expect(last).toHaveCount(1);
+    await expect(last).toContainText("Adviser: Phase5 Teacher");
+    await expect(last).toContainText("No published subjects yet.");
+    await expect(student.getByText(/21 sections · Page 2 of 2/)).toBeVisible();
+
+    // Search narrows to the named section; clearing it keeps the filters.
+    await student.getByLabel("Search sections").fill("Section 21");
+    await student.getByRole("button", { name: "Search", exact: true }).click();
+    await student.waitForLoadState("networkidle");
+    await expect(student.locator("article")).toHaveCount(1);
+    await expect(student.getByText(/1 section · Page 1 of 1/)).toBeVisible();
+    await student.getByRole("link", { name: "Clear search" }).click();
+    await student.waitForLoadState("networkidle");
+    await expect(student).toHaveURL(/year=2028-2029/);
+    await expect(student).not.toHaveURL(/q=/);
+    await expect(student.locator("article")).toHaveCount(20);
+
+    // Year and grade chip selectors drive the same server-side filters.
+    await visit("/student/sections");
+    await student.getByRole("navigation", { name: "Filter by academic year" })
+      .getByRole("link", { name: "2028-2029" }).click();
+    await student.waitForLoadState("networkidle");
+    await expect(student).toHaveURL(/year=2028-2029/);
+    await expect(student.getByText(/sections · Page 1 of/)).toBeVisible();
+    await student.getByRole("navigation", { name: "Filter by grade level" })
+      .getByRole("link", { name: /Grade 10/ }).click();
+    await student.waitForLoadState("networkidle");
+    await expect(student).toHaveURL(/grade=GRADE_10/);
+    await expect(student.getByText(/21 sections · Page 1 of 2/)).toBeVisible();
+
+    // Published-subject list is expandable: count on the summary, subjects inside.
+    await visit("/student/sections?year=2026-2027&grade=GRADE_11");
+    const jasmine = student.locator("article").filter({ hasText: "Jasmine" });
+    await expect(jasmine.getByText("1 published subject", { exact: true })).toBeVisible();
+    await jasmine.locator("summary").click();
+    await expect(jasmine).toContainText("Section Algebra");
+    await expect(jasmine).toContainText("Phase5 Teacher Two");
+
+    await visit("/student/sections?year=2028-2029&grade=GRADE_10");
+    // Accessibility: no serious/critical axe violations; desktop preview shot.
+    const results = await new AxeBuilder({ page: student })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const blocking = results.violations.filter(v => v.impact === "serious" || v.impact === "critical");
+    expect(
+      blocking.map(v => `${v.id}: ${v.nodes.length} node(s)`),
+      "student sections serious/critical axe violations"
+    ).toEqual([]);
+    await student.screenshot({ path: path.join(shotDir, "student-sections-desktop.png"), fullPage: true });
+
+    // Responsive: phone width keeps one column with no horizontal overflow.
+    await student.setViewportSize({ width: 390, height: 844 });
+    await visit("/student/sections?year=2028-2029&grade=GRADE_10");
+    await expect(student.locator("article")).toHaveCount(20);
+    await expect.poll(() => student.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await student.screenshot({ path: path.join(shotDir, "student-sections-mobile.png"), fullPage: true });
+  } finally {
+    await student.close();
+    await studentContext.close();
   }
 });
