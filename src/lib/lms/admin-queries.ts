@@ -1,4 +1,4 @@
-import type { AuditAction, ReviewStatus } from "@/generated/prisma/client";
+import type { AuditAction, Prisma, ReviewStatus } from "@/generated/prisma/client";
 import { prisma } from "@/server/db/prisma";
 import { academicRoles } from "@/lib/roles";
 
@@ -164,6 +164,72 @@ export type AdminSubjectRow = {
   teacherEmail: string;
   enrollmentCount: number;
 };
+
+export const SUBJECTS_PAGE_SIZE = 50;
+
+/**
+ * Server-side paginated subjects for /admin/subjects (Gate 0-A). Filters
+ * match the page's previous in-memory semantics exactly: grade = grade
+ * CODE; year = active section's year, else the offering's own year;
+ * section = active assignment. Deterministic total order ends in the
+ * unique id so paging is stable across requests.
+ */
+export async function adminSubjectsPage(input: {
+  grade?: string; year?: string; sectionId?: string; q?: string; page: number;
+}): Promise<Paged<AdminSubjectRow>> {
+  const conditions: Prisma.SubjectWhereInput[] = [];
+  if (input.grade) conditions.push({ subjectDefinition: { gradeLevel: { code: input.grade } } });
+  if (input.sectionId) {
+    conditions.push({ sectionAssignments: { some: { endedAt: null, sectionId: input.sectionId } } });
+  }
+  if (input.year) {
+    conditions.push({
+      OR: [
+        { sectionAssignments: { some: { endedAt: null, section: { academicYear: input.year } } } },
+        { sectionAssignments: { none: { endedAt: null } }, academicYear: input.year }
+      ]
+    });
+  }
+  if (input.q) conditions.push({ title: contains(input.q) });
+  const where: Prisma.SubjectWhereInput = conditions.length ? { AND: conditions } : {};
+  const total = await prisma.subject.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / SUBJECTS_PAGE_SIZE));
+  const page = Math.min(Math.max(1, input.page), pageCount);
+  const subjects = await prisma.subject.findMany({
+    where,
+    orderBy: [
+      { subjectDefinition: { gradeLevel: { sortOrder: "asc" } } },
+      { title: "asc" },
+      { academicYear: { sort: "desc", nulls: "last" } },
+      { createdAt: "asc" },
+      { id: "asc" }
+    ],
+    skip: (page - 1) * SUBJECTS_PAGE_SIZE,
+    take: SUBJECTS_PAGE_SIZE,
+    include: {
+      teacher: { select: { name: true, email: true } },
+      subjectDefinition: { include: { gradeLevel: { select: { code: true, name: true } } } },
+      sectionAssignments: { where: { endedAt: null }, select: { section: { select: { id: true, name: true, academicYear: true } } } },
+      _count: { select: { enrollments: true } },
+    },
+  });
+  const rows = subjects.map(subject => ({
+    definitionId: subject.subjectDefinitionId,
+    gradeName: subject.subjectDefinition.gradeLevel.name,
+    section: subject.sectionAssignments[0]?.section ?? null,
+    year: subject.academicYear,
+    id: subject.id,
+    title: subject.title,
+    description: subject.description,
+    gradeLevel: subject.subjectDefinition.gradeLevel.code,
+    published: subject.published,
+    teacherId: subject.teacherId,
+    teacherName: subject.teacher?.name ?? "Unassigned",
+    teacherEmail: subject.teacher?.email ?? "",
+    enrollmentCount: subject._count.enrollments,
+  }));
+  return { rows, total, page, pageCount };
+}
 
 export async function adminSubjects(): Promise<AdminSubjectRow[]> {
   const subjects = await prisma.subject.findMany({

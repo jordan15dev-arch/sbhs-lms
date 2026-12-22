@@ -4,7 +4,7 @@ import { loginAsAdmin } from "./helpers";
 
 test("subjects: publish/unpublish toasts and reassignment confirmation", async ({ page }) => {
   await loginAsAdmin(page);
-  await page.goto("/admin/subjects");
+  await page.goto("/admin/subjects?q=Phase5");
 
   // Consequences are stated before acting (F15).
   await expect(page.getByText(/transfers its management to the chosen teacher immediately/)).toBeVisible();

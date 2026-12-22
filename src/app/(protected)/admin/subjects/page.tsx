@@ -15,7 +15,7 @@ import { Picker, SectionForm } from "@/components/lms/admin/section-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { academicPageSession } from "@/lib/lms/access";
-import { adminSubjects, approvedTeachers } from "@/lib/lms/admin-queries";
+import { adminSubjectsPage, approvedTeachers, parsePage } from "@/lib/lms/admin-queries";
 
 export const metadata = { title: "Subjects" };
 
@@ -24,12 +24,37 @@ export const instant = false;
 export default async function AdminSubjectsPage({ searchParams }: PageProps<"/admin/subjects">) {
   await connection();
   await academicPageSession(["admin"]);
-  const [all, teachers, grades, definitions, params] = await Promise.all([
-    adminSubjects(), approvedTeachers(), listGradeLevels(prisma), listSubjectDefinitions(prisma), searchParams
+  const params = await searchParams;
+  const str = (v: string | string[] | undefined) => typeof v === "string" && v ? v : undefined;
+  const [paged, teachers, grades, definitions, sectionYears, offeringYears] = await Promise.all([
+    adminSubjectsPage({
+      grade: str(params.grade), year: str(params.year),
+      sectionId: str(params.section), q: str(params.q),
+      page: parsePage(str(params.page))
+    }),
+    approvedTeachers(), listGradeLevels(prisma), listSubjectDefinitions(prisma),
+    prisma.section.findMany({ select: { academicYear: true }, distinct: ["academicYear"] }),
+    prisma.subject.findMany({
+      where: { academicYear: { not: null } },
+      select: { academicYear: true }, distinct: ["academicYear"]
+    })
   ]);
-  const subjects = all.filter(s => (!params.section || s.section?.id === params.section)
-    && (!params.grade || s.gradeLevel === params.grade) && (!params.year || (s.section?.academicYear ?? s.year) === params.year));
-  const years = [...new Set(all.map(s => s.section?.academicYear ?? s.year).filter((y): y is string => !!y))].sort().reverse();
+  const { rows: subjects, total, page, pageCount } = paged;
+  const years = [...new Set([
+    ...sectionYears.map(s => s.academicYear),
+    ...offeringYears.map(s => s.academicYear).filter((y): y is string => !!y)
+  ])].sort().reverse();
+  const pageHref = (target: number) => {
+    const qs = new URLSearchParams();
+    if (params.grade) qs.set("grade", String(params.grade));
+    if (params.year) qs.set("year", String(params.year));
+    if (params.section) qs.set("section", String(params.section));
+    if (params.q) qs.set("q", String(params.q));
+    qs.set("page", String(target));
+    return `/admin/subjects?${qs.toString()}`;
+  };
+  const pageWindow = [...new Set([1, page - 1, page, page + 1, pageCount])]
+    .filter(n => n >= 1 && n <= pageCount).sort((a, b) => a - b);
 
   return (
     <main id="main-content" className="space-y-6">
@@ -64,15 +89,20 @@ export default async function AdminSubjectsPage({ searchParams }: PageProps<"/ad
         <CreateSubjectForm teachers={teachers} definitions={definitions.map(d => ({ id: d.id, name: `${d.gradeLevel.name} · ${d.title}` }))} />
       </details>
       <form className="flex flex-wrap items-center gap-3 text-sm">
+        {params.section && <input type="hidden" name="section" value={String(params.section)} />}
         <select aria-label="Grade" className="rounded-md border bg-background p-2" name="grade" defaultValue={params.grade}>
           <option value="">All grades</option>{grades.map(g => <option key={g.id} value={g.code}>{g.name}</option>)}
         </select>
         <select aria-label="Year" className="rounded-md border bg-background p-2" name="year" defaultValue={params.year}>
           <option value="">All years</option>{years.map(y => <option key={y}>{y}</option>)}
         </select>
+        <label>Search<Input name="q" defaultValue={typeof params.q === "string" ? params.q : ""} placeholder="Subject title" /></label>
         <Button type="submit" variant="outline">Filter</Button>
         <Link href="/admin/subjects" className="underline">Show all offerings</Link>
       </form>
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {total} subject{total === 1 ? "" : "s"} · Page {page} of {pageCount}
+      </p>
 
       <section aria-label="All subjects" className="space-y-2">
         <h2 className="text-sm font-medium">All subjects</h2>
@@ -119,6 +149,20 @@ export default async function AdminSubjectsPage({ searchParams }: PageProps<"/ad
           </Empty>
         )}
       </section>
+      {pageCount > 1 && <nav aria-label="Subjects pagination" className="flex flex-wrap items-center gap-2 text-sm">
+        {page > 1
+          ? <Link className="inline-flex min-h-6 items-center px-2 underline" href={pageHref(page - 1)} aria-label="Previous page">Previous</Link>
+          : <span aria-disabled="true" className="inline-flex min-h-6 items-center px-2 text-muted-foreground">Previous</span>}
+        {pageWindow.map((n, i) => <span key={n} className="inline-flex items-center gap-2">
+          {i > 0 && pageWindow[i - 1] < n - 1 && <span aria-hidden="true" className="text-muted-foreground">…</span>}
+          {n === page
+            ? <span aria-current="page" className="inline-flex min-h-6 items-center px-2 font-medium">{n}</span>
+            : <Link className="inline-flex min-h-6 items-center px-2 underline" href={pageHref(n)} aria-label={`Page ${n}`}>{n}</Link>}
+        </span>)}
+        {page < pageCount
+          ? <Link className="inline-flex min-h-6 items-center px-2 underline" href={pageHref(page + 1)} aria-label="Next page">Next</Link>
+          : <span aria-disabled="true" className="inline-flex min-h-6 items-center px-2 text-muted-foreground">Next</span>}
+      </nav>}
     </main>
   );
 }

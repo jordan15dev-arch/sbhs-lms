@@ -185,6 +185,15 @@ test("academic year setup: read-only preview, generation, idempotent re-run, man
     await page.getByRole("link", { name: /Section 21/ }).click();
     await expect(page.getByText(/Adviser:/)).toContainText("Phase5 Teacher");
 
+    // Subjects pagination at scale: 50 per page, deterministic paging.
+    await visit("/admin/subjects?year=2028-2029");
+    await expect(page.getByText(/subjects · Page 1 of \d+/)).toBeVisible();
+    await expect(page.locator("section[aria-label='All subjects'] article")).toHaveCount(50);
+    await page.getByRole("link", { name: "Next page" }).click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(/subjects · Page 2 of \d+/)).toBeVisible();
+    await expect(page.locator("section[aria-label='All subjects'] article")).toHaveCount(50);
+
     // Mobile layout: no horizontal overflow on the sections list.
     await page.setViewportSize({ width: 390, height: 844 });
     await visit("/admin/sections?year=2028-2029");
