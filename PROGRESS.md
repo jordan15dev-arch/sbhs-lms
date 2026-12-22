@@ -69,6 +69,61 @@ website is **not reopened**. Awaiting explicit owner reopening approval;
 on approval set Standard Protection and verify public health/login.
 Code-only rollback is unsafe after this schema change.
 
+### 2026-12-22 — Migration 16 controlled production release (Phases A–E); awaiting reopening approval
+
+Approved checkpoint `bb7d53812e41fe847ad2af9b9a52b0518fc69f16` pushed as a
+normal fast-forward (11 commits, 0 behind). Vercel raw project API verified
+`autoAssignCustomDomains=false`, no build/install overrides, rolling releases
+null; push built READY candidate `dpl_9EJsvS4BcZJJcWbENCPc889ZAQoJ` without
+moving `sbhslms.online` (still `52934b3` at staging). Provider-identical
+recovery rehearsal passed earlier the same day (disposable ap-southeast-1
+PG 17.2 restored from verified backup, migrated to 16, deleted).
+**Phase A:** All Deployments protection enabled; anonymous requests to the
+domain, candidate, project and old-deployment URLs (GET/POST/callback)
+redirected to Vercel SSO; operator bypass OK; 5-minute drain showed no other
+database clients or prepared transactions and zero Vercel function logs; no
+crons exist. **Phase B:** fresh frozen backup
+`bb7d538-frozen-1797945570480` (193,419 bytes; dump SHA-256
+`2f974b2d78c89d2ca4ae9e1203a969d3a2deecd5868d922c7b6a6e03d69401f9`, encrypted
+`78618d6937b912c9c514be439b06726817820e5bf60ff0f4436781647339bc09`), verified
+on C: and D:; production compared unchanged after. **Phase C:** guarded
+runner check then a single `apply` (2026-12-22T13:20:18Z, no retries):
+15→16 finished migrations on PG 17.2, 30 tables / 9 enums / 63 labels.
+**Phase D:** all 30 table counts and 25 academic digests matched the frozen
+baseline (migration row excepted); new nullable `Section.number`/`adviserId`,
+`Section_adviserId_idx`, `Section_active_number_key`,
+`Section_number_positive`, `Section_adviserId_fkey` verified; Prisma status
+and generated-client counts pass. No default sections or offerings were
+generated (Section 0, GradeSubjectTemplate 0, Subject 6 unchanged); no
+enrollment automation or curriculum changes.
+**Phase E smoke investigation:** the first harness run failed four
+protected pages (`/admin/sections`, `/admin/subjects`, `/student`,
+`/teacher`, HTTP 200) because it wrongly expected a `/login` redirect.
+Root cause is a harness mismatch, not an authorization defect:
+`academicPageSession` (`src/lib/lms/access.ts`) runs before any data query
+on all four pages and redirects unauthenticated users to `/auth/sign-in`;
+Next.js streams HTTP 200 containing `NEXT_REDIRECT;replace;/auth/sign-in;307;`
+plus a meta-refresh, and the response HTML contains only route title
+metadata and the redirect instructions (no protected content, no app
+errors). Browser verification (Chromium via operator bypass) navigated
+200 → `/auth/sign-in` showing Sign In with no protected navigation and no
+page errors, on both the candidate host and, after promotion, the public
+domain. RSC prefetch returned an empty body; a fabricated `Next-Action`
+POST returned `400 Invalid Server Action request`; runtime logs show only
+the expected fabricated sign-in 401s, passkey-options calls from the
+sign-in page, and the pre-existing pg SSL warning. The harness was
+corrected to assert the streamed-redirect contract and absence of
+protected markers; all 8 checks then passed (health, anonymous session
+null, login render, fabricated sign-in 401, four protected pages).
+Volatile auth state from anonymous sign-in-page smoke visits:
+`Verification` 3→6 and `Session` 19→20 (passkey-options/sign-in page
+flows); `Account`, `User`, `AuditEvent` and every academic digest are
+unchanged. The exact verified candidate was promoted without rebuilding:
+`sbhslms.online` now resolves to READY `dpl_9EJsvS4BcZJJcWbENCPc889ZAQoJ`
+at `bb7d538`. Protection remains All Deployments — the website is **not
+reopened**. Awaiting explicit Phase F approval to restore Standard
+Protection.
+
 ### 2026-12-22 — Controlled release resumed; candidate staged, provider recovery gate blocked
 
 Documentation checkpoint `52934b3` (PROGRESS only) sits on approved `8c2c24f`.
