@@ -47,11 +47,15 @@ test("grade template, provisioned teachers, automatic enrollment, transfer and r
     await expect(page.getByText(/Grade 11 · 1 defaults/)).toBeVisible();
     await page.getByText("New section", { exact: true }).click();
     for (const name of ["Orchid", "Jasmine"]) {
-      const create = form("Create section");
+      const create = form("Preview section");
       await create.getByLabel("Section name").fill(name);
       await create.getByLabel("Grade").selectOption({ label: "Grade 11" });
       await create.getByLabel("Academic year").fill("2026-2027");
-      await click("Create section");
+      await click("Preview section");
+      const preview = page.getByRole("region", { name: "Section creation preview" });
+      await expect(preview).toBeVisible();
+      await expect(preview).toContainText("Section Algebra");
+      await click("Confirm creation");
       await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
     }
     for (const name of ["Orchid", "Jasmine"]) {
@@ -109,5 +113,83 @@ test("grade template, provisioned teachers, automatic enrollment, transfer and r
   } finally {
     await student.close();
     await teacher.close();
+  }
+});
+
+test("academic year setup: read-only preview, generation, idempotent re-run, manual Section 21, search", async ({ page }) => {
+  test.setTimeout(300_000);
+  page.on("dialog", dialog => dialog.accept());
+  const form = (label: string) => page.locator("form").filter({ has: page.getByRole("button", { name: label, exact: true }) });
+  const click = (label: string) => page.getByRole("button", { name: label, exact: true }).click();
+  const visit = async (path: string) => {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  };
+  try {
+    await apiSignIn(page.context(), PHASE5_EMAILS.admin);
+    await visit("/admin/sections");
+    await page.getByText("Set up academic year", { exact: true }).click();
+    const setup = form("Preview setup");
+    await setup.getByLabel("Academic year").fill("2028-2029");
+    await click("Preview setup");
+    const preview = page.getByRole("region", { name: "Academic year setup preview" });
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText("Grade 10");
+    await expect(preview).toContainText("8 subjects per section");
+    await expect(preview).toContainText("20 to create");
+    // Preview alone created nothing.
+    await visit("/admin/sections?year=2028-2029&grade=grade_10");
+    await expect(page.getByText("0 sections shown")).toBeVisible();
+
+    await page.getByText("Set up academic year", { exact: true }).click();
+    await form("Preview setup").getByLabel("Academic year").fill("2028-2029");
+    await click("Preview setup");
+    await click("Generate sections");
+    await expect(page.getByText(/2028-2029 setup finished/)).toBeVisible({ timeout: 180_000 });
+    await visit("/admin/sections?year=2028-2029&grade=grade_10");
+    await expect(page.getByText("20 sections shown")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Section 20/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /1 · Section 1 0 students/ })).toBeVisible();
+
+    // Repeated confirmation is a no-op (idempotent): preview now plans zero.
+    await page.getByText("Set up academic year", { exact: true }).click();
+    await form("Preview setup").getByLabel("Academic year").fill("2028-2029");
+    await click("Preview setup");
+    await expect(page.getByText(/0 sections · 0 draft subjects to create/)).toBeVisible();
+    await click("Generate sections");
+    await expect(page.getByText(/2028-2029 setup finished/)).toBeVisible({ timeout: 180_000 });
+    await visit("/admin/sections?year=2028-2029&grade=grade_10");
+    await expect(page.getByText("20 sections shown")).toBeVisible();
+
+    // Search narrows the list.
+    await page.getByLabel("Search").fill("Section 20");
+    await click("Filter");
+    await expect(page.getByText("1 section shown")).toBeVisible();
+
+    // Manual creation past the defaults: suggested 21 + adviser + preview.
+    await visit("/admin/sections");
+    await page.getByText("New section", { exact: true }).click();
+    const create = form("Preview section");
+    await create.getByLabel("Grade").selectOption({ label: "Grade 10" });
+    await create.getByLabel("Academic year").fill("2028-2029");
+    await create.getByLabel("Section adviser").selectOption("phase5-teacher");
+    await click("Preview section");
+    const manualPreview = page.getByRole("region", { name: "Section creation preview" });
+    await expect(manualPreview).toContainText("Section 21");
+    await expect(manualPreview).toContainText("Section number: 21");
+    await expect(manualPreview).toContainText("Mathematics 10");
+    await click("Confirm creation");
+    await expect(page.getByText(/Section 21 created with 8 draft offerings/)).toBeVisible({ timeout: 30_000 });
+    await visit("/admin/sections?year=2028-2029&grade=grade_10");
+    await expect(page.getByText("21 sections shown")).toBeVisible();
+    await page.getByRole("link", { name: /Section 21/ }).click();
+    await expect(page.getByText(/Adviser:/)).toContainText("Phase5 Teacher");
+
+    // Mobile layout: no horizontal overflow on the sections list.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await visit("/admin/sections?year=2028-2029");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await page.close().catch(() => undefined);
   }
 });
