@@ -210,3 +210,11 @@ revised). Full requirements: section-management spec §15 (SEC-22…27),
 permission matrix PRM-08, migration plan MIG-09/§2.7 (additive migration 16).
 Implementation pending; local/disposable verification only until a separate
 production release approval.
+
+**Status 2026-12-22:** implemented locally and fully verified on disposable
+databases (PROGRESS.md entry of the same date: 77/77 unit+integration,
+67/67 native PostgreSQL, desktop 29/29 + mobile browser suites, production
+build on a 16-migration disposable DB). Not pushed or deployed; production
+release of migration 16 is gated on the updated migration runner +
+maintenance rehearsal. Section-based enrollment automation remains a
+separate future amendment (not implemented).

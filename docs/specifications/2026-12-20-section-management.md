@@ -336,7 +336,17 @@ ADR 0001 (2026-12-21 amendment) · [`academic-workflows.md`](academic-workflows.
 | **OD-SET-6** | Archived collision on re-run | **Approved (a), amended by OD-SET-1:** an archived section with the target number/name counts as existing — skipped and reported, never recreated or resurrected. |
 | **OD-SET-7** | Bulk transaction granularity | **Approved (a), amended (owner amendment 5):** one transaction per grade (template initialization + its 20 sections), independently retryable; per-grade outcomes reported as completed / skipped / conflicting / failed. |
 
-## 15. Amendment 2026-12-22 — defaults, bulk provisioning, number/adviser (approved plan; implementation pending)
+## 15. Amendment 2026-12-22 — defaults, bulk provisioning, number/adviser (implemented locally 2026-12-22; not deployed)
+
+Implementation: migration 16 (`bd3c36c`), domain (`004ce93`), Admin UI
+(`5eeac83`), preview/confirm material-change guard (`d1d70bf`) — see
+PROGRESS.md 2026-12-22 entry for test/performance evidence. Production
+release of migration 16 remains gated (migration runner update +
+maintenance rehearsal). Final-verification addition: confirmations carry a
+fingerprint of the previewed template set (manual: definition id+title;
+bulk: per-grade titles); a material change between preview and confirm
+refuses that grade/section with zero writes and requires a refreshed
+preview (SEC-23 bullet below).
 
 Owner-approved 2026-12-22 with amendments 1–6 below recorded as
 requirements. This amendment extends SEC-18…21; nothing here weakens
@@ -416,6 +426,16 @@ only under the release checklist's maintenance procedure).
   grade/year/number: exactly one section exists afterwards, the loser is
   reported skipped/conflicting (never a partial duplicate set), and a
   re-run completes the remainder.
+- **Material-change guard (2026-12-22 final verification):** if the active
+  template set changes between preview and confirmation, the affected
+  grade (bulk) or section (manual) is refused with zero writes —
+  bulk reports it as `failed` with reason `template_changed`, manual
+  surfaces “Subjects changed since preview…” inline — and the admin must
+  refresh the preview and confirm again. Fingerprint: manual = sorted
+  definition id+title pairs; bulk = sorted per-grade titles (unique per
+  grade by the SEC-22 duplicate guard). The apply transaction always
+  re-reads the current template under lock; the fingerprint only decides
+  whether the previewed snapshot is still the one being confirmed.
 
 ### SEC-24 — Section number and adviser
 
