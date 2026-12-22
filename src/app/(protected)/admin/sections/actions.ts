@@ -23,6 +23,12 @@ export async function manageSection(_: ActionResult, form: FormData): Promise<Ac
   const reason = read("reason");
   const assignment = { sectionId, subjectId: read("subjectId") };
   const operation = read("operation");
+  const rawNumber = read("number");
+  const number = rawNumber === "" ? null : Number(rawNumber);
+  if (number !== null && (!Number.isSafeInteger(number) || number < 1)) {
+    return failure("Section number must be a positive whole number.");
+  }
+  const adviserId = read("adviserId") || null;
   let message = "Changes saved.";
   try {
     switch (operation) {
@@ -40,11 +46,25 @@ export async function manageSection(_: ActionResult, form: FormData): Promise<Ac
         message = "Template saved for future sections.";
         break;
       case "create": {
-        const result = await sections.createSection(prisma, actor, { gradeLevelId, name, academicYear });
-        message = `${name} created with ${result.provisionedSubjectIds.length} draft offerings.`;
+        const result = await sections.createSection(prisma, actor,
+          { gradeLevelId, name: name || undefined, number, adviserId, academicYear });
+        message = `${result.section.name} created with ${result.provisionedSubjectIds.length} draft offerings. No students were enrolled.`;
         break;
       }
-      case "edit": await sections.updateSection(prisma, actor, sectionId, { gradeLevelId, name, academicYear }); break;
+      case "provisionYear": {
+        const result = await sections.provisionAcademicYear(prisma, actor, academicYear);
+        const parts = result.grades.map(g => g.status === "failed"
+          ? `${g.gradeName} failed (${g.message ?? "error"}) — safe to re-run`
+          : g.status === "skipped"
+            ? `${g.gradeName} skipped (${g.reason === "no_template" ? "no subjects configured" : g.reason})`
+            : `${g.gradeName} completed: ${g.createdSections} created, ${g.skippedSections} skipped`
+              + (g.conflicts.length
+                ? `, conflicts on ${g.conflicts.map(c => `Section ${c.number}`).join(", ")}` : ""));
+        message = `${result.academicYear} setup finished. ${parts.join("; ")}.`;
+        break;
+      }
+      case "edit": await sections.updateSection(prisma, actor, sectionId,
+        { gradeLevelId, name, number, adviserId, academicYear }); break;
       case "archive": await sections.archiveSection(prisma, actor, sectionId); break;
       case "offer":
         await sections.createOfferingForSection(prisma, actor, { sectionId, subjectDefinitionId, teacherId: read("teacherId") });
