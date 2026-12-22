@@ -1,19 +1,17 @@
 // One release only. Never invoked by install, build or application startup.
 //
-// PRODUCTION-RELEASE BLOCKER (recorded 2026-12-22, migration 16 pending):
-// this runner hard-codes the migration-15 release (target
-// 20261221120000_section_enrollment_grades, baseline 14 -> 15, 23 -> 30
-// tables). Before any production release of migration 16
-// (20261222120000_section_number_adviser, SEC-22..27), the target, counts,
-// and profile expectations below MUST be updated to baseline 15 -> 16 and
-// the guarded rehearsal re-run on a disposable database. Do not deploy
-// migration 16 with this script as-is.
+// Migration-16 release (updated 2026-12-22): hard-codes baseline 15 -> 16
+// (target 20261222120000_section_number_adviser; 30 tables / 63 enum
+// labels before and after — migration 16 is additive columns/indexes
+// only). Supersedes the migration-15 configuration below it replaced;
+// do not reuse this runner for any other migration without re-baselining
+// and re-rehearsing.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import pg from "pg";
 
-const target = "20261221120000_section_enrollment_grades";
+const target = "20261222120000_section_number_adviser";
 const env = process.env;
 const [mode, scope, ...extra] = process.argv.slice(2);
 const production = scope === "--production";
@@ -34,14 +32,13 @@ async function verify(client, count) {
       (SELECT count(*)::int FROM pg_type WHERE typtype='e') AS enums,
       (SELECT count(*)::int FROM pg_enum) AS labels,
       to_regclass('public._prisma_migrations') IS NOT NULL AS history`);
-  const baseline = count === 14;
-  requireGate(profile.history && profile.tables === (baseline ? 23 : 30) &&
-    profile.enums === 9 && profile.labels === (baseline ? 48 : 63) &&
+  requireGate(profile.history && profile.tables === 30 &&
+    profile.enums === 9 && profile.labels === 63 &&
     profile.schemas.join(",") === (production ? "ppg,public" : "public") &&
     (!production || profile.version === "17.2"), "unexpected database profile");
   const migrations = readdirSync("prisma/migrations", { withFileTypes: true })
     .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  requireGate(migrations.length === 15 && migrations[14] === target, "unexpected migration set");
+  requireGate(migrations.length === 16 && migrations[15] === target, "unexpected migration set");
   const { rows } = await client.query(`
     SELECT migration_name, checksum, finished_at IS NOT NULL AND rolled_back_at IS NULL AS ok
     FROM public._prisma_migrations ORDER BY migration_name`);
@@ -87,7 +84,7 @@ async function main() {
   try {
     await client.connect();
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    await verify(client, 14);
+    await verify(client, 15);
     await client.query("ROLLBACK");
     if (!apply) return;
     // Keep Prisma's own migration advisory lock enabled. Never retry an ambiguous failure.
@@ -95,7 +92,7 @@ async function main() {
     execFileSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], {
       env: { ...env, DATABASE_URL: connectionString }, stdio: "pipe",
     });
-    await verify(client, 15);
+    await verify(client, 16);
   } finally {
     await client.end();
   }
