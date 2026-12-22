@@ -135,6 +135,47 @@ at `bb7d538`. Protection remains All Deployments — the website is **not
 reopened**. Awaiting explicit Phase F approval to restore Standard
 Protection.
 
+### 2026-12-22 — Phase F: bypass-secret rotation and public reopening
+
+The Vercel automation protection-bypass secret exposed in the previous
+session was rotated before reopening (no secret values or hashes recorded
+anywhere): a replacement was generated (overlap verified, both secrets
+bypassed with 200), designation as the `VERCEL_AUTOMATION_BYPASS_SECRET`
+env-var secret was transferred to the replacement (`isEnvVar=true`), then
+the exposed secret was revoked (200). The project now contains exactly one
+bypass entry — the replacement created 2026-12-22. The replacement returns
+200; a wrong secret and no secret return 302. An edge probe within seconds
+of revocation still returned 200 (propagation lag); authoritative project
+state confirms the exposed entry is removed, and a direct retest of the
+exposed value was intentionally not repeated to avoid re-exposing it. The
+replacement is stored only as DPAPI-protected copies (C: and D: release
+backup folders, decrypt-verified) and retrievable from Vercel project
+settings by an administrator. Hygiene: `git grep`/`git log -G` find no
+bypass-secret value in tracked files or history; the repo
+stores no bypass secret (operator tooling fetches it dynamically from the
+project API); temporary rotation scripts were deleted. Automation impact:
+`autoExposeSystemEnvs=true`, so future deployments receive the replacement
+as `VERCEL_AUTOMATION_BYPASS_SECRET` automatically; no repo code reads that
+variable; IP bypass is unavailable on the current plan (402), so no IP
+rules exist to affect; `vercel curl` and the dynamic-fetch browser smoke
+both verified working post-rotation. Standard Protection was then restored
+(`all_except_custom_domains`). Public anonymous verification on
+`https://sbhslms.online`: `/api/auth/ok` 200 `{"ok":true}`, anonymous
+get-session `null`, `/login` renders Sign In, fabricated sign-in returns
+401 `INVALID_EMAIL_OR_PASSWORD`, and all protected routes
+(`/admin/sections`, `/admin/subjects`, `/admin`, `/student`, `/teacher`)
+stream-redirect to `/auth/sign-in` with no protected content and no
+application errors. The domain resolves to READY candidate
+`dpl_9EJsvS4BcZJJcWbENCPc889ZAQoJ` at `bb7d538`; database still 16/16
+migrations with unchanged academic counts. One-hour runtime monitoring
+started 2026-12-22T13:56:09Z. Interim verification (2026-12-22T14:43Z,
+minute 47): monitor log 47/47 health checks HTTP 200 with 0 unexpected
+errors; Vercel runtime-error review for the window shows only the
+pre-existing pg SSL-mode deprecation warning (first seen 2026-11-26,
+unrelated to the unpublished commits); public re-verification at the
+same time returned `/api/auth/ok` 200 and the Sign In page. Final-hour
+completion results to be appended when the window closes (14:56Z).
+
 ### 2026-12-22 — Controlled release resumed; candidate staged, provider recovery gate blocked
 
 Documentation checkpoint `52934b3` (PROGRESS only) sits on approved `8c2c24f`.
