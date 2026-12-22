@@ -46,13 +46,41 @@ export async function manageSection(_: ActionResult, form: FormData): Promise<Ac
         message = "Template saved for future sections.";
         break;
       case "create": {
+        let expectedTemplate: { id: string; title: string }[] | undefined;
+        const rawExpected = read("expectedTemplate");
+        if (rawExpected) {
+          try {
+            const parsed: unknown = JSON.parse(rawExpected);
+            if (!Array.isArray(parsed) || parsed.some(e =>
+              typeof e !== "object" || e === null
+              || typeof (e as { id?: unknown }).id !== "string"
+              || typeof (e as { title?: unknown }).title !== "string")) throw new Error("bad");
+            expectedTemplate = parsed as { id: string; title: string }[];
+          } catch {
+            return failure("Preview expired. Preview the section again and confirm.");
+          }
+        }
         const result = await sections.createSection(prisma, actor,
-          { gradeLevelId, name: name || undefined, number, adviserId, academicYear });
+          { gradeLevelId, name: name || undefined, number, adviserId, academicYear, expectedTemplate });
         message = `${result.section.name} created with ${result.provisionedSubjectIds.length} draft offerings. No students were enrolled.`;
         break;
       }
       case "provisionYear": {
-        const result = await sections.provisionAcademicYear(prisma, actor, academicYear);
+        let expectedTemplateTitles: Record<string, string[]> | undefined;
+        const rawExpectedTitles = read("expectedTemplateTitles");
+        if (rawExpectedTitles) {
+          try {
+            const parsed: unknown = JSON.parse(rawExpectedTitles);
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("bad");
+            for (const value of Object.values(parsed)) {
+              if (!Array.isArray(value) || value.some(v => typeof v !== "string")) throw new Error("bad");
+            }
+            expectedTemplateTitles = parsed as Record<string, string[]>;
+          } catch {
+            return failure("Preview expired. Preview the setup again and confirm.");
+          }
+        }
+        const result = await sections.provisionAcademicYear(prisma, actor, academicYear, expectedTemplateTitles);
         const parts = result.grades.map(g => g.status === "failed"
           ? `${g.gradeName} failed (${g.message ?? "error"}) — safe to re-run`
           : g.status === "skipped"

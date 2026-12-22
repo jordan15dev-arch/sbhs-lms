@@ -20,6 +20,7 @@ type TeacherRow = { id: string; name: string; email: string };
 type ManualPreview = { error: string } | {
   gradeRow: Grades[number]; yr: string; number: number; name: string;
   adviser: TeacherRow | null; subjects: string[]; warnings: string[];
+  templateEntries: { id: string; title: string }[];
 };
 
 function SectionFields({ grades, teachers, section }: {
@@ -210,7 +211,8 @@ export default async function Sections({ searchParams }: { searchParams: Promise
       }
       manual = {
         gradeRow, yr, number, name, adviser, warnings,
-        subjects: templates.map(t => t.subjectDefinition.title)
+        subjects: templates.map(t => t.subjectDefinition.title),
+        templateEntries: templates.map(t => ({ id: t.subjectDefinition.id, title: t.subjectDefinition.title }))
       };
     }
   }
@@ -244,7 +246,11 @@ export default async function Sections({ searchParams }: { searchParams: Promise
             `Section ${c.number} (${c.reason === "number_taken" ? "number taken" : "name taken"})`).join(", ")}</>}
         </p>)}
         <SectionForm operation="provisionYear" label="Generate sections"
-          fields={{ academicYear: setupData.academicYear }}
+          fields={{
+            academicYear: setupData.academicYear,
+            expectedTemplateTitles: JSON.stringify(
+              Object.fromEntries(setupData.grades.map(g => [g.gradeLevelId, g.templateTitles])))
+          }}
           confirmation={`Generate the missing sections for ${setupData.academicYear}? Completed grades are skipped safely on re-run.`} />
       </section>}
     </details>
@@ -270,7 +276,8 @@ export default async function Sections({ searchParams }: { searchParams: Promise
               fields={{
                 gradeLevelId: manual.gradeRow.id, academicYear: manual.yr,
                 number: String(manual.number), name: manual.name,
-                adviserId: manual.adviser?.id ?? ""
+                adviserId: manual.adviser?.id ?? "",
+                expectedTemplate: JSON.stringify(manual.templateEntries)
               }}
               confirmation={`Create ${manual.name} with ${manual.subjects.length} draft subjects? No students will be enrolled.`} />
           </section>)}

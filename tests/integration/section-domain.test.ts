@@ -656,6 +656,50 @@ test("bulk academic-year provisioning: preview, idempotency, customization, numb
     assert.deepEqual(g9of2028?.conflicts, [{ number: 5, reason: "name_taken" }]);
     assert.equal(g9of2028?.createdSections, 19);
     assert.equal((await prisma.section.findUniqueOrThrow({ where: { id: s21.id } })).archivedAt !== null, true);
+
+    // Material-change guard (final verification): template edits between
+    // preview and confirmation must refuse with zero writes for that
+    // grade/section; a refreshed preview then succeeds.
+    const preview2030 = await previewAcademicYearSetup(prisma, "2030-2031");
+    const grade7Titles = preview2030.grades.find(g => g.gradeCode === "GRADE_7")?.templateTitles;
+    assert.equal(grade7Titles?.length, 8);
+    const grade7Defs = await prisma.gradeSubjectTemplate.findMany({
+      where: { gradeLevelId: "grade_7", endedAt: null }, select: { subjectDefinitionId: true }
+    });
+    await setGradeTemplate(prisma, "ba1", "grade_7",
+      grade7Defs.slice(1).map(r => r.subjectDefinitionId));
+    const guarded = await provisionAcademicYear(prisma, "ba1", "2030-2031", { grade_7: grade7Titles ?? [] });
+    const g7guarded = guarded.grades.find(g => g.gradeCode === "GRADE_7");
+    assert.equal(g7guarded?.status, "failed");
+    assert.equal(g7guarded?.reason, "template_changed");
+    assert.equal(await prisma.section.count({
+      where: { gradeLevelId: "grade_7", academicYear: "2030-2031" }
+    }), 0);
+    const refreshed = await provisionAcademicYear(prisma, "ba1", "2030-2031");
+    assert.equal(refreshed.grades.find(g => g.gradeCode === "GRADE_7")?.createdOfferings, 140);
+
+    const grade10Tpl = await prisma.gradeSubjectTemplate.findMany({
+      where: { gradeLevelId: "grade_10", endedAt: null },
+      include: { subjectDefinition: { select: { id: true, title: true } } }
+    });
+    const expectedStale = grade10Tpl.map(r => ({ id: r.subjectDefinition.id, title: r.subjectDefinition.title }));
+    await setGradeTemplate(prisma, "ba1", "grade_10",
+      grade10Tpl.slice(1).map(r => r.subjectDefinition.id));
+    await assert.rejects(createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2030-2031", number: 40, expectedTemplate: expectedStale
+    }), /Subjects changed since preview/);
+    assert.equal(await prisma.section.count({
+      where: { gradeLevelId: "grade_10", academicYear: "2030-2031", number: 40 }
+    }), 0);
+    const refreshedTpl = await prisma.gradeSubjectTemplate.findMany({
+      where: { gradeLevelId: "grade_10", endedAt: null },
+      include: { subjectDefinition: { select: { id: true, title: true } } }
+    });
+    const manualOk = await createSectionWithNumber(prisma, "ba1", {
+      gradeLevelId: "grade_10", academicYear: "2030-2031", number: 40,
+      expectedTemplate: refreshedTpl.map(r => ({ id: r.subjectDefinition.id, title: r.subjectDefinition.title }))
+    });
+    assert.equal(manualOk.provisionedSubjectIds.length, refreshedTpl.length);
   } finally {
     await prisma.$disconnect();
     await server.stop();

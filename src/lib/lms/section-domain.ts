@@ -440,12 +440,26 @@ async function provisionSectionTx(
   return { section, provisionedSubjectIds };
 }
 
+/** Sorted id+title fingerprint of a template snapshot (preview guard). */
+function templateFingerprint(entries: { id: string; title: string }[]): string {
+  return entries.map(e => `${e.id}\n${e.title}`).sort().join("\n---\n");
+}
+
+/** Sorted-title fingerprint used by bulk setup previews (SEC-23). */
+function templateTitleFingerprint(titles: string[]): string {
+  return [...titles].sort().join("\n");
+}
+
+export const TEMPLATE_CHANGED_MESSAGE =
+  "Subjects changed since preview. Review the updated preview and confirm again.";
+
 export async function createSection(
   db: PrismaClient,
   actorId: string,
   input: {
     name?: string; number?: number | null; adviserId?: string | null;
     gradeLevelId: string; academicYear: string;
+    expectedTemplate?: { id: string; title: string }[];
   }
 ) {
   const number = input.number === null || input.number === undefined
@@ -457,6 +471,18 @@ export async function createSection(
     const actor = await requireAdminActor(tx, actorId);
     const grade = await lockGrade(tx, input.gradeLevelId);
     if (grade.archivedAt) throw new Error("That grade level is archived.");
+    if (input.expectedTemplate) {
+      // Material-change guard (final-verification amendment): the template
+      // snapshot confirmed against must still match the previewed one.
+      const current = await tx.gradeSubjectTemplate.findMany({
+        where: { gradeLevelId: grade.id, endedAt: null },
+        include: { subjectDefinition: { select: { id: true, title: true } } }
+      });
+      const currentEntries = current.map(r => ({ id: r.subjectDefinition.id, title: r.subjectDefinition.title }));
+      if (templateFingerprint(currentEntries) !== templateFingerprint(input.expectedTemplate)) {
+        throw new Error(TEMPLATE_CHANGED_MESSAGE);
+      }
+    }
     const adviser = await resolveAdviser(tx, input.adviserId);
     return provisionSectionTx(tx, actor, grade, {
       name, number, adviserId: adviser?.id ?? null, academicYear
@@ -666,6 +692,7 @@ export type GradeSetupPreview = {
   gradeLevelId: string; gradeCode: string; gradeName: string;
   initializationWouldRun: boolean; templatesPreserved: boolean;
   activeTemplates: number; effectiveTemplates: number;
+  templateTitles: string[];
   existingSections: number; sectionsToCreate: number[];
   conflicts: SectionConflict[]; offeringsToCreate: number;
 };
@@ -721,11 +748,24 @@ export async function previewAcademicYearSetup(
     const initializationWouldRun = !hasHistory && /^GRADE_\d+$/i.test(grade.code.trim());
     const effectiveTemplates = initializationWouldRun
       ? DEFAULT_SUBJECT_BASE_TITLES.length : activeTemplates;
+    let templateTitles: string[];
+    if (initializationWouldRun) {
+      const suffix = /^GRADE_(\d+)$/i.exec(grade.code.trim())?.[1];
+      templateTitles = DEFAULT_SUBJECT_BASE_TITLES.map(t => `${t} ${suffix}`).sort();
+    } else if (activeTemplates > 0) {
+      const rows = await db.gradeSubjectTemplate.findMany({
+        where: { gradeLevelId: grade.id, endedAt: null },
+        include: { subjectDefinition: { select: { title: true } } }
+      });
+      templateTitles = rows.map(r => r.subjectDefinition.title).sort();
+    } else {
+      templateTitles = [];
+    }
     const { create, conflicts } = classifyTargets(existing, DEFAULT_SECTION_NUMBERS);
     previews.push({
       gradeLevelId: grade.id, gradeCode: grade.code, gradeName: grade.name,
       initializationWouldRun, templatesPreserved: hasHistory,
-      activeTemplates, effectiveTemplates,
+      activeTemplates, effectiveTemplates, templateTitles,
       existingSections: existing.length,
       sectionsToCreate: create, conflicts,
       offeringsToCreate: create.length * effectiveTemplates
@@ -757,10 +797,13 @@ export type ProvisionAcademicYearResult = {
  * serializes setup against manual creation (SEC-23 concurrency); the DB
  * uniques backstop any residual race.
  */
+const TEMPLATE_CHANGED_MARKER = "SBHS_TEMPLATE_CHANGED_SINCE_PREVIEW";
+
 export async function provisionAcademicYear(
   db: PrismaClient,
   actorId: string,
-  academicYear: string
+  academicYear: string,
+  expectedTemplateTitles?: Record<string, string[]>
 ): Promise<ProvisionAcademicYearResult> {
   const year = validateAcademicYear(academicYear);
   const grades = await db.gradeLevel.findMany({
@@ -791,6 +834,19 @@ export async function provisionAcademicYear(
         const templates = await tx.gradeSubjectTemplate.count({
           where: { gradeLevelId: grade.id, endedAt: null }
         });
+        const expectedTitles = expectedTemplateTitles?.[grade.id];
+        if (expectedTitles && templates) {
+          // Material-change guard: confirm only against the previewed
+          // subject set; a mismatch rolls back this grade (incl. init).
+          const currentRows = await tx.gradeSubjectTemplate.findMany({
+            where: { gradeLevelId: grade.id, endedAt: null },
+            include: { subjectDefinition: { select: { title: true } } }
+          });
+          const currentTitles = currentRows.map(r => r.subjectDefinition.title);
+          if (templateTitleFingerprint(currentTitles) !== templateTitleFingerprint(expectedTitles)) {
+            throw new Error(TEMPLATE_CHANGED_MARKER);
+          }
+        }
         if (!templates) {
           outcome.status = "skipped";
           outcome.reason = init.unsupportedCode ? "unsupported_grade_code" : "no_template";
@@ -819,8 +875,13 @@ export async function provisionAcademicYear(
       outcome.status = "failed";
       outcome.createdSections = 0;
       outcome.createdOfferings = 0;
-      outcome.message = error instanceof Error && !error.message.includes("\n")
-        ? error.message : "Grade provisioning failed; safe to retry.";
+      if (error instanceof Error && error.message === TEMPLATE_CHANGED_MARKER) {
+        outcome.reason = "template_changed";
+        outcome.message = TEMPLATE_CHANGED_MESSAGE;
+      } else {
+        outcome.message = error instanceof Error && !error.message.includes("\n")
+          ? error.message : "Grade provisioning failed; safe to retry.";
+      }
     }
     outcomes.push(outcome);
   }
