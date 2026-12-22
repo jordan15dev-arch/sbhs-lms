@@ -35,6 +35,13 @@
   records stay under its own ids; a REVOKED enrollment's progress/submissions
   remain readable history, never carried into the new offering); (3) all
   Phase 1 provenance/revocation safeguards (SEC-15/16) are unchanged.
+- **Amendment 2026-12-22 (owner-approved plan, implementation pending):**
+  default-subject initialization, bulk academic-year provisioning
+  (20 sections per grade by default, no maximum), section number + adviser,
+  read-only setup previews, and per-grade reporting outcomes — §15
+  (SEC-22…27, OD-SET-1…7). Schema change is migration-plan MIG-09
+  (additive only). Curriculum verification under amendment 3 revised
+  OD-SET-4: `juniorHighWorkflow` is never inferred (CUR-04).
 
 ## 1. Purpose and scope
 
@@ -290,6 +297,15 @@ own offerings' students (deduped across offerings they own).
    enrollments function unchanged; demo + suites green on disposable DB.
 5. Organization: sections/offerings/memberships list/filter by grade
    (sortOrder) and academic year in admin and student surfaces.
+6. Amendment (§15): clean setup yields 4 grades / 32 templates / 80 sections /
+   640 draft offerings for one academic year; re-runs change nothing;
+   customized templates are preserved verbatim.
+7. Amendment (§15): setup preview is provably read-only; concurrent bulk
+   provisioning vs manual creation of the same number yields exactly one
+   section with the loser reported as skipped/conflicting.
+8. Amendment (§15): section numbers are positive and unique per grade+year
+   including archived sections; provisioned offerings carry
+   `juniorHighWorkflow = false` (CUR-04, never inferred).
 
 ## 12. Dependencies and cross-references
 
@@ -312,3 +328,185 @@ ADR 0001 (2026-12-21 amendment) · [`academic-workflows.md`](academic-workflows.
 | **OD-SEC-3** | Section ↔ enrollment | **Superseded (owner, 2026-12-21)** — request+approval auto-enroll (Phase 1, retained). |
 | **R1–R5, R6/R7** | Phase 1 enrollment decisions | Approved/revised as recorded in Phase 1 §13 — **unchanged by this revision** (now over offerings). |
 | **OD-SEC-2/4/6** | Membership model / archive / year string | (a) history join / refuse-until-emptied / `YYYY-YYYY` string — unchanged |
+| **OD-SET-1** | Section number storage (2026-12-22) | **Approved (a), amended:** `number` column; name defaults `Section N`, editable. Uniqueness per grade+year **including archived**; positive-integer validation (owner amendment 1). |
+| **OD-SET-2** | Adviser | **Approved (a), amended:** `adviserId` FK → `User` (SET NULL), validated effective approved teacher at create/edit; adviser grants no academic access by itself. |
+| **OD-SET-3** | Template year scope | **Approved (a):** SEC-19 unchanged — templates are per-grade defaults; the academic year snapshots onto section/offering at provisioning. |
+| **OD-SET-4** | `juniorHighWorkflow` on provisioning | **APPROVED (a) REVISED after CUR-04 verification (owner amendment 3):** never inferred from grade/title; provisioning always writes `false`. The original auto-enable recommendation conflicts with CUR-04 (“only through a manager action; no inference”) and is rejected. Explicit designation stays the existing per-offering manager action. |
+| **OD-SET-5** | Bulk audit granularity | **Approved (a):** per-offering `SUBJECT_CREATED` + `SECTION_CREATED` exactly as SEC-10; initializer audits definition/template writes as today. |
+| **OD-SET-6** | Archived collision on re-run | **Approved (a), amended by OD-SET-1:** an archived section with the target number/name counts as existing — skipped and reported, never recreated or resurrected. |
+| **OD-SET-7** | Bulk transaction granularity | **Approved (a), amended (owner amendment 5):** one transaction per grade (template initialization + its 20 sections), independently retryable; per-grade outcomes reported as completed / skipped / conflicting / failed. |
+
+## 15. Amendment 2026-12-22 — defaults, bulk provisioning, number/adviser (approved plan; implementation pending)
+
+Owner-approved 2026-12-22 with amendments 1–6 below recorded as
+requirements. This amendment extends SEC-18…21; nothing here weakens
+SEC-01…17, ACC-04/05, or CUR-01…08. Schema: migration-plan **MIG-09**
+(additive migration 16; local/disposable verification first, production
+only under the release checklist's maintenance procedure).
+
+### SEC-22 — Default subjects and one-time template initialization
+
+- Base subjects (8): English; Filipino; Mathematics; Science;
+  Araling Panlipunan (AP); Music, Arts, Physical Education and Health
+  (MAPEH); Technology and Livelihood Education (TLE); Values Education (VE).
+- Default definition titles append the grade number: `` `${base} ${n}` ``
+  (“Mathematics 10”, “English 7”, …), one definition per (base, grade).
+  For the seeded grades this is 32 definitions/templates (GRADE_7…10).
+- `ensureDefaultSubjectTemplates` is **strictly once per grade**: it acts
+  only when the grade has *no* `GradeSubjectTemplate` history at all (no
+  active and no ended rows). Once any history exists the initializer is a
+  no-op for that grade and reports “customized templates preserved” —
+  an intentionally removed default is never silently restored by re-running
+  setup (owner amendment 2). Definition reuse is by normalized
+  (trimmed, case-insensitive) title + grade, so pre-existing legacy
+  definitions (“Mathematics 10”, “Science 10”, “English 10”) are adopted,
+  never duplicated.
+- Grade applicability: codes matching `GRADE_<digits>` derive the title
+  suffix from the digits (covers future GRADE_11 etc.); other codes are
+  skipped and reported. New grades therefore gain defaults on first setup,
+  and manual template curation afterwards is preserved by the once-rule.
+- Duplicate guard (new): `createSubjectDefinition` refuses a title that
+  duplicates (normalized) an existing definition in the same grade —
+  app-level, zero writes on refusal. The DB template-pair unique
+  (SEC-19) remains the backstop for template rows.
+- Initialization writes audit exactly like the manual paths
+  (`SUBJECT_DEFINITION_CREATED` per created definition,
+  `GRADE_TEMPLATE_UPDATED` per grade with added ids). It runs inside the
+  owning grade's setup transaction (SEC-23), never from a preview.
+
+### SEC-23 — Bulk academic-year provisioning (preview → confirm)
+
+- **Preview is read-only** (owner amendment 4):
+  `previewAcademicYearSetup(db, academicYear)` performs reads only — no
+  writes, no locks that mutate, no audit rows — and returns, per
+  non-archived grade: whether initialization would run, active template
+  count, sections 1–20 already present (active or archived), sections to
+  create, offerings to create, and conflicts (below). Manual section
+  creation's subject preview is likewise a GET render of the template
+  snapshot; creation happens only on the confirming POST.
+- **Apply** `provisionAcademicYear(db, actorId, academicYear)`: the
+  house admin pattern (`lockAdminGuard` → `requireAdminActor` → grade-row
+  lock) with **one transaction per grade** containing template
+  initialization (SEC-22) and creation of missing sections numbered
+  1–20 — “20” is the default quantity, never a cap (SEC-01 manual path
+  remains unbounded). Each section provisions per SEC-19 (draft,
+  teacher-less offerings + terms + joins, no enrollments/memberships).
+- **Per-grade outcome reporting** (owner amendment 5), returned and shown
+  to the admin; a failed grade rolls back only itself and never blocks or
+  rolls back other grades:
+  - `completed` — grade transaction committed (counts created);
+  - `skipped` — target section already exists identically (same number;
+    archived included per OD-SET-6) or grade has no active template after
+    initialization rules (reported as “configure subjects first”, zero
+    sections created for that grade);
+  - `conflicting` — number exists under a different name, or the default
+    name exists under a different number: that section is skipped and
+    named in the report; other sections in the grade still proceed;
+    conflicts never overwrite or rename anything;
+  - `failed` — transaction error; the grade is unchanged and safely
+    retryable (re-running setup is idempotent, so retry completes only
+    the missing remainder).
+- Idempotency keys are (grade, year, number) and (grade, year,
+  lower(name)) — both DB-uniqued (SEC-24 / MIG-09). Re-running setup with
+  no drift creates zero rows and reports all grades skipped.
+- Concurrency (owner amendment 6): the admin guard serializes setup
+  against manual creation and other admin structure writes; the DB
+  uniques are the backstop. Acceptance requires a native-PostgreSQL case
+  racing bulk provisioning against manual creation of the same
+  grade/year/number: exactly one section exists afterwards, the loser is
+  reported skipped/conflicting (never a partial duplicate set), and a
+  re-run completes the remainder.
+
+### SEC-24 — Section number and adviser
+
+- `Section.number` (nullable integer): when present must be a **positive
+  safe integer ≥ 1** (0, negative, fractional, non-numeric refused with
+  zero writes — owner amendment 1). Unique per (`gradeLevelId`,
+  `academicYear`) across **all** sections including archived:
+  `CREATE UNIQUE INDEX … WHERE "number" IS NOT NULL` (no archived
+  exemption — deliberately stricter than the SEC-09 name unique, so a
+  number is never reused within a grade-year). Legacy/manually named
+  sections with `number = NULL` are unaffected.
+- Suggested number (create form + bulk): `max(number) + 1` over all
+  sections in grade+year (archived included); if none carry a number,
+  fall back to parsing trailing integers from `Section N` names; else 1.
+  The suggestion is a default only — the admin may edit number and name
+  independently before confirming (name defaults to `Section ${number}`,
+  ≤60 trimmed chars per SEC-09).
+- `Section.adviserId` (nullable FK → `User`, ON DELETE SET NULL): if set,
+  must validate as an effective approved teacher at create/edit
+  (`requireEffectiveTeacher` semantics). Adviser is display/organization
+  only: it grants no read/write access (ACC-05 still resolves solely
+  through offering `teacherId`), and clearing/reassigning the adviser
+  audits via `SECTION_UPDATED` payloads. Bulk-created sections start
+  with no adviser.
+- Editing number/adviser follows SEC-02: allowed anytime the section
+  itself is editable; grade/year identity changes keep the existing
+  no-members/no-assignments guard; renumbering rechecks both uniques.
+  Archiving never frees a number (above).
+
+### SEC-25 — Curriculum and examination preservation (verified 2026-12-22)
+
+Verification (owner amendment 3) against the approved specs:
+`academic-workflows.md` **CUR-04** — “`Subject.juniorHighWorkflow`
+becomes true only through a manager action; no title, position or role
+inference occurs”, designation refused when an active term already has
+TERM exam work (`curriculum.ts` `changeCurriculum`/`examEligibility`);
+CUR-01…08 (18 numbered modules per term for designated subjects) remain
+the implemented rules, and the 6/6/6 redistribution
+(`2026-12-20-module-distribution-and-exam-eligibility.md`) is still
+**proposed, not implemented**. Therefore:
+
+- Provisioning (bulk and manual) creates only the offering row, its three
+  `SubjectTerm` rows (SEC-19), and the `SectionSubject` join — no modules,
+  lessons, slots, or assessments are seeded, and no curriculum readiness
+  is implied.
+- `juniorHighWorkflow` is **never inferred** from grade level or title
+  and is always `false` on provisioned offerings (OD-SET-4 revised).
+  Designation remains the existing explicit manager action per offering
+  (CUR-04), with its exam-work refusal intact.
+- Grandfathering: existing offerings keep their current flag and
+  curriculum state untouched; nothing in this amendment backfills,
+  re-denominates, or re-terms any existing subject. Exam eligibility,
+  completion counting, and finalization behave exactly as today.
+
+### SEC-26 — Security and audit (amendment additions)
+
+- Preview endpoints/actions are administrator-only reads (`requireSession
+  ["admin"]` on the page/action, domain re-check on apply); they write
+  nothing and audit nothing (PREVIEW ≠ mutation).
+- Apply paths follow PRM-01/07: server-side admin re-check inside each
+  grade transaction, impersonated sessions refused at the action layer
+  (existing guard), no client-supplied provenance/teacher/audit fields.
+- Audit: SEC-10 unchanged (per-offering `SUBJECT_CREATED`,
+  `SECTION_CREATED` with `provisioning: "academic_year_setup"` marker on
+  bulk-created sections, initializer audits per SEC-22). The setup result
+  (completed/skipped/conflicting/failed per grade) is returned to the
+  admin and recorded in summary form on the grade's template audit when
+  initialization ran; no new `AuditAction` values are required.
+
+### SEC-27 — Acceptance criteria (amendment additions)
+
+1. Clean disposable DB: setup for one year → 4 grades, 32 templates,
+   80 sections, 640 draft offerings, 1,920 terms; every offering
+   `published=false`, `teacherId=null`, `juniorHighWorkflow=false`;
+   zero memberships/enrollments created.
+2. Re-run: zero new rows (sections, offerings, definitions, templates,
+   audits unchanged); removing one default template then re-running
+   setup keeps it removed (SEC-22 once-rule).
+3. Preview purity: row counts incl. `AuditEvent` identical before/after
+   preview for both bulk and manual-create previews.
+4. Manual creation past 20 suggests 21, 22, …; duplicate number refused
+   (app + DB), including against an archived section; 0/negative/
+   fractional numbers refused with zero writes.
+5. Adviser: effective-teacher validation enforced; invalid adviser
+   refused with zero writes; adviser confers no offering access.
+6. Concurrency: bulk-vs-manual race (SEC-23) and repeated provisioning
+   produce no duplicates; injected failure inside one grade rolls back
+   that grade only, other grades' results stand, retry completes it.
+7. Editing number/adviser and archiving preserve offerings, enrollments,
+   submissions, grades, and audit history byte-for-byte (SEC-02/05).
+8. Regression: existing section/enrollment/transfer suites, `npm test`,
+   native PostgreSQL suite, browser sections flow (incl. setup preview →
+   confirm and mobile viewport), typecheck/lint/build — all on
+   disposable databases.

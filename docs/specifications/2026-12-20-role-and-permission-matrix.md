@@ -53,6 +53,7 @@ Legend: ✔ allowed · R read-only · — denied · ★ new/changed by this prop
 | **PRM-06** | Enrollment provenance is system-owned: `source`/`sectionRequestId` are written only by section approval/backfill/transfer/reversal transactions, never from form input (SEC-15). Lifecycle events may revoke (→ REVOKED) only `SECTION_APPROVAL` rows attributed to the ended membership; `LEGACY_INDIVIDUAL` rows and REJECTED rows are never flipped by lifecycle events. Students see status only, never provenance. |
 | **PRM-03** | Admin cells are read-only for teaching surfaces (curriculum, grading, finalize, exam config) exactly as today; the only new admin *writes* are section/grade/definition/template/offering management and the existing domain actions, all audited. Offering `teacherId = null` (provisioned, unassigned) passes no teacher gate; admin oversight reads remain. |
 | **PRM-07** | Grade/template/definition cells never rewrite existing sections, offerings, or enrollments: templates snapshot at section creation (SEC-19), definition renames do not cascade to offering snapshot titles, and grade archival renders historical names without touching referencing history. |
+| **PRM-08** | Academic-year setup (2026-12-22 amendment, SEC-22…27): preview is an administrator-only **read** (no writes, no audit); apply is an administrator-only audited write joining the same ★ cells (template initialization, section creation/provisioning). Repeated setup never rewrites customized templates (once-per-grade initialization), never enrolls students, and never infers `juniorHighWorkflow` (CUR-04). Section adviser is display-only and confers no cell in this matrix. |
 | **PRM-04** | Teacher Students detail denial is NOT_FOUND for out-of-scope students (TST-05/OD-TST-2) while subject-page denials keep today's FORBIDDEN/NOT_FOUND split; both are server-enforced. |
 | **PRM-05** | Operations scripts (data move, demo seed) are not roles: they require the owner-operated confirmations of the migration plan and leave audited approval events where the app domain owns the decision (demo seed already does). |
 
@@ -69,6 +70,8 @@ provenance. Phase 1b OD-GRD-1…6 (grade storage, offering model M1,
 template snapshot-only, nullable-teacher provisioning, OD-SEC-1
 supersession, definition backfill grouping) were **approved by the owner
 2026-12-21**; the ★ cells above reflect the approved options, including
-enroll-on-publish (SEC-21).
+enroll-on-publish (SEC-21). The 2026-12-22 amendment (SEC-22…27,
+OD-SET-1…7, PRM-08) was **approved by the owner 2026-12-22** as amended;
+its only matrix change is PRM-08 — no existing cell is weakened.
 Remaining open items: OD-TST-1/2 (list scope and denial semantics),
 OD-MOD-4 (ranges for non-designated subjects). See companion specs.

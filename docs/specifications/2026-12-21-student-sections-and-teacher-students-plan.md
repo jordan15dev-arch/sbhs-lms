@@ -196,3 +196,17 @@ earlier would launch a permanently "No section assigned" column.
 - [ ] `npm test`, PostgreSQL concurrency suite, browser/a11y suites green
   on disposable databases; no production migration without the Phase 4
   gates (fresh backup + SHA-256, SQL inspected, rollback rehearsed).
+
+## 6. Addendum 2026-12-22 — defaults, bulk setup, number/adviser (approved plan)
+
+Owner-approved (as amended): 8 default subjects initialized once per grade
+(32 templates, customized templates preserved on re-runs); read-only
+academic-year setup preview, then per-grade transactional provisioning of
+Sections 1–20 (default, not a cap) with SEC-19 draft offerings —
+completed/skipped/conflicting/failed reported per grade; section
+`number` (positive, unique per grade+year including archived) and optional
+`adviserId`; `juniorHighWorkflow` never inferred (CUR-04 verified — OD-SET-4
+revised). Full requirements: section-management spec §15 (SEC-22…27),
+permission matrix PRM-08, migration plan MIG-09/§2.7 (additive migration 16).
+Implementation pending; local/disposable verification only until a separate
+production release approval.

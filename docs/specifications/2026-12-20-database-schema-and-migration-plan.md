@@ -258,6 +258,29 @@ to the definition join in the same release; `grade-level.ts` helpers are
 replaced by DB-driven grade lists (legacy enum strings in audit payloads
 still render via the existing fallback).
 
+### 2.7 Section number/adviser (2026-12-22 amendment, MIG-09)
+
+Additive only, on `Section` (no existing table/row rewritten):
+
+```sql
+ALTER TABLE "Section" ADD COLUMN "number" INTEGER;
+ALTER TABLE "Section" ADD COLUMN "adviserId" TEXT;
+ALTER TABLE "Section" ADD CONSTRAINT "Section_adviserId_fkey"
+  FOREIGN KEY ("adviserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+CREATE INDEX "Section_adviserId_idx" ON "Section"("adviserId");
+-- Unique per grade+year including archived (owner amendment 1) —
+-- deliberately unlike Section_active_name_key, which is archived-exempt:
+CREATE UNIQUE INDEX "Section_active_number_key"
+  ON "Section" ("gradeLevelId", "academicYear", "number")
+  WHERE "number" IS NOT NULL;
+```
+
+No backfill (production sections land empty; manually named sections keep
+`number = NULL`). Positive-integer validation is app-level (SEC-24). No
+`AuditAction`, enum, or default-template changes: defaults are runtime
+initialization (SEC-22), never migration-seeded rows, so rollback of this
+migration is not required for code rollback of the runtime feature.
+
 ### 2.6 Explicitly unchanged
 
 `User` (relations only), `Lesson`, `LessonProgress`, `SubjectTerm`,
@@ -454,6 +477,7 @@ Per `AGENTS.md` database safety and the `database-recovery` skill:
 | **MIG-06** | Backup/rollback per §6 with SHA-256 recorded (hash outside repo logs per house rules — recorded in PROGRESS as truncated fingerprint/digest as previous entries did). | Runbook entry written before execution. |
 | **MIG-07** | Grade/offering migration (§2.5): seed 4 grade levels; one definition per existing subject; drop enum column; nullable teacher. | Disposable: subject ids/counts/progress/submissions/snapshots identical pre/post; every offering has a definition whose grade matches the old enum; catalogue/teacher/admin queries return identical rows via the join. |
 | **MIG-08** | Templates land empty in production (no invented defaults); sections land empty. | Counts = 0 post-migration (prod); demo template/sections only via revised seed. |
+| **MIG-09** | §2.7 additive Section number/adviser (2026-12-22 amendment): nullable columns, SET NULL adviser FK, number unique incl. archived. No data backfill, no destructive ops. | Disposable rehearsal: pre/post counts and academic digests identical; duplicate-number insert (incl. vs archived row) refused by DB; existing named sections keep `number = NULL`. Production release only via the enrollment release checklist's maintenance procedure (backup + SHA-256, inspected SQL, staged promotion). |
 
 ## 8. Security and concurrency considerations
 
