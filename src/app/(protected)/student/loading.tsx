@@ -1,15 +1,35 @@
-/** Route-level skeleton while a student page loads on slow connections. */
+/**
+ * Route-level skeleton while a student page loads on slow connections.
+ * Mirrors the dashboard rhythm (critique F17) — greeting, hero, due
+ * panel, summary, subjects — to minimize layout shift on arrival.
+ */
 export default function StudentLoading() {
+  const block = "bg-[var(--ov-muted)]/25 rounded-xl motion-safe:animate-pulse";
   return (
-    <div role="status" aria-label="Loading" className="flex flex-col gap-5">
+    <div role="status" aria-label="Loading" className="flex flex-col gap-4">
       <span className="sr-only">Loading…</span>
       <div aria-hidden="true" className="flex flex-col gap-2">
-        <div className="bg-muted h-7 w-48 motion-safe:animate-pulse" />
-        <div className="bg-muted h-4 w-64 max-w-full motion-safe:animate-pulse" />
+        <div className="bg-[var(--ov-muted)]/25 h-7 w-48 rounded-[10px] motion-safe:animate-pulse" />
+        <div className="bg-[var(--ov-muted)]/25 h-4 w-64 max-w-full rounded-[10px] motion-safe:animate-pulse" />
       </div>
       <div aria-hidden="true" className="flex flex-col gap-4">
-        <div className="bg-muted/60 h-40 motion-safe:animate-pulse" />
-        <div className="bg-muted/60 h-40 motion-safe:animate-pulse" />
+        <div className={`${block} h-36`} />
+        <div className={`${block} h-28`} />
+        <div className={`${block} h-12 lg:hidden`} />
+        <div className="hidden gap-4 lg:grid lg:grid-cols-3 lg:max-w-2xl">
+          <div className={`${block} h-32`} />
+          <div className={`${block} h-32`} />
+          <div className={`${block} h-32`} />
+        </div>
+        <div className="bg-[var(--ov-muted)]/25 mt-2 h-6 w-40 rounded-[10px] motion-safe:animate-pulse" />
+        <div className="overflow-hidden rounded-xl motion-safe:animate-pulse">
+          <div className="bg-[var(--ov-muted)]/35 h-12" />
+          <div className="bg-[var(--ov-muted)]/25 h-28" />
+        </div>
+        <div className="overflow-hidden rounded-xl motion-safe:animate-pulse">
+          <div className="bg-[var(--ov-muted)]/35 h-12" />
+          <div className="bg-[var(--ov-muted)]/25 h-28" />
+        </div>
       </div>
     </div>
   );

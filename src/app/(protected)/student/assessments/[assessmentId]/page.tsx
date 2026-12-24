@@ -10,7 +10,14 @@ import { SubmissionForm } from "@/components/lms/student/submission-form";
 import { beginExam } from "@/lib/lms/student-actions";
 import { AssessmentStatusBadge } from "@/components/lms/assessment-status-badge";
 import { Markdown } from "@/components/lms/markdown";
-import { gradeColor } from "@/components/dashboard/grade-color";
+import { GradeBand } from "@/components/lms/student/grade-band";
+import {
+  canonChipOutlineClass,
+  canonLinkClass,
+  canonPanelClass,
+  canonSectionDescClass,
+  canonSectionTitleClass,
+} from "@/components/sign/sign-classes";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { allowsDemoDownloads, requireSession } from "@/lib/lms/access";
 import { componentLabels } from "@/lib/lms/curriculum";
@@ -30,15 +37,11 @@ export const metadata = { title: "Assessment" };
 
 export const instant = false;
 
-const panelClass =
-  "flex flex-col gap-4 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 sm:p-5";
-const sectionTitleClass =
-  "text-xl font-extrabold [font-family:var(--font-display)]";
-const sectionDescClass = "text-sm text-[var(--sign-muted)]";
-const signLinkClass =
-  "inline-flex min-h-11 items-center font-bold text-[var(--sign-fg)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
-const chipClass =
-  "inline-flex min-h-7 items-center border-2 border-[var(--sign-line)] px-2.5 text-xs font-extrabold uppercase tracking-wide text-[var(--sign-fg)]";
+const panelClass = canonPanelClass;
+const sectionTitleClass = canonSectionTitleClass;
+const sectionDescClass = canonSectionDescClass;
+const signLinkClass = canonLinkClass;
+const chipClass = canonChipOutlineClass;
 
 /** One assessment for a student: instructions, status, and the answer form. */
 export default async function StudentAssessmentPage({
@@ -102,23 +105,16 @@ export default async function StudentAssessmentPage({
   return (
     <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-4">
-        <div className="flex items-start gap-4">
-          <div
-            aria-hidden
-            className={`flex size-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:size-20 ${gradeColor(subject.gradeLevel).tileClass}`}
-          >
-            <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
-              Grade
-            </span>
-            <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">
-              {subject.gradeLevel.replace(/^GRADE_/, "")}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+        <section className="overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
+          <GradeBand
+            gradeLevel={subject.gradeLevel}
+            label={`${gradeLevelLabel(subject.gradeLevel)} · ${termLabel(term)}`}
+          />
+          <div className="flex flex-col gap-2 p-4 sm:p-5">
+            <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
               {assessment.title}
             </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className={chipClass}>
                 {assessmentTypeLabel(assessment.type)}
               </span>
@@ -134,19 +130,18 @@ export default async function StudentAssessmentPage({
               <AssessmentStatusBadge status={status} />
             </div>
           </div>
-        </div>
+        </section>
         <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-[var(--sign-muted)]">
+          <p className="text-sm text-[var(--ov-muted)]">
             <Link
               className={signLinkClass}
               href={`/student/subjects/${subject.id}?term=${term}`}
             >
               {subject.title} · {termLabel(term)}
-            </Link>{" "}
-            · {gradeLevelLabel(subject.gradeLevel)}
+            </Link>
           </p>
-          <p className="text-sm text-[var(--sign-muted)]">{dueLine}</p>
-          <p className="text-sm text-[var(--sign-muted)]">{lastAcceptedLine}</p>
+          <p className="text-sm text-[var(--ov-muted)]">{dueLine}</p>
+          <p className="text-sm text-[var(--ov-muted)]">{lastAcceptedLine}</p>
         </div>
       </header>
 
@@ -162,7 +157,9 @@ export default async function StudentAssessmentPage({
       {assessment.instructions ? (
         <section aria-label="Instructions" className={panelClass}>
           <h2 className={sectionTitleClass}>Instructions</h2>
-          <Markdown>{assessment.instructions}</Markdown>
+          <div className="max-w-[65ch]">
+            <Markdown>{assessment.instructions}</Markdown>
+          </div>
         </section>
       ) : null}
 
@@ -188,12 +185,12 @@ export default async function StudentAssessmentPage({
         <div className="flex flex-col gap-4">
           {graded && submission ? (
             <div className="flex flex-col gap-2">
-              <p className="text-4xl font-extrabold tabular-nums [font-family:var(--font-display)]">
+              <p className="text-4xl font-extrabold tabular-nums">
                 {formatScore(submission.score, assessment.maxScore)}
               </p>
               {submission.feedback ? (
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sign-muted)]">
+                  <span className="text-xs text-[var(--ov-muted)]">
                     Feedback
                   </span>
                   <p className="whitespace-pre-wrap text-sm">
@@ -201,7 +198,7 @@ export default async function StudentAssessmentPage({
                   </p>
                 </div>
               ) : (
-                <p className="text-sm text-[var(--sign-muted)]">
+                <p className="text-sm text-[var(--ov-muted)]">
                   No feedback yet.
                 </p>
               )}
@@ -218,7 +215,7 @@ export default async function StudentAssessmentPage({
               </p>
             </div>
           ) : canStart ? (
-            <StartExamForm action={beginExam} assessmentId={assessment.id} />
+            <StartExamForm action={beginExam} assessmentId={assessment.id} themeGrade={subject.gradeLevel} />
           ) : canEdit ? (
             <SubmissionForm
               assessmentId={assessment.id}
@@ -237,7 +234,7 @@ export default async function StudentAssessmentPage({
               ) : null}
               {submission?.linkUrl ? (
                 <a
-                  className="inline-block max-w-full font-bold break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
+                  className="inline-flex min-h-11 max-w-full items-center font-bold break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
                   href={submission.linkUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -245,7 +242,7 @@ export default async function StudentAssessmentPage({
                   {submission.linkUrl}
                 </a>
               ) : null}
-              <p className="text-sm text-[var(--sign-muted)]">
+              <p className="text-sm text-[var(--ov-muted)]">
                 {finalized
                   ? "This term is finalized; your work is read-only."
                   : submitted

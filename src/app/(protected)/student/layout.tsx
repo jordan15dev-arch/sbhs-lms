@@ -12,6 +12,45 @@ import { academicPageSession } from "@/lib/lms/access";
 import { getTeacherDashboard, getTeacherNavContext } from "@/lib/lms/teacher-queries";
 import { pendingCounts } from "@/lib/lms/admin-queries";
 import { parseRoles } from "@/lib/roles";
+import { prisma } from "@/server/db/prisma";
+
+/**
+ * The student's theme grade for the overhaul accent (owner-directed):
+ * the most frequent grade level across approved enrollments, ties
+ * broken by most recent enrollment. Null when the student has no
+ * approved enrollments yet — the shell falls back to the blue default.
+ */
+async function studentThemeGrade(studentId: string): Promise<string | null> {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { studentId, reviewStatus: "APPROVED" },
+    orderBy: { enrolledAt: "desc" },
+    select: {
+      subject: {
+        select: {
+          subjectDefinition: {
+            select: { gradeLevel: { select: { code: true } } },
+          },
+        },
+      },
+    },
+  });
+  const counts = new Map<string, number>();
+  for (const enrollment of enrollments) {
+    const code = enrollment.subject.subjectDefinition?.gradeLevel?.code;
+    if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  let themeGrade: string | null = null;
+  let best = 0;
+  for (const enrollment of enrollments) {
+    const code = enrollment.subject.subjectDefinition?.gradeLevel?.code;
+    const count = code ? (counts.get(code) ?? 0) : 0;
+    if (code && count > best) {
+      best = count;
+      themeGrade = code;
+    }
+  }
+  return themeGrade;
+}
 
 export const instant = false;
 
@@ -24,8 +63,9 @@ export const instant = false;
  * was wrapped in StudentShell, so teachers/admins saw student
  * destinations (and a phone bottom bar) on the catalogue. Page-level
  * gates still decide access (e.g. the dashboard requires a student);
- * this layout only picks chrome from the verified session roles and
- * runs no queries for student viewers.
+ * this layout only picks chrome from the verified session roles. For
+ * student viewers it also derives the grade-theme accent (one small
+ * enrollment query) — see `studentThemeGrade` above.
  */
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   await connection();
@@ -80,8 +120,10 @@ export default async function StudentLayout({ children }: { children: React.Reac
     );
   }
 
+  const themeGrade = await studentThemeGrade(user.id);
+
   return (
-    <StudentShell user={shellUser} roles={roles}>
+    <StudentShell user={shellUser} roles={roles} themeGrade={themeGrade}>
       {children}
     </StudentShell>
   );

@@ -1,4 +1,3 @@
-import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -7,35 +6,52 @@ import {
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle
 } from "@/components/ui/empty";
+import { formatAdminDate } from "@/lib/lms/format";
 
-/** Shown when the student isn't enrolled in anything yet. */
-export function NoEnrollments() {
+export type PendingSection = {
+  name: string;
+  academicYear: string;
+  requestedAt: Date;
+};
+
+/**
+ * Shown when the student isn't enrolled in anything yet. With a pending
+ * section request (critique F4), the state names that request instead of
+ * telling a student who already chose to "Choose a section".
+ */
+export function NoEnrollments({ pendingSection }: { pendingSection?: PendingSection | null }) {
   return (
-    <Empty className="w-full border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)]">
+    <Empty className="w-full rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)]">
       <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <BookOpenIcon aria-hidden />
-        </EmptyMedia>
-        <EmptyTitle className="text-base font-extrabold [font-family:var(--font-display)]">No subjects yet</EmptyTitle>
+        <EmptyTitle className="text-base font-bold">
+          {pendingSection ? "Waiting for section approval" : "No subjects yet"}
+        </EmptyTitle>
         <EmptyDescription>
-          No approved enrollments yet. Your published subjects appear here after section approval.
+          {pendingSection ? (
+            <>
+              Waiting for approval: {pendingSection.name} · {pendingSection.academicYear} —
+              requested {formatAdminDate(pendingSection.requestedAt)}. Your published subjects
+              appear here once an administrator approves your request.
+            </>
+          ) : (
+            <>No approved enrollments yet. Your published subjects appear here after section approval.</>
+          )}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button
           nativeButton={false}
-          className="min-h-11 bg-[var(--sign-panel)] text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85"
+          className="min-h-11 rounded-[10px] bg-[var(--ov-accent)] px-5 text-[var(--ov-accent-fg)] hover:bg-[var(--ov-accent)]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
           render={<Link href="/student/sections" />}
         >
-          Choose a section
+          {pendingSection ? "View section status" : "Choose a section"}
         </Button>
         <Button
           nativeButton={false}
           variant="outline"
-          className="min-h-11 border-[var(--sign-line)] text-[var(--sign-fg)]"
+          className="min-h-11 rounded-[10px] border-[var(--ov-line)] text-[var(--ov-fg)] hover:text-[var(--ov-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
           render={<Link href="/student/help" />}
         >
           Read the Help page

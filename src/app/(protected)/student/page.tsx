@@ -1,26 +1,17 @@
-import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Clock, SearchX } from "lucide-react";
+import { BookOpen, CircleCheck, TrendingUp } from "lucide-react";
 import { CaughtUpCard, ContinueCard } from "@/components/dashboard/continue-card";
+import { DuePanel } from "@/components/dashboard/due-panel";
 import { NoEnrollments } from "@/components/dashboard/no-enrollments";
-import { SubjectCard } from "@/components/dashboard/subject-card";
-import { SubjectSearch } from "@/components/dashboard/subject-search";
-import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { SubjectExplorer } from "@/components/dashboard/subject-explorer";
 import { getStudentDashboard } from "@/features/performance/student";
+import { gradeColor } from "@/components/dashboard/grade-color";
 import { subjectStatusLabel } from "@/components/dashboard/subject-status";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { termLabel } from "@/lib/lms/terms";
 import { academicPageSession } from "@/lib/lms/access";
 
-export const metadata = { title: "Student Dashboard" };
+export const metadata = { title: "Overview" };
 
 export const instant = false;
 const timeZone = "Asia/Manila";
@@ -36,160 +27,130 @@ export default async function StudentDashboardPage({ searchParams }: PageProps<"
   const name = user.name?.trim().split(/\s+/)[0];
 
   const firstSubject = data.subjects[0];
-  const uniformTermAndGrade = firstSubject
-    ? data.subjects.every(
-        (subject) =>
-          subject.term === firstSubject.term && subject.gradeLevel === firstSubject.gradeLevel,
-      )
+  const uniformTerm = firstSubject
+    ? data.subjects.every((subject) => subject.term === firstSubject.term)
     : false;
-  const termChip = firstSubject && uniformTermAndGrade
-    ? `${termLabel(firstSubject.term)} · ${gradeLevelLabel(firstSubject.gradeLevel)}`
+  const uniformTermAndGrade =
+    uniformTerm &&
+    firstSubject
+      ? data.subjects.every((subject) => subject.gradeLevel === firstSubject.gradeLevel)
+      : false;
+  // Critique F11: tint chip at content width; when grades/terms mix, fall
+  // back to the term alone (uniform) or the server's current term.
+  const termChip = firstSubject
+    ? uniformTermAndGrade
+      ? `${termLabel(firstSubject.term)} · ${gradeLevelLabel(firstSubject.gradeLevel)}`
+      : uniformTerm
+        ? termLabel(firstSubject.term)
+        : data.currentTerm
+          ? `Current term: ${termLabel(data.currentTerm)}`
+          : null
     : null;
+  const termChipClass = firstSubject
+    ? uniformTermAndGrade
+      ? gradeColor(firstSubject.gradeLevel).bandClass
+      : "bg-[var(--ov-tint)] text-[var(--ov-tint-fg)]"
+    : "";
 
-  const stats: { label: string; value: string; sub?: string }[] = [
-    { label: "Subjects enrolled", value: String(data.subjects.length) },
-    { label: "Lessons completed", value: String(data.stats.lessonsCompleted) },
+  const stats: { label: string; value: string; sub?: string; icon: typeof BookOpen }[] = [
+    { label: "Subjects enrolled", value: String(data.subjects.length), icon: BookOpen },
+    { label: "Lessons completed (all terms)", value: String(data.stats.lessonsCompleted), icon: CircleCheck },
     {
-      label: "Average progress",
+      label: "Average completion across subjects this term",
       value: `${data.stats.averageCompletion}%`,
       sub: subjectStatusLabel(data.stats.averageCompletion),
+      icon: TrendingUp,
     },
   ];
-
   return (
     <main id="main-content">
       <header>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-4xl font-extrabold leading-tight [font-family:var(--font-display)]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight sm:text-3xl">
               {greeting}
               {name && `, ${name}`}
             </h1>
-            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
-          <time dateTime={now.toISOString()}>
-            {now.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone })}
-          </time>{" "}
-              — Here’s what’s happening with your learning today.
+            <p className="mt-1 text-sm text-[var(--ov-muted)]">
+              <time dateTime={now.toISOString()}>
+                {now.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone })}
+              </time>
             </p>
           </div>
           {termChip && (
-            <span className="shrink-0 bg-[var(--sign-panel)] px-3 py-1.5 text-xs font-bold text-[var(--sign-paper)]">
+            <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold ${termChipClass}`}>
               {termChip}
             </span>
           )}
         </div>
       </header>
 
-      <div className="mt-6 flex flex-col gap-4">
+      <div className="mt-5 flex flex-col gap-4">
         {data.continueItem ? (
           <ContinueCard item={data.continueItem} />
         ) : data.subjects.length > 0 ? (
           <CaughtUpCard />
         ) : null}
 
-        {data.stats.dueSoon > 0 && (
-          <Link
-            href="/student/calendar"
-            className="group flex min-h-14 items-stretch overflow-hidden bg-[var(--sign-yellow)] text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
-          >
-            <span className="flex flex-1 items-center gap-3 px-5 py-3.5 text-sm font-bold">
-              <span
-                aria-hidden
-                className="flex size-9 shrink-0 items-center justify-center bg-[var(--sign-black)] text-[var(--sign-yellow)]"
-              >
-                <Clock size={17} />
-              </span>
-              {data.stats.dueSoon} due in the next 7 days
-              <ArrowRight
-                size={18}
-                aria-hidden
-                className="ml-auto shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-              />
-            </span>
-          </Link>
+        {data.subjects.length > 0 && (
+          <DuePanel
+            overdueCount={data.stats.overdue}
+            upcomingCount={data.stats.dueSoon}
+            items={data.stats.dueItems}
+            now={now}
+          />
         )}
 
-        <section
-          aria-label="Summary"
-          className="grid grid-cols-3 gap-2 bg-[var(--sign-panel)] px-5 py-4 text-[var(--sign-paper)]"
-        >
-          {stats.map((stat) => (
-            <div key={stat.label} className="min-w-0">
-              <p className="text-2xl font-extrabold tabular-nums text-[var(--sign-paper)] [font-family:var(--font-display)]">
-                {stat.value}
-              </p>
-              <p className="mt-1 min-h-5 text-sm font-extrabold uppercase tracking-wide text-[var(--sign-paper)]">
-                {stat.sub ?? ""}
-              </p>
-              <p className="mt-1 text-xs font-bold uppercase tracking-wide text-[var(--sign-paper)]/70">
-                {stat.label}
-              </p>
+        {data.subjects.length > 0 && (
+          <section aria-labelledby="summary-heading">
+            <h2 id="summary-heading" className="sr-only">
+              Your progress summary
+            </h2>
+            {/* Critique F8: one quiet line on phones so subjects stay near
+                the first viewport; full tiles from `lg` up (F19 compact). */}
+            <p className="rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] px-4 py-3 text-sm font-semibold tabular-nums lg:hidden">
+              {data.subjects.length} subjects enrolled · {data.stats.lessonsCompleted} lessons
+              completed (all terms) · {data.stats.averageCompletion}% average completion this term
+            </p>
+            <div className="hidden grid-cols-3 gap-3 sm:gap-4 lg:grid lg:max-w-2xl">
+              {stats.map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div
+                    key={stat.label}
+                    className="flex min-w-0 flex-col rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] p-3.5 sm:p-4"
+                  >
+                    <span
+                      aria-hidden
+                      className="grid size-10 place-items-center rounded-[10px] bg-[var(--ov-tint)] text-[var(--ov-accent-text)]"
+                    >
+                      <Icon size={19} />
+                    </span>
+                    <p className="mt-3 text-[26px] font-extrabold leading-none tabular-nums text-[var(--ov-accent-text)] sm:text-3xl">
+                      {stat.value}
+                    </p>
+                    <p className="mt-1.5 flex-1 text-xs font-semibold leading-snug text-[var(--ov-muted)]">
+                      {stat.label}
+                    </p>
+                    <p className="mt-2 min-h-5">
+                      {stat.sub && (
+                        <span className="inline-block rounded-full bg-[var(--ov-tint)] px-2 py-0.5 text-xs font-bold text-[var(--ov-tint-fg)]">
+                          {stat.sub}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </section>
+          </section>
+        )}
 
         {data.subjects.length === 0 ? (
-          <NoEnrollments />
+          <NoEnrollments pendingSection={data.pendingSection} />
         ) : (
-          <section id="subjects" className="pt-2">
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-extrabold [font-family:var(--font-display)]">
-                  Your subjects
-                </h2>
-                <p className="mt-1 text-sm text-[var(--sign-muted)]">
-                  {query
-                    ? `Results for “${query}”`
-                    : "Track progress across your enrolled subjects."}
-                </p>
-              </div>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                <SubjectSearch />
-                <Link
-                  href={query ? "/student" : "/student/subjects"}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-2 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] transition-colors duration-200 hover:bg-[var(--sign-ground)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
-                >
-                  {query ? "Clear search" : "View all"} <ArrowRight size={16} aria-hidden />
-                </Link>
-              </div>
-            </div>
-            <div className="grid gap-3 xl:grid-cols-2">
-              {data.subjects.map(
-                (subject, index) =>
-                  subject.title.toLowerCase().includes(query.toLowerCase()) && (
-                    <SubjectCard key={subject.id} subject={subject} index={index} />
-                  ),
-              )}
-            </div>
-            {!data.subjects.some((subject) =>
-              subject.title.toLowerCase().includes(query.toLowerCase()),
-            ) && (
-              <Empty
-                role="status"
-                className="mt-4 w-full border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)]"
-              >
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <SearchX aria-hidden />
-                  </EmptyMedia>
-                  <EmptyTitle className="text-base font-extrabold [font-family:var(--font-display)]">
-                    No subjects match “{query}”
-                  </EmptyTitle>
-                  <EmptyDescription>
-                    Try a different search, or browse all your subjects.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button
-                    nativeButton={false}
-                    className="min-h-11 bg-[var(--sign-panel)] text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85"
-                    render={<Link href="/student" />}
-                  >
-                    Clear search
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            )}
+          <section id="subjects" className="mt-4">
+            <SubjectExplorer subjects={data.subjects} initialQuery={query} />
           </section>
         )}
       </div>

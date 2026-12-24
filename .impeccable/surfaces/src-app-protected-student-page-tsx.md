@@ -5,38 +5,40 @@ primary_target: "src/app/(protected)/student/page.tsx"
 related_targets: []
 ---
 
-# Student dashboard surface brief — Yellow Signs wayfinding (impeccable, 2026-12-16)
+# Student dashboard surface brief — category-standard LMS home (impeccable overhaul, 2026-12-23)
 
-Status: Direction chosen by owner via impeccable decision page (bolder round, challenger-airport). Building.
+Status: Owner chose the canon standing exit ("The usual") on the direction decision page after a full concept roll. Craft bar: Canvas + Google Classroom; layout adapted from `ui-prototype/student-dashboard-prototype.png`. Supersedes the Yellow Signs direction contract below on this route.
 Mode: **Operate** (phone-first task completion; world lends type, palette, density, one signature move only).
 
 ## Scope and boundaries
-- In: `/student` page (header, next-lesson band, due band, summary band, subject sign rows, search/no-enrollments states) PLUS the student shell chrome around all `/student/*` routes and student Settings (2026-12-16 shell spec: black sign bar, always-visible destinations, tokens on shell root) PLUS the subjects catalogue and subject detail pages (2026-12-16 subjects spec: grade tiles, sign panels/rows/chips), the deadlines page (2026-12-16 deadlines spec: day-group sign panels, grade-tile rows), the module, lesson, and assessment-taking pages (2026-12-16 learning spec: grade-tile headers, sign panels, sign form controls), and the help page (2026-12-16 help spec: monumental title, sign section panels), light+dark.
-- Out: data/queries (except additive `gradeLevel` selects), authorization, Teacher/Admin shells and pages, grading/progress computation.
-- Replaces the Day Planner scoped look on this page; DESIGN.md exception note updated to match.
+- In: every student learning page — `/student` dashboard, `/student/subjects` catalogue, subject detail, module, lesson, assessment, `/student/calendar` deadlines, `/student/sections`, `/student/help` — plus the student shell chrome (top bar, phone bottom tabs, desktop rail; same destinations, account menu, theme toggle), the student-only components under `src/components/lms/student/*`, and every state (continue / caught-up / no-enrollments / search no-results / empty / pending / finalized), light+dark, phone+desktop. Owner expanded scope 2026-12-23: "design every page the student has."
+- Out: data/queries, authorization, Teacher/Admin shells and pages, grading/progress computation, shared `Markdown`/`AssessmentStatusBadge` internals, and `/settings/*` bodies (account pages keep their current treatment under the new shell chrome; follow-up).
+- Tokens: `--ov-*` student-overhaul tokens are scoped to the student shell root (account/exam dialogs re-declare them in their portals). Legacy `--sign-*` tokens stay declared on the shell root untouched so Teacher sign surfaces and student Settings bodies keep rendering as before. The catalogue declares base `--ov-*` on its `<main>` for Teacher/Admin viewers whose shells define no `--ov-*` tokens (accent default blue there).
 
 ## Job and audience
-Junior High student (Grades 7–10, mostly phone) opening the dashboard between classes. Headline job: resume the next lesson in seconds. Secondary: see due count, scan subjects and progress.
+Junior High student (Grades 7–10, mostly phone) opening the dashboard between classes, one-handed. Headline job: resume the next lesson in seconds, visible in the first viewport without scrolling (owner-confirmed). Secondary: see due count, scan subjects and progress.
 
 ## Proof targets
-Unit/SSR tests for bands/rows/states; tsc+ESLint clean; compiled-CSS token verification (Turbopack drops variable-only rules — tokens live as arbitrary properties on the shell root since the 2026-12-16 shell build); demo-stack sign-in render check + Chrome screenshots (phone/desktop × light/dark); impeccable detect on changed files; Windows Playwright run still owed (harness is Windows-only).
+Unit/SSR tests for bands/cards/states; tsc+ESLint clean; production build; captures at phone and desktop widths in light and dark into `.impeccable/review/`; impeccable detect on changed files; finish review against the chosen canon sketch (`.impeccable/mocks/decision/canon.html`).
 
 ## Constraints (builder must not re-decide)
-- Real data only: `continueItem`, `subjects[]` (percent/status/next), aggregate `dueSoon` count — NO per-subject due dates (sketch-only invention, not built).
-- Yellow (`#FFCC00`) means wayfinding only: next band + due band + current destination sign — plus the Grade 8 pictogram tile/swatch, categorical identity always paired with grade text (owner-directed grade colors 7 green / 8 yellow / 9 red / 10 blue, default green). Progress/summary stay black/white.
-- Progress is never a grade: percents stay labeled, tabular, secondary to status text.
-- WCAG 2.2 AA both modes; text carries meaning (never color/number alone); 44px targets; visible focus.
-- Exactly one continue state (next band / caught-up band / no-enrollments).
+- Real data only: `continueItem`, `subjects[]` (percent/status/next), aggregate `dueSoon` count — no invented hints, descriptions, or per-subject due dates.
+- No buttons or links removed or added: the href inventory is verified identical to the pre-overhaul page; destinations, account menu, theme toggle, search, and every CTA keep their labels and targets.
+- Grade colours (7 green / 8 yellow / 9 red / 10 blue, default green) stay categorical identity, always paired with grade text. Owner twist (2026-12-23): the student's own grade colour also themes the surface accent (shell active states, hero, buttons); derived from the most frequent approved-enrollment grade, blue default when none. Per-grade shade pairs keep AA both modes — Grade 8 yellow inverts (black-on-yellow fills, dark-amber text).
+- Progress is never a grade: percents stay labeled, tabular, and paired with text status.
+- WCAG 2.2 AA both modes; text carries meaning (never color/number alone); 44px+ targets; visible focus rings.
+- Exactly one continue state (next / caught-up / no-enrollments).
+- Canon executed straight at full fidelity: standard navigation, standard controls, no novelty-world costume, no smuggled quirk.
 
 ## Open decisions
-- Per-subject due items remain phase 2 (needs data change).
+- `/settings/*` bodies under the student shell keep their current treatment; aligning them is a follow-up.
 - Finalized-term wording limitation unchanged (percent-derived status).
 
 ## Direction contract
 
-- **THESIS:** The dashboard as airport wayfinding: every band carries one message, and the next lesson is the sign you follow now. It refuses the LMS stat-card/course-card grid and the gamified planner.
-- **OWN-WORLD:** Schiphol yellow reserved for wayfinding, sign black, surface gray, black pictogram squares, monumental humanist type and numerals, sentence-case labels, hairline-framed bands.
-- **STORY:** The student lands, reads the date and greeting, follows the yellow NEXT band to resume, checks the yellow due band, then scans the numbered subject signs.
-- **FIRST VIEWPORT:** Phone width: greeting with the date integrated into its sub-line, full-bleed yellow NEXT band with edge-locked arrow square, monumental lesson title and black Resume pill; yellow due band and white subject sign-rows below.
-- **FORM:** Airport terminal wayfinding sign bands (winning challenger, bolder round; seed:86a1d0ff9b1ac390)
+- **THESIS:** The familiar LMS home played straight — resume first, progress always visible, nothing new to relearn. It refuses novelty worlds, tool costumes, and disguised standard screens alike.
+- **OWN-WORLD:** Paper-white cards on a pale neutral ground in light, charcoal cards on near-black in dark; the accent is the student's grade colour (blue default) for action and selection, in per-mode shade pairs; Inter throughout, 12px cards, 10px buttons, tabular numerals, sentence case.
+- **STORY:** The student opens the dashboard between classes, reads the greeting and term, resumes the exact next lesson, notices what is due, scans subject progress, and leaves — having learned no new vocabulary.
+- **FIRST VIEWPORT:** Phone: slim top bar, quiet greeting line, next-lesson banner with Resume visible without scrolling, due row, stats, then subjects; bottom tab bar with active destination. Desktop: left rail with the same destinations and account footer, content column with the banner action at the right edge.
+- **FORM:** Category-standard LMS dashboard (canon standing exit, owner-chosen on the decision page; craft bar Canvas + Google Classroom, layout adapted from the repo prototype; seed:29f18eecbddb303f was the roll reference — canon carries no roll assignment)
 - **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
