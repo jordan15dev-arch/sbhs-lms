@@ -16,17 +16,12 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { FormAction } from "@/lib/lms/action-result";
-
-const signPrimaryButtonClass =
-  "min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
-// Cancel uses the default variant for the same reason: the outline variant's
-// dark: input tokens outrank the sign tokens; the sign class supplies chrome.
-const signOutlineButtonClass =
-  "min-h-11 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] hover:text-[var(--sign-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
-// The dialog portals to the body, outside the shell root's variables, so the
-// popup re-declares the sign tokens (same pattern as the account menu).
-const signTokenClass =
-  "[--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]";
+import { gradeThemeTokensClass } from "@/components/dashboard/grade-color";
+import {
+  canonOutlineButtonClass,
+  canonPrimaryButtonClass,
+  studentOverhaulBaseTokensClass,
+} from "@/components/sign/sign-classes";
 
 /**
  * Opening an exam creates the durable attempt marker, so it takes an explicit
@@ -35,10 +30,13 @@ const signTokenClass =
  */
 export function StartExamForm({
   action,
-  assessmentId
+  assessmentId,
+  themeGrade
 }: {
   action: FormAction;
   assessmentId: string;
+  /** Grade code for the dialog's accent theme (portal re-declares tokens). */
+  themeGrade?: string | null;
 }) {
   const [result, submitAction, pending] = useActionState(action, {
     ok: true
@@ -59,11 +57,11 @@ export function StartExamForm({
     <div className="flex flex-col gap-2">
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogTrigger
-          className={signPrimaryButtonClass}
+          className={canonPrimaryButtonClass}
           render={
             <Button
               type="button"
-              className={signPrimaryButtonClass}
+              className={canonPrimaryButtonClass}
               disabled={pending}
             />
           }
@@ -71,7 +69,7 @@ export function StartExamForm({
           {pending ? "Opening…" : "Start exam"}
         </AlertDialogTrigger>
         <AlertDialogContent
-          className={`border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] shadow-none ring-0 ${signTokenClass}`}
+          className={`rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] shadow-xl ${studentOverhaulBaseTokensClass} ${gradeThemeTokensClass(themeGrade)}`}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>Start this exam?</AlertDialogTitle>
@@ -87,7 +85,7 @@ export function StartExamForm({
           <AlertDialogFooter>
             <AlertDialogCancel
               variant="default"
-              className={signOutlineButtonClass}
+              className={canonOutlineButtonClass}
               disabled={pending}
             >
               Go back
@@ -100,7 +98,7 @@ export function StartExamForm({
               />
               <AlertDialogAction
                 type="submit"
-                className={signPrimaryButtonClass}
+                className={canonPrimaryButtonClass}
                 disabled={pending}
               >
                 {pending ? "Opening…" : "Start exam"}

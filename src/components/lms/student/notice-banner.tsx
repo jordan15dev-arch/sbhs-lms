@@ -9,7 +9,7 @@ export function NoticeBanner({ message }: { message: string }) {
   return (
     <p
       role="status"
-      className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 py-3 text-sm font-bold text-[var(--sign-fg)]"
+      className="rounded-xl border border-[var(--ov-line)] bg-[var(--ov-tint)] px-4 py-3 text-sm font-bold text-[var(--ov-tint-fg)]"
     >
       {message}
     </p>

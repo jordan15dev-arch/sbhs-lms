@@ -29,28 +29,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { signTokensClass } from "@/components/sign/sign-classes";
+import { gradeThemeTokensClass } from "@/components/dashboard/grade-color";
+import { signTokensClass, studentOverhaulBaseTokensClass } from "@/components/sign/sign-classes";
 import { BrandMark } from "./brand-mark";
 import type { DashboardNavItem, ShellIcon } from "./dashboard-shell";
 import { ThemeToggle } from "./theme-toggle";
 import { STUDENT_NAV_ITEMS, workspaceLinksForRoles } from "./workspace-config";
 
 /**
- * Student workspace shell — Yellow Signs terminal bar (2026-12-16 spec),
- * replacing the shared DashboardShell sidebar/top-bar for `/student/*`
- * and student Settings only. Teacher/Admin keep DashboardShell.
- *
- * Distilled 2026-12-16: the enrolled-subjects search moved out of the
- * bar into the dashboard subjects header (`subject-search.tsx`) — it
- * only ever filtered that one list — and the separate account link +
- * Sign out link merged into one account menu button (Better Auth UI
- * UserButton pattern: identity label, Settings, Sign out), sign-styled
- * and fed by the verified server user props instead of a second client
- * session fetch. The `--sign-*` tokens live on this shell root
- * (arbitrary properties; Turbopack drops variable-only CSS rules) so
- * every student page shares the sign ground. Authorization stays in
- * the server layouts; workspace links are only supplied for verified
- * roles.
+ * Student workspace shell — category-standard overhaul (2026-12-23,
+ * impeccable canon round): a slim top bar + bottom tab bar on phones
+ * and a left rail on desktop, in the student's grade-themed accent.
+ * Destinations, the account menu, and the theme toggle are unchanged
+ * controls; only their presentation moved to the standard patterns.
+ * The legacy `--sign-*` tokens stay declared on the root so the other
+ * student surfaces keep rendering exactly as before.
  */
 
 const SHELL_ICONS: Partial<Record<ShellIcon, LucideIcon>> = {
@@ -65,7 +58,7 @@ const SHELL_ICONS: Partial<Record<ShellIcon, LucideIcon>> = {
 };
 
 const accountItemClass =
-  "min-h-11 gap-2.5 px-3 text-sm font-bold text-[var(--sign-paper)] focus:bg-[var(--sign-yellow)] focus:text-[var(--sign-black)] data-[highlighted]:bg-[var(--sign-yellow)] data-[highlighted]:text-[var(--sign-black)]";
+  "min-h-11 gap-2.5 px-3 text-sm font-semibold text-[var(--ov-fg)] focus:bg-[var(--ov-tint)] focus:text-[var(--ov-tint-fg)] data-[highlighted]:bg-[var(--ov-tint)] data-[highlighted]:text-[var(--ov-tint-fg)]";
 
 /**
  * Single account entry point (UserButton pattern): identity label,
@@ -75,26 +68,28 @@ const accountItemClass =
 function AccountMenu({
   user,
   initials,
+  themeGrade,
 }: {
   user: { name: string; image?: string | null; roleLabel: string };
   initials: string;
+  themeGrade?: string | null;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 px-1 text-[var(--sign-paper)] transition-colors duration-200 hover:bg-[var(--sign-paper)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)] motion-reduce:transition-none"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-[10px] px-1.5 text-[var(--ov-fg)] transition-colors duration-200 hover:bg-[var(--ov-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] motion-reduce:transition-none"
       >
         <span aria-hidden className="shrink-0">
-          <Avatar className="size-10 rounded-none bg-[var(--sign-paper)]">
-            <AvatarImage src={user.image ?? undefined} alt="" className="rounded-none" />
-            <AvatarFallback className="rounded-none bg-[var(--sign-paper)] text-sm font-extrabold text-[var(--sign-black)]">
+          <Avatar className="size-10">
+            <AvatarImage src={user.image ?? undefined} alt="" className="rounded-full" />
+            <AvatarFallback className="rounded-full bg-[var(--ov-tint)] text-sm font-extrabold text-[var(--ov-tint-fg)]">
               {initials}
             </AvatarFallback>
           </Avatar>
         </span>
         <span className="hidden min-w-0 text-left leading-tight sm:block">
           <span className="block max-w-40 truncate text-sm font-bold">{user.name}</span>
-          <span className="block truncate text-xs font-bold text-[var(--sign-paper)]/70">
+          <span className="block truncate text-xs font-semibold text-[var(--ov-muted)]">
             {user.roleLabel}
           </span>
         </span>
@@ -107,24 +102,22 @@ function AccountMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className={`w-64 min-w-56 border-2 border-[var(--sign-line)] bg-[var(--sign-panel)] text-[var(--sign-paper)] shadow-none ring-0 ${signTokensClass}`}
+        className={`w-64 min-w-56 rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] shadow-xl ${studentOverhaulBaseTokensClass} ${gradeThemeTokensClass(themeGrade)}`}
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-3 py-2.5">
-            <span className="block truncate text-sm font-bold text-[var(--sign-paper)]">
-              {user.name}
-            </span>
-            <span className="block truncate text-xs font-bold text-[var(--sign-paper)]/70">
+            <span className="block truncate text-sm font-bold">{user.name}</span>
+            <span className="block truncate text-xs font-semibold text-[var(--ov-muted)]">
               {user.roleLabel}
             </span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator className="bg-[var(--sign-paper)]/20" />
+        <DropdownMenuSeparator className="bg-[var(--ov-line)]" />
         <DropdownMenuItem render={<Link href="/settings/account" />} className={accountItemClass}>
           <SettingsIcon size={16} aria-hidden className="shrink-0" />
           Settings
         </DropdownMenuItem>
-        <DropdownMenuSeparator className="bg-[var(--sign-paper)]/20" />
+        <DropdownMenuSeparator className="bg-[var(--ov-line)]" />
         <DropdownMenuItem render={<Link href="/auth/sign-out" />} className={accountItemClass}>
           <LogOut size={16} aria-hidden className="shrink-0" />
           Sign out
@@ -134,33 +127,50 @@ function AccountMenu({
   );
 }
 
-/** Active rule copied from DashboardShell's ShellNavItem. */
 function StudentNavLink({
   item,
   pathname,
+  variant,
 }: {
   item: DashboardNavItem;
   pathname: string;
+  variant: "tab" | "rail";
 }) {
   const Icon = SHELL_ICONS[item.icon] ?? BookOpen;
   const active = item.exact
     ? pathname === item.href
     : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  if (variant === "tab") {
+    return (
+      <Link
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ov-focus)] motion-reduce:transition-none ${
+          active
+            ? "text-[var(--ov-accent-text)]"
+            : "text-[var(--ov-muted)] hover:text-[var(--ov-fg)]"
+        }`}
+      >
+        <Icon size={20} aria-hidden className="shrink-0" />
+        <span className="w-full text-center leading-tight">{item.label}</span>
+        <span
+          aria-hidden
+          className={`size-1 rounded-full ${active ? "bg-[var(--ov-accent-text)]" : "invisible"}`}
+        />
+      </Link>
+    );
+  }
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-1 px-0.5 text-xs font-extrabold uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none sm:min-h-11 sm:flex-none sm:justify-start sm:gap-2 sm:px-4 sm:text-sm sm:tracking-wide ${
+      className={`flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] motion-reduce:transition-none ${
         active
-          ? "bg-[var(--sign-yellow)] text-[var(--sign-black)] focus-visible:ring-[var(--sign-black)]"
-          : "text-[var(--sign-paper)] hover:bg-[var(--sign-paper)]/10 focus-visible:ring-[var(--sign-yellow)] sm:text-[var(--sign-fg)] sm:hover:bg-[var(--sign-ground)] sm:focus-visible:ring-[var(--sign-focus)]"
+          ? "bg-[var(--ov-tint)] text-[var(--ov-tint-fg)]"
+          : "text-[var(--ov-fg)] hover:bg-[var(--ov-ground)]"
       }`}
     >
-      <Icon
-        size={18}
-        aria-hidden
-        className="hidden size-4 shrink-0 min-[400px]:block sm:size-[18px]"
-      />
+      <Icon size={18} aria-hidden className="shrink-0" />
       <span className="truncate">{item.label}</span>
     </Link>
   );
@@ -171,7 +181,7 @@ function WorkspaceChip({ item }: { item: DashboardNavItem }) {
   return (
     <Link
       href={item.href}
-      className="inline-flex min-h-11 items-center gap-2 border-2 border-[var(--sign-paper)]/40 px-3 text-sm font-bold text-[var(--sign-paper)] transition-colors duration-200 hover:border-[var(--sign-yellow)] hover:bg-[var(--sign-yellow)] hover:text-[var(--sign-black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] motion-reduce:transition-none"
+      className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[var(--ov-line)] bg-[var(--ov-card)] px-3 text-sm font-semibold text-[var(--ov-fg)] transition-colors duration-200 hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] motion-reduce:transition-none"
     >
       <Icon size={16} aria-hidden className="shrink-0" />
       <span>{item.label}</span>
@@ -182,10 +192,13 @@ function WorkspaceChip({ item }: { item: DashboardNavItem }) {
 export function StudentShell({
   user,
   roles,
+  themeGrade,
   children,
 }: {
   user: { name: string; image?: string | null; roleLabel: string };
   roles: AppRole[];
+  /** Grade code theming the accent; null falls back to the blue default. */
+  themeGrade?: string | null;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
@@ -200,48 +213,75 @@ export function StudentShell({
     .join("")
     .toUpperCase();
   return (
-    <div className={`min-h-screen bg-[var(--sign-ground)] text-[var(--sign-fg)] ${signTokensClass}`}>
+    <div
+      className={`min-h-screen bg-[var(--ov-ground)] text-[var(--ov-fg)] ${signTokensClass} ${studentOverhaulBaseTokensClass} ${gradeThemeTokensClass(themeGrade)}`}
+    >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-[var(--sign-yellow)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--sign-black)] focus:outline-none"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-[10px] focus:bg-[var(--ov-accent)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--ov-accent-fg)] focus:outline-none"
       >
         Skip to main content
       </a>
 
-      <header className="bg-[var(--sign-panel)] text-[var(--sign-paper)]">
-        <div className="mx-auto flex w-full max-w-[1328px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-8">
-          <div className="order-1 shrink-0 sm:order-none">
-            <BrandMark href="/student" variant="sign" />
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[264px_minmax(0,1fr)]">
+        <aside className="hidden border-r border-[var(--ov-line)] bg-[var(--ov-card)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+          <div className="border-b border-[var(--ov-line)] p-4">
+            <BrandMark href="/student" variant="canon" />
           </div>
-
+          <nav aria-label="Student" className="flex flex-col gap-1 p-3">
+            {STUDENT_NAV_ITEMS.map((item) => (
+              <StudentNavLink key={item.href} item={item} pathname={pathname} variant="rail" />
+            ))}
+          </nav>
           {workspaceLinks.length > 0 ? (
-            <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto">
+            <div className="flex flex-col gap-2 px-3 pb-2">
               {workspaceLinks.map((item) => (
                 <WorkspaceChip key={item.href} item={item} />
               ))}
             </div>
           ) : null}
-
-          <div className="order-2 ml-auto flex shrink-0 items-center gap-1 sm:order-none sm:gap-2">
-            <ThemeToggle variant="sign" />
-            <AccountMenu user={user} initials={initials} />
+          <div className="mt-auto flex items-center gap-1 border-t border-[var(--ov-line)] p-3">
+            <ThemeToggle variant="canon" />
+            <AccountMenu user={user} initials={initials} themeGrade={themeGrade} />
           </div>
-        </div>
-      </header>
+        </aside>
 
-      <nav
-        aria-label="Student"
-        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[var(--sign-yellow)] bg-[var(--sign-panel)] pb-[env(safe-area-inset-bottom)] sm:static sm:border-t-0 sm:border-b-2 sm:border-[var(--sign-line)] sm:bg-[var(--sign-card)] sm:pb-0"
-      >
-        <div className="mx-auto flex w-full max-w-[1328px] sm:px-8">
-          {STUDENT_NAV_ITEMS.map((item) => (
-            <StudentNavLink key={item.href} item={item} pathname={pathname} />
-          ))}
-        </div>
-      </nav>
+        <div className="min-w-0">
+          <header className="sticky top-0 z-40 border-b border-[var(--ov-line)] bg-[var(--ov-card)] lg:hidden">
+            <div className="flex items-center gap-1 px-3 py-2">
+              <BrandMark href="/student" variant="canon" />
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                <ThemeToggle variant="canon" />
+                <AccountMenu user={user} initials={initials} themeGrade={themeGrade} />
+              </div>
+            </div>
+            {workspaceLinks.length > 0 ? (
+              <div className="flex flex-wrap gap-2 px-4 pb-3">
+                {workspaceLinks.map((item) => (
+                  <WorkspaceChip key={item.href} item={item} />
+                ))}
+              </div>
+            ) : null}
+          </header>
 
-      <div className="mx-auto w-full max-w-[1328px] px-4 py-6 pb-[calc(6rem_+_env(safe-area-inset-bottom))] sm:px-8 sm:pb-6">
-        {children}
+          <div className="mx-auto w-full max-w-[1200px] px-4 py-6 pb-[calc(6rem_+_env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
+            {children}
+          </div>
+
+          {/* Bottom tab bar renders after main content in DOM order
+              (critique F15): it is fixed-positioned, so keyboard and
+              screen-reader users reach the page task before the tabs. */}
+          <nav
+            aria-label="Student"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--ov-line)] bg-[var(--ov-card)] pb-[env(safe-area-inset-bottom)] lg:hidden"
+          >
+            <div className="flex w-full px-1">
+              {STUDENT_NAV_ITEMS.map((item) => (
+                <StudentNavLink key={item.href} item={item} pathname={pathname} variant="tab" />
+              ))}
+            </div>
+          </nav>
+        </div>
       </div>
     </div>
   );

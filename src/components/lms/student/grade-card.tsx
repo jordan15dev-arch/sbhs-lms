@@ -60,13 +60,13 @@ export function GradeCard({
   return (
     <section
       aria-label="Term grade"
-      className="flex flex-col gap-4 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 sm:p-5"
+      className="flex flex-col gap-4 rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] p-4 sm:p-5"
     >
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-xl font-extrabold [font-family:var(--font-display)]">
+        <h2 className="text-xl font-extrabold tracking-tight">
           Term grade
         </h2>
-        <p className="text-sm text-[var(--sign-muted)]">
+        <p className="text-sm text-[var(--ov-muted)]">
           {noRecordedGrade
             ? "No grade recorded (enrolled after finalization)"
             : finalized
@@ -75,12 +75,12 @@ export function GradeCard({
         </p>
       </div>
 
-      <p className="text-4xl font-black tabular-nums [font-family:var(--font-display)]">
+      <p className="text-4xl font-extrabold tabular-nums">
         {grade === null ? "—" : grade.toFixed(1)}
       </p>
 
       {grade === null && !noRecordedGrade ? (
-        <p className="text-sm text-[var(--sign-muted)]">No grade yet</p>
+        <p className="text-sm text-[var(--ov-muted)]">No grade yet</p>
       ) : null}
 
       <CategoryBreakdown grade={result} showPossible={!finalized} />

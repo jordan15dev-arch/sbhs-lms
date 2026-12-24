@@ -16,10 +16,14 @@ export function BrandMark({
 }: {
   href: string;
   compact?: boolean;
-  /** `sign` = Yellow Signs terminal-bar lockup (student shell only). */
-  variant?: "default" | "sign";
+  /**
+   * `sign` = Yellow Signs terminal-bar lockup (legacy student shell);
+   * `canon` = student-overhaul lockup (grade-themed focus, ov muted).
+   */
+  variant?: "default" | "sign" | "canon";
 }) {
   const sign = variant === "sign";
+  const canon = variant === "canon";
   return (
     <Link
       href={href}
@@ -30,7 +34,9 @@ export function BrandMark({
       className={
         sign
           ? "flex items-center gap-3 px-1 py-1.5 text-[var(--sign-paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-panel)]"
-          : "flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          : canon
+            ? "flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-[var(--ov-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
+            : "flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       }
     >
       {sign ? (
@@ -54,11 +60,15 @@ export function BrandMark({
           width={40}
           height={40}
           priority
-          className="size-10 shrink-0 rounded-none object-contain"
+          className={
+            canon
+              ? "size-10 shrink-0 rounded-full object-contain"
+              : "size-10 shrink-0 rounded-none object-contain"
+          }
         />
       )}
       {compact ? null : (
-        <span className={sign ? undefined : "group-data-[collapsible=icon]:hidden"}>
+        <span className={sign || canon ? undefined : "group-data-[collapsible=icon]:hidden"}>
           <strong
             className={
               sign ? "[font-family:var(--font-display)] text-lg leading-none" : undefined
@@ -70,7 +80,9 @@ export function BrandMark({
             className={
               sign
                 ? "block text-xs font-bold text-[var(--sign-paper)]/70"
-                : "block text-muted-foreground"
+                : canon
+                  ? "block text-xs font-semibold text-[var(--ov-muted)]"
+                  : "block text-muted-foreground"
             }
           >
             Learning Management

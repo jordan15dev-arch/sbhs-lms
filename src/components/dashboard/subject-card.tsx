@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight } from "lucide-react";
 import type { SubjectCardData } from "@/features/performance/student";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { termLabel } from "@/lib/lms/terms";
@@ -7,76 +7,85 @@ import { subjectStatusLabel } from "./subject-status";
 import { gradeColor } from "./grade-color";
 
 /**
- * Yellow Signs subject row: a wayfinding sign card — the pictogram
- * square carries the row's gate number (sequence) on the subject's
- * grade color (7 green / 8 yellow / 9 red / 10 blue, default green;
- * grade also appears as text in the meta line), the percent is a
- * labeled figure, never a score. Yellow wayfinding bands stay reserved
- * for direction; the Grade 8 tile is categorical identity, not a band.
+ * Subject card (canon overhaul): a grade-colour header band (7 green /
+ * 8 yellow / 9 red / 10 blue, default green — always paired with the
+ * grade and term written out) over a card body whose progress bar is
+ * filled in the grade's text shade for ≥3:1 legibility. Percent is a
+ * labeled figure, never a score.
  */
-export function SubjectCard({
-  subject,
-  index,
-}: {
-  subject: SubjectCardData;
-  index: number;
-}) {
+export function SubjectCard({ subject }: { subject: SubjectCardData }) {
   const status = subjectStatusLabel(subject.percent);
-  const gate = String(index + 1).padStart(2, "0");
+  const grade = gradeColor(subject.gradeLevel);
   return (
     <Link
       href={`/student/subjects/${subject.id}`}
-      className="group flex items-stretch overflow-hidden border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-ground)]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] transition duration-200 motion-reduce:transition-none hover:border-[var(--ov-accent)]/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-ground)]"
     >
       <span
-        aria-hidden
-        className={`flex w-14 shrink-0 items-center justify-center [font-family:var(--font-display)] text-xl font-black sm:w-16 sm:text-2xl ${gradeColor(subject.gradeLevel).tileClass}`}
+        className={`flex h-12 items-center justify-between px-4 ${grade.bandClass}`}
       >
-        {gate}
+        <span className="text-sm font-extrabold">
+          {gradeLevelLabel(subject.gradeLevel)} · {termLabel(subject.term)}
+        </span>
+        <BookOpen aria-hidden size={20} className="shrink-0 opacity-90" />
       </span>
 
-      <span className="min-w-0 flex-1 p-4">
-        <span className="flex items-start justify-between gap-3">
-          <span>
-            <span className="block [font-family:var(--font-display)] text-lg font-extrabold leading-tight">
-              {subject.title}
-            </span>
-            <span className="mt-0.5 block text-xs text-[var(--sign-muted)]">
-              {gradeLevelLabel(subject.gradeLevel)} · {subject.teacher} · {termLabel(subject.term)}
-            </span>
+      <span className="flex flex-1 flex-col p-4">
+        <span className="flex items-start justify-between gap-2">
+          <span className="min-w-0 text-base font-bold leading-snug tracking-tight">
+            {subject.title}
           </span>
-          <span className="shrink-0 text-right">
-            <span className="block text-sm font-extrabold uppercase tracking-wide text-[var(--sign-fg)]">
-              {status}
-            </span>
-            <span className="mt-1 block text-base font-bold tabular-nums text-[var(--sign-muted)]">
-              {subject.percent}%
-            </span>
-          </span>
+          <ChevronRight
+            aria-hidden
+            size={18}
+            className="mt-0.5 shrink-0 text-[var(--ov-muted)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+          />
+        </span>
+        <span className="mt-1.5 block text-xs text-[var(--ov-muted)]">
+          Teacher: <span className="font-semibold text-[var(--ov-fg)]">{subject.teacher}</span>
         </span>
 
-        <span className="mt-3 block text-sm text-[var(--sign-muted)]">
-          <span className="font-bold text-[var(--sign-fg)]">Next:</span>{" "}
+        <span className="mt-3 block text-sm text-[var(--ov-muted)]">
+          <span className="font-bold text-[var(--ov-fg)]">Next:</span>{" "}
           {subject.next ?? "No remaining lessons this term"}
         </span>
 
-        <span
-          className="mt-3 block h-1.5 w-full bg-[var(--sign-ground)]"
-          role="progressbar"
-          aria-label={`Term progress ${subject.percent}% (${status})`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={subject.percent}
-        >
-          <span
-            className="block h-full bg-[var(--sign-fg)] transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${subject.percent}%` }}
-          />
-        </span>
-      </span>
+        {subject.examReadiness && (
+          <span className="mt-1.5 block text-xs font-semibold text-[var(--ov-tint-fg)]">
+            {`Exam: finish ${
+              subject.examReadiness.required - subject.examReadiness.completed === 1
+                ? "1 more required lesson or activity"
+                : `${subject.examReadiness.required - subject.examReadiness.completed} more required lessons or activities`
+            } (${subject.examReadiness.completed} of ${subject.examReadiness.required} done)`}
+          </span>
+        )}
 
-      <span className="flex shrink-0 items-center pr-3 text-[var(--sign-muted)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0">
-        <ChevronRight aria-hidden size={20} />
+        <span className="mt-auto flex items-center gap-3 pt-4">
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span
+              className="block h-2 w-full rounded-full bg-[var(--ov-line)]"
+              role="progressbar"
+              aria-label={`Completed this term ${subject.percent}% (${status})`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={subject.percent}
+            >
+              <span
+                className={`block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${grade.progressClass}`}
+                style={{ width: `${subject.percent}%` }}
+              />
+            </span>
+            <span className="text-xs font-semibold text-[var(--ov-muted)]">Completed this term</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className="block text-lg font-extrabold leading-none tabular-nums">
+              {subject.percent}%
+            </span>
+            <span className="mt-1 block text-xs font-bold text-[var(--ov-muted)]">
+              {status}
+            </span>
+          </span>
+        </span>
       </span>
     </Link>
   );
