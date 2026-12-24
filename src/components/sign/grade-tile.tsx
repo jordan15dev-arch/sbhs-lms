@@ -31,7 +31,9 @@ export function SignGradeTile({
         className,
       )}
     >
-      <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+      {/* No opacity dim: white at 80% on GRADE_7 green is 3.81:1 (axe
+          color-contrast failure); full tile text colour passes 4.5:1. */}
+      <span className="text-xs font-extrabold uppercase tracking-wide">
         Grade
       </span>
       <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">

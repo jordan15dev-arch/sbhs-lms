@@ -265,7 +265,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
                   aria-hidden
                   className={`flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:w-20 ${gradeColor(section.gradeLevel.code).tileClass}`}
                 >
-                  <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">Grade</span>
+                  <span className="text-xs font-extrabold uppercase tracking-wide">Grade</span>
                   <span className="text-3xl font-black leading-none">
                     {section.gradeLevel.code.replace(/^GRADE_/, "")}
                   </span>

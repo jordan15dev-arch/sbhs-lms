@@ -53,9 +53,12 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     // Day-planner: Summary region holds the three stats; the due pill is
     // independent and rendered only when there is something due.
     const summary = studentPage.getByRole("region", { name: "Summary" });
-    await expect(summary.getByText("Subjects enrolled")).toBeVisible();
-    await expect(summary.getByText("Lessons completed")).toBeVisible();
-    await expect(summary.getByText("Average progress")).toBeVisible();
+    // Exact text: the canon phone stat strip repeats these labels inside
+    // one sentence (PR #6), so substring locators strict-match both.
+    await expect(summary.getByText("Subjects enrolled", { exact: true })).toBeVisible();
+    // PR #6 expanded the other two stat labels.
+    await expect(summary.getByText("Lessons completed (all terms)", { exact: true })).toBeVisible();
+    await expect(summary.getByText("Average completion across subjects this term", { exact: true })).toBeVisible();
 
     // Exactly one continue state present: Resume link, caught-up panel, or no subjects.
     // (Seed-dependent branch: with the current Phase5 seed this exercises the
@@ -102,7 +105,9 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     // EmptyTitle renders a div (existing primitive pattern), so assert by text.
     await studentPage.goto("/student?q=zzz-no-match");
     await expect(studentPage.getByText(/No subjects match/).first()).toBeVisible();
-    await expect(studentPage.getByRole("link", { name: /Clear search/ }).first()).toBeVisible();
+    // PR #6: SubjectExplorer's clear controls are buttons (instant
+    // client filtering), not links.
+    await expect(studentPage.getByRole("button", { name: /Clear search/ }).first()).toBeVisible();
     await studentPage.goto("/student");
 
     await studentPage.screenshot({
@@ -121,8 +126,9 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     await expect(
       studentPage.getByRole("button", { name: /toggle sidebar/i }),
     ).toHaveCount(0);
-    await expect(studentPage.getByRole("link", { name: "Deadlines" })).toBeVisible();
-    await expect(studentPage.getByLabel("Search enrolled subjects")).toBeVisible();
+    // Exact: PR #6's DuePanel also links "View all deadlines" on this page.
+    await expect(studentPage.getByRole("link", { name: "Deadlines", exact: true })).toBeVisible();
+    await expect(studentPage.getByLabel("Search your enrolled subjects")).toBeVisible();
     await studentPage.waitForLoadState("networkidle").catch(() => undefined);
     await studentPage.screenshot({
       path: path.join(shotDir, "shell-student-mobile.png"),
@@ -134,22 +140,25 @@ test("visual compare: student shell and admin dark mode", async ({ page, browser
     // student sign-bar shell and the Student account label, Back link gone.
     await studentPage.setViewportSize({ width: 1280, height: 800 });
     await expect(
-      studentPage.getByRole("banner").getByLabel("Search enrolled subjects"),
+      studentPage.getByRole("banner").getByLabel("Search your enrolled subjects"),
     ).toHaveCount(0);
     await studentPage.getByRole("button", { name: /account menu/ }).click();
     await expect(studentPage.getByRole("menuitem", { name: "Settings" })).toBeVisible();
     await expect(studentPage.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     await studentPage.getByRole("menuitem", { name: "Settings" }).click();
     await expect(studentPage.getByRole("heading", { name: "Settings" })).toBeVisible();
+    // PR #6 renamed the student nav item "Subjects" -> "Browse subjects";
+    // the workspace footer carries the same label, so pin exact + first.
     await expect(
-      studentPage.getByRole("link", { name: "Subjects" }),
+      studentPage.getByRole("link", { name: "Browse subjects", exact: true }).first(),
     ).toBeVisible();
-    // Scoped to the banner: the account menu's portal label renders the
-    // same exact "Student" text, so an unscoped getByText strict-matches
-    // two elements (reproduced 2026-12-16).
+    // Canon shell (PR #6): the role label lives in the account-menu
+    // button (rail footer on desktop; the mobile banner header is
+    // lg:hidden at this width), so assert on the button's text instead
+    // of a banner-scoped exact "Student" span.
     await expect(
-      studentPage.getByRole("banner").getByText("Student", { exact: true }),
-    ).toBeVisible();
+      studentPage.getByRole("button", { name: /account menu/ }).first(),
+    ).toContainText("Student");
     await expect(
       studentPage.getByRole("link", { name: "Back to your student overview" }),
     ).toHaveCount(0);
