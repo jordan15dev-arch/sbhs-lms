@@ -13,6 +13,8 @@
  * current destination) without forking the primitive.
  */
 
+import { gradeThemeTokensClass } from "@/components/dashboard/grade-color";
+
 export const signTokensClass =
   "[--sign-yellow:#FFCC00] [--sign-black:#0B0B0B] [--sign-paper:#FFFFFF] [--sign-fg:#141414] [--sign-ground:#EDEDE8] [--sign-card:#FFFFFF] [--sign-muted:#5F5F58] [--sign-focus:#0B0B0B] [--sign-panel:#0B0B0B] [--sign-line:#0B0B0B] dark:[--sign-fg:#F5F2E8] dark:[--sign-ground:#121212] dark:[--sign-card:#1E1E1E] dark:[--sign-muted:#A8A29E] dark:[--sign-focus:#FFCC00] dark:[--sign-panel:#2B2B27] dark:[--sign-line:#7A7668]";
 
@@ -67,8 +69,22 @@ export const signTextareaClass =
  * Canon student-world classes (2026-12-23 overhaul): the standard LMS
  * vocabulary in the student's grade-themed `--ov-*` tokens. Consumed by
  * every student learning surface; the sign classes above remain for
- * legacy student bodies (Settings) and Teacher sign surfaces.
+ * legacy student bodies (Settings) and Teacher sign surfaces. The
+ * Teacher workspace migrates to this canon vocabulary in phases
+ * (owner-approved 2026-12-24; see the teacher surface brief).
  */
+
+/**
+ * Canon sidebar class for the DashboardShell `canon` variant (Teacher
+ * parity, 2026-12-24): remaps the Sidebar primitive's `--sidebar-*`
+ * tokens onto the neutral canon theme (Grade 10 blue default — a
+ * teacher has no single theme grade; subject contexts re-declare
+ * their own grade theme in later phases). Self-contained for portal
+ * surfaces (mobile sheet) like `signSidebarClass`. The legacy
+ * `--sign-*` declarations that bridged the migration were removed
+ * once the Teacher sign-token grep reached zero (2026-12-24).
+ */
+export const canonSidebarClass = `${studentOverhaulBaseTokensClass} ${gradeThemeTokensClass(null)} [--sidebar:var(--ov-card)] [--sidebar-foreground:var(--ov-fg)] [--sidebar-primary:var(--ov-accent)] [--sidebar-primary-foreground:var(--ov-accent-fg)] [--sidebar-accent:var(--ov-tint)] [--sidebar-accent-foreground:var(--ov-tint-fg)] [--sidebar-border:var(--ov-line)] [--sidebar-ring:var(--ov-focus)]`;
 
 /** Canon panel section: 14px card on the `--ov-line` border. */
 export const canonPanelClass =

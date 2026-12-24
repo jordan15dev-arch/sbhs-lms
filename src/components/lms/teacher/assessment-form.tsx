@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 
 import { DateTimeInput } from "@/components/lms/date-time-input";
-import { signInputClass, signPrimaryButtonClass, signTextareaClass } from "@/components/sign/sign-classes";
+import { canonInputClass, canonPrimaryButtonClass, canonTextareaClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,7 +95,7 @@ export function AssessmentForm({
           <Input
             id={`assessment-title-${assessmentId ?? "new"}`}
             name="title"
-            className={signInputClass}
+            className={canonInputClass}
             defaultValue={defaults?.title ?? ""}
             required
           />
@@ -106,14 +106,14 @@ export function AssessmentForm({
             Type
           </Label>
           {isTerm ? (
-            <Input id={`assessment-type-${assessmentId ?? "new"}`} value="Exam" readOnly disabled className={signInputClass} />
+            <Input id={`assessment-type-${assessmentId ?? "new"}`} value="Exam" readOnly disabled className={canonInputClass} />
           ) : (
             <select
               id={`assessment-type-${assessmentId ?? "new"}`}
               name="type"
               defaultValue={type}
               disabled={locked}
-              className="h-11 w-full min-w-0 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 text-sm text-[var(--sign-fg)] outline-none focus-visible:border-[var(--sign-focus)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+              className={`${canonInputClass} w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {SCOPE_TYPE_OPTIONS.map((option) => (
                 <option key={option} value={option}>
@@ -133,7 +133,7 @@ export function AssessmentForm({
         <Textarea
           id={`assessment-instructions-${assessmentId ?? "new"}`}
           name="instructions"
-          className={signTextareaClass}
+          className={canonTextareaClass}
           defaultValue={defaults?.instructions ?? ""}
           rows={4}
         />
@@ -147,7 +147,7 @@ export function AssessmentForm({
           <DateTimeInput
             id={`assessment-due-${assessmentId ?? "new"}`}
             name="dueAt"
-            className={signInputClass}
+            className={canonInputClass}
             value={defaults?.dueAt ?? null}
           />
         </div>
@@ -159,7 +159,7 @@ export function AssessmentForm({
           <Input
             id={`assessment-max-${assessmentId ?? "new"}`}
             name="maxScore"
-            className={signInputClass}
+            className={canonInputClass}
             type="number"
             min={0.01}
             step={0.01}
@@ -177,10 +177,10 @@ export function AssessmentForm({
         <DateTimeInput
           id={`assessment-accept-${assessmentId ?? "new"}`}
           name="acceptUntil"
-          className={signInputClass}
+          className={canonInputClass}
           value={defaults?.acceptUntil ?? null}
         />
-        <p className="text-xs text-[var(--sign-muted)]">
+        <p className="text-xs text-[var(--ov-muted)]">
           Leave blank to keep accepting late work until the term is finalized.
           Set it equal to the due date for a strict deadline, or later for a
           grace period.
@@ -188,7 +188,7 @@ export function AssessmentForm({
       </div>
 
       {locked ? (
-        <p className="text-xs text-[var(--sign-muted)]">
+        <p className="text-xs text-[var(--ov-muted)]">
           Type and max score are locked because submissions already exist.
         </p>
       ) : null}
@@ -197,7 +197,7 @@ export function AssessmentForm({
         <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className={`${signPrimaryButtonClass} w-full sm:w-auto`}>
+      <Button type="submit" disabled={pending} className={`${canonPrimaryButtonClass} w-full sm:w-auto`}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

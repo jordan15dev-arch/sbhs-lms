@@ -6,14 +6,15 @@ import { AttachmentManager } from "@/components/lms/teacher/attachment-manager";
 import { attachmentsEnabled } from "@/lib/lms/attachment-provider";
 import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
 import { SubmissionsTable } from "@/components/lms/teacher/submissions-table";
-import { SignGradeTile } from "@/components/sign/grade-tile";
+import { gradeThemeTokensClass } from "@/components/dashboard/grade-color";
+import { GradeBand } from "@/components/lms/student/grade-band";
 import {
-  signChipOutlineClass,
-  signChipSolidClass,
-  signLinkClass,
-  signPanelClass,
-  signSectionDescClass,
-  signSectionTitleClass,
+  canonChipOutlineClass,
+  canonChipSolidClass,
+  canonLinkClass,
+  canonPanelClass,
+  canonSectionDescClass,
+  canonSectionTitleClass,
 } from "@/components/sign/sign-classes";
 import { hasAnyRole } from "@/lib/roles";
 import { allowsDemoDownloads, requireSubjectManager } from "@/lib/lms/access";
@@ -70,26 +71,32 @@ export default async function TeacherAssessmentPage({
   ];
 
   return (
-    <main id="main-content" className="flex flex-col gap-5">
+    <main
+      id="main-content"
+      className={`flex flex-col gap-5 ${gradeThemeTokensClass(data.subject.gradeLevel)}`}
+    >
       <header className="flex flex-col gap-4">
-        <div className="flex items-start gap-4">
-          <SignGradeTile gradeLevel={data.subject.gradeLevel} />
-          <div className="min-w-0">
+        <section className="overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
+          <GradeBand
+            gradeLevel={data.subject.gradeLevel}
+            label={`${gradeLevelLabel(data.subject.gradeLevel)} · ${termLabel(data.term)}`}
+          />
+          <div className="flex flex-col gap-2 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+              <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
                 {assessment.title}
               </h1>
-              <span className={signChipOutlineClass}>
+              <span className={canonChipOutlineClass}>
                 {assessmentTypeLabel(assessment.type)}
               </span>
-              <span className={signChipOutlineClass}>
+              <span className={canonChipOutlineClass}>
                 {assessmentScopeLabel(assessment.scope)}
               </span>
-              {finalized ? <span className={signChipSolidClass}>finalized</span> : null}
+              {finalized ? <span className={canonChipSolidClass}>finalized</span> : null}
             </div>
-            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
+            <p className="text-sm text-[var(--ov-muted)]">
               <Link
-                className={signLinkClass}
+                className={canonLinkClass}
                 href={`/teacher/subjects/${data.subject.id}/terms/${data.term}`}
               >
                 {data.subject.title} · {gradeLevelLabel(data.subject.gradeLevel)} ·{" "}
@@ -99,7 +106,7 @@ export default async function TeacherAssessmentPage({
                 <>
                   {" · "}
                   <Link
-                    className={signLinkClass}
+                    className={canonLinkClass}
                     href={`/teacher/modules/${assessment.module.id}`}
                   >
                     {assessment.module.title}
@@ -109,14 +116,14 @@ export default async function TeacherAssessmentPage({
               {assessment.lesson ? <> · {assessment.lesson.title}</> : null}
             </p>
           </div>
-        </div>
+        </section>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className={signPanelClass} aria-label="Details">
+        <section className={canonPanelClass} aria-label="Details">
           <div className="flex flex-col gap-1.5">
-            <h2 className={signSectionTitleClass}>Details</h2>
-            <p className={signSectionDescClass}>
+            <h2 className={canonSectionTitleClass}>Details</h2>
+            <p className={canonSectionDescClass}>
               Due {formatDateTime(assessment.dueAt)}
               {assessment.acceptUntil
                 ? ` · accepting until ${formatDateTime(assessment.acceptUntil)}`
@@ -146,7 +153,7 @@ export default async function TeacherAssessmentPage({
               submitLabel="Save assessment"
             />
           ) : (
-            <p className="text-sm text-[var(--sign-muted)]">
+            <p className="text-sm text-[var(--ov-muted)]">
               {finalized
                 ? "This term is finalized; the assessment is read-only."
                 : "This assessment is read-only in Academic Oversight."}
@@ -156,14 +163,17 @@ export default async function TeacherAssessmentPage({
 
         <section
           aria-label="Overview"
-          className="grid grid-cols-2 gap-4 self-start bg-[var(--sign-panel)] px-5 py-4 text-[var(--sign-paper)] sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-3 self-start sm:grid-cols-4 sm:gap-4 lg:grid-cols-2 xl:grid-cols-4"
         >
           {overviewStats.map((stat) => (
-            <div key={stat.label} className="min-w-0">
-              <p className="text-2xl font-extrabold tabular-nums [font-family:var(--font-display)] sm:text-3xl">
+            <div
+              key={stat.label}
+              className="min-w-0 rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] p-3.5 sm:p-4"
+            >
+              <p className="text-2xl font-extrabold tabular-nums text-[var(--ov-accent-text)] sm:text-3xl">
                 {stat.value}
               </p>
-              <p className="mt-1 text-xs font-bold uppercase tracking-wide text-[var(--sign-paper)]/70">
+              <p className="mt-1.5 text-xs font-semibold text-[var(--ov-muted)]">
                 {stat.label}
               </p>
             </div>
@@ -171,10 +181,10 @@ export default async function TeacherAssessmentPage({
         </section>
       </div>
 
-      <section className={signPanelClass} aria-label="Attachments">
+      <section className={canonPanelClass} aria-label="Attachments">
         <div className="flex flex-col gap-1.5">
-          <h2 className={signSectionTitleClass}>Attachments</h2>
-          <p className={signSectionDescClass}>
+          <h2 className={canonSectionTitleClass}>Attachments</h2>
+          <p className={canonSectionDescClass}>
             Reference files for these instructions, downloadable by students
             after a malware scan.
           </p>
@@ -187,10 +197,10 @@ export default async function TeacherAssessmentPage({
         />
       </section>
 
-      <section className={signPanelClass} aria-label="Submissions">
+      <section className={canonPanelClass} aria-label="Submissions">
         <div className="flex flex-col gap-1.5">
-          <h2 className={signSectionTitleClass}>Submissions</h2>
-          <p className={signSectionDescClass}>
+          <h2 className={canonSectionTitleClass}>Submissions</h2>
+          <p className={canonSectionDescClass}>
             {isAdminViewer
               ? "Grades recorded by the assigned teacher."
               : "Grade and re-grade until the term is finalized."}

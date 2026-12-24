@@ -101,7 +101,7 @@ export default async function SettingsPage({
         </StudentShell>
       ) : (
         <DashboardShell
-          variant={role === "teacher" ? "sign" : "default"}
+          variant={role === "teacher" ? "canon" : "default"}
           brandHref={role === "teacher" ? "/teacher" : role === "admin" ? "/admin" : "/student"}
           navGroups={navGroups}
           workspaceLinks={workspaceLinksForRoles(roles)}

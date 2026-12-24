@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { signInputClass, signPrimaryButtonClass } from "@/components/sign/sign-classes";
+import { canonInputClass, canonPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,7 +37,7 @@ export function ModuleForm({
       <Input
         id={`module-title-${moduleId ?? "new"}`}
         name="title"
-        className={signInputClass}
+        className={canonInputClass}
         defaultValue={defaultTitle}
         required
       />
@@ -46,7 +46,7 @@ export function ModuleForm({
         <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className={signPrimaryButtonClass}>
+      <Button type="submit" disabled={pending} className={canonPrimaryButtonClass}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

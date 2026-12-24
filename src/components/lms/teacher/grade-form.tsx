@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { signInputClass, signPrimaryButtonClass, signTextareaClass } from "@/components/sign/sign-classes";
+import { canonInputClass, canonPrimaryButtonClass, canonTextareaClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,7 +38,7 @@ export function GradeForm({
         min={0}
         max={maxScore}
         step={0.01}
-        className={signInputClass}
+        className={canonInputClass}
         defaultValue={score ?? ""}
         required
       />
@@ -47,7 +47,7 @@ export function GradeForm({
       <Textarea
         id={`feedback-${submissionId}`}
         name="feedback"
-        className={signTextareaClass}
+        className={canonTextareaClass}
         defaultValue={feedback ?? ""}
         rows={2}
       />
@@ -56,7 +56,7 @@ export function GradeForm({
         <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className={`${signPrimaryButtonClass} w-full`}>
+      <Button type="submit" disabled={pending} className={`${canonPrimaryButtonClass} w-full`}>
         {pending ? "Saving…" : "Save grade"}
       </Button>
     </form>

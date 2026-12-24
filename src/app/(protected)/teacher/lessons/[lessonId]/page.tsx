@@ -6,14 +6,15 @@ import { AttachmentManager } from "@/components/lms/teacher/attachment-manager";
 import { attachmentsEnabled } from "@/lib/lms/attachment-provider";
 import { AssessmentForm } from "@/components/lms/teacher/assessment-form";
 import { LessonForm } from "@/components/lms/teacher/lesson-form";
-import { SignGradeTile } from "@/components/sign/grade-tile";
+import { gradeThemeTokensClass } from "@/components/dashboard/grade-color";
+import { GradeBand } from "@/components/lms/student/grade-band";
 import {
-  signChipOutlineClass,
-  signChipSolidClass,
-  signLinkClass,
-  signPanelClass,
-  signSectionDescClass,
-  signSectionTitleClass,
+  canonChipOutlineClass,
+  canonChipSolidClass,
+  canonLinkClass,
+  canonPanelClass,
+  canonSectionDescClass,
+  canonSectionTitleClass,
 } from "@/components/sign/sign-classes";
 import { hasAnyRole } from "@/lib/roles";
 import { allowsDemoDownloads, requireSubjectManager } from "@/lib/lms/access";
@@ -58,33 +59,39 @@ export default async function TeacherLessonPage({
   const readOnly = finalized || isAdminViewer;
 
   return (
-    <main id="main-content" className="flex flex-col gap-5">
+    <main
+      id="main-content"
+      className={`flex flex-col gap-5 ${gradeThemeTokensClass(data.subject.gradeLevel)}`}
+    >
       <header className="flex flex-col gap-4">
-        <div className="flex items-start gap-4">
-          <SignGradeTile gradeLevel={data.subject.gradeLevel} />
-          <div className="min-w-0">
+        <section className="overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
+          <GradeBand
+            gradeLevel={data.subject.gradeLevel}
+            label={`${gradeLevelLabel(data.subject.gradeLevel)} · ${termLabel(module.term)}`}
+          />
+          <div className="flex flex-col gap-2 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+              <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
                 {lesson.title}
               </h1>
-              <span className={signChipOutlineClass}>{termLabel(module.term)}</span>
-              {finalized ? <span className={signChipSolidClass}>finalized</span> : null}
+              <span className={canonChipOutlineClass}>{termLabel(module.term)}</span>
+              {finalized ? <span className={canonChipSolidClass}>finalized</span> : null}
             </div>
-            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
-              <Link className={signLinkClass} href={`/teacher/modules/${module.id}`}>
+            <p className="text-sm text-[var(--ov-muted)]">
+              <Link className={canonLinkClass} href={`/teacher/modules/${module.id}`}>
                 {data.subject.title} · {gradeLevelLabel(data.subject.gradeLevel)} ·{" "}
                 {module.title}
               </Link>
             </p>
           </div>
-        </div>
+        </section>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className={signPanelClass} aria-label="Lesson details">
+        <section className={canonPanelClass} aria-label="Lesson details">
           <div className="flex flex-col gap-1.5">
-            <h2 className={signSectionTitleClass}>Lesson details</h2>
-            <p className={signSectionDescClass}>
+            <h2 className={canonSectionTitleClass}>Lesson details</h2>
+            <p className={canonSectionDescClass}>
               Content is Markdown and renders for students.
             </p>
           </div>
@@ -103,10 +110,10 @@ export default async function TeacherLessonPage({
           )}
         </section>
 
-        <section className={signPanelClass} aria-label="Add a lesson assessment">
+        <section className={canonPanelClass} aria-label="Add a lesson assessment">
           <div className="flex flex-col gap-1.5">
-            <h2 className={signSectionTitleClass}>Add a lesson assessment</h2>
-            <p className={signSectionDescClass}>
+            <h2 className={canonSectionTitleClass}>Add a lesson assessment</h2>
+            <p className={canonSectionDescClass}>
               Activities, quizzes and assignments attached to this lesson.
             </p>
           </div>
@@ -122,7 +129,7 @@ export default async function TeacherLessonPage({
               submitLabel="Create assessment"
             />
           ) : (
-            <p className="text-sm text-[var(--sign-muted)]">
+            <p className="text-sm text-[var(--ov-muted)]">
               {finalized
                 ? "This term is finalized; no new assessments can be added."
                 : "Assessments are created by the assigned teacher."}
@@ -131,10 +138,10 @@ export default async function TeacherLessonPage({
         </section>
       </div>
 
-      <section className={signPanelClass} aria-label="Attachments">
+      <section className={canonPanelClass} aria-label="Attachments">
         <div className="flex flex-col gap-1.5">
-          <h2 className={signSectionTitleClass}>Attachments</h2>
-          <p className={signSectionDescClass}>
+          <h2 className={canonSectionTitleClass}>Attachments</h2>
+          <p className={canonSectionDescClass}>
             Files students can download with this lesson, after a malware scan.
           </p>
         </div>
@@ -146,37 +153,37 @@ export default async function TeacherLessonPage({
         />
       </section>
 
-      <section className={signPanelClass} aria-label="Lesson assessments">
+      <section className={canonPanelClass} aria-label="Lesson assessments">
         <div className="flex flex-col gap-1.5">
-          <h2 className={signSectionTitleClass}>Lesson assessments</h2>
-          <p className={signSectionDescClass}>
+          <h2 className={canonSectionTitleClass}>Lesson assessments</h2>
+          <p className={canonSectionDescClass}>
             {data.assessments.length} assessment
             {data.assessments.length === 1 ? "" : "s"}
           </p>
         </div>
         {data.assessments.length === 0 ? (
-          <p className="text-sm text-[var(--sign-muted)]">No lesson assessments yet.</p>
+          <p className="text-sm text-[var(--ov-muted)]">No lesson assessments yet.</p>
         ) : (
           <ul className="flex flex-col">
             {data.assessments.map((assessment) => (
               <li
                 key={assessment.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sign-line)] py-2.5 text-sm first:pt-0 last:border-b-0 last:pb-0"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ov-line)] py-2.5 text-sm first:pt-0 last:border-b-0 last:pb-0"
               >
                 <div className="flex flex-col">
                   <Link
-                    className={signLinkClass}
+                    className={canonLinkClass}
                     href={`/teacher/assessments/${assessment.id}`}
                   >
                     {assessment.title}
                   </Link>
-                  <span className="text-xs text-[var(--sign-muted)]">
+                  <span className="text-xs text-[var(--ov-muted)]">
                     {assessmentTypeLabel(assessment.type)} ·{" "}
                     {assessment.maxScore} points · due{" "}
                     {formatDateTime(assessment.dueAt)}
                   </span>
                 </div>
-                <span className={signChipOutlineClass}>
+                <span className={canonChipOutlineClass}>
                   {assessment.pendingCount} pending
                 </span>
               </li>

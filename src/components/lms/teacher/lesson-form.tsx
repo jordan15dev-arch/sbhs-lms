@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { signInputClass, signPrimaryButtonClass, signTextareaClass } from "@/components/sign/sign-classes";
+import { canonInputClass, canonPrimaryButtonClass, canonTextareaClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,7 +37,7 @@ export function LessonForm({
       <Input
         id={`lesson-title-${lessonId ?? "new"}`}
         name="title"
-        className={signInputClass}
+        className={canonInputClass}
         defaultValue={defaultTitle}
         required
       />
@@ -48,7 +48,7 @@ export function LessonForm({
       <Textarea
         id={`lesson-content-${lessonId ?? "new"}`}
         name="content"
-        className={signTextareaClass}
+        className={canonTextareaClass}
         defaultValue={defaultContent}
         rows={8}
       />
@@ -57,7 +57,7 @@ export function LessonForm({
         <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className={signPrimaryButtonClass}>
+      <Button type="submit" disabled={pending} className={canonPrimaryButtonClass}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

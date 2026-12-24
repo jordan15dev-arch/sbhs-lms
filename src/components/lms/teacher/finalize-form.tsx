@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { signPrimaryButtonClass } from "@/components/sign/sign-classes";
+import { canonPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,7 +31,7 @@ export function FinalizeForm({
 
   if (finalized) {
     return (
-      <p className="text-sm text-[var(--sign-muted)]">
+      <p className="text-sm text-[var(--ov-muted)]">
         This term is finalized and read-only.
       </p>
     );
@@ -86,7 +86,7 @@ export function FinalizeForm({
 
       <Button
         type="submit"
-        className={signPrimaryButtonClass}
+        className={canonPrimaryButtonClass}
         disabled={
           pending || pendingGrading > 0 || missingCategories.length > 0
         }

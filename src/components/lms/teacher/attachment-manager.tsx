@@ -10,7 +10,7 @@ import {
 } from "@/lib/lms/attachment-actions";
 import { OK } from "@/lib/lms/action-result";
 import type { AttachmentView } from "@/lib/lms/attachment-queries";
-import { signLinkClass } from "@/components/sign/sign-classes";
+import { canonLinkClass, canonPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 
 const ACCEPTED = ".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.webp";
@@ -39,7 +39,7 @@ function DeleteAttachmentForm({ attachmentId, fileName }: { attachmentId: string
           variant="ghost"
           size="sm"
           disabled={pending}
-          className="min-h-11 text-[var(--sign-fg)] hover:bg-[var(--sign-ground)]"
+          className="min-h-11 rounded-[10px] text-[var(--ov-fg)] hover:bg-[var(--ov-tint)]"
           aria-label={`Remove ${fileName}`}
         >
           <Trash2 size={16} aria-hidden /> Remove
@@ -195,7 +195,7 @@ export function AttachmentManager({
   return (
     <div className="flex flex-col gap-4">
       {attachments.length === 0 && uploads.length === 0 ? (
-        <p className="text-sm text-[var(--sign-muted)]">
+        <p className="text-sm text-[var(--ov-muted)]">
           No attachments yet.{canMutate ? " Upload learning materials or reference files for students." : ""}
         </p>
       ) : (
@@ -203,17 +203,17 @@ export function AttachmentManager({
           {attachments.map((a) => (
             <li
               key={a.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sign-line)] py-3 text-sm first:pt-0 last:border-b-0 last:pb-0"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ov-line)] py-3 text-sm first:pt-0 last:border-b-0 last:pb-0"
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 {a.mimeType.startsWith("image/") ? (
-                  <ImageIcon size={18} aria-hidden className="shrink-0 text-[var(--sign-muted)]" />
+                  <ImageIcon size={18} aria-hidden className="shrink-0 text-[var(--ov-muted)]" />
                 ) : (
-                  <FileText size={18} aria-hidden className="shrink-0 text-[var(--sign-muted)]" />
+                  <FileText size={18} aria-hidden className="shrink-0 text-[var(--ov-muted)]" />
                 )}
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{a.fileName}</span>
-                  <span className="block text-xs tabular-nums text-[var(--sign-muted)]">
+                  <span className="block text-xs tabular-nums text-[var(--ov-muted)]">
                     {formatBytes(a.sizeBytes)}
                     {a.scanStatus === "PENDING" ? " · Awaiting scan" : ""}
                     {a.scanStatus === "UNSCANNED" ? " · Not scanned for malware" : ""}
@@ -224,7 +224,7 @@ export function AttachmentManager({
               <span className="flex shrink-0 items-center gap-2">
                 {a.downloadUrl ? (
                   <a
-                    className={signLinkClass}
+                    className={canonLinkClass}
                     href={a.downloadUrl}
                     target="_blank"
                     rel="noreferrer"
@@ -241,14 +241,14 @@ export function AttachmentManager({
           {uploads.map((u) => (
             <li
               key={u.name}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sign-line)] py-3 text-sm last:border-b-0"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ov-line)] py-3 text-sm last:border-b-0"
               aria-live="polite"
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <Loader2 size={18} aria-hidden className="shrink-0 animate-spin" />
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{u.name}</span>
-                  <span className="block text-xs text-[var(--sign-muted)]">
+                  <span className="block text-xs text-[var(--ov-muted)]">
                     {u.phase === "error"
                       ? (u.error ?? "Upload failed.")
                       : u.phase === "registering"
@@ -258,7 +258,7 @@ export function AttachmentManager({
                 </span>
               </span>
               <span
-                className="h-1.5 w-32 bg-[var(--sign-ground)]"
+                className="h-2 w-32 rounded-full bg-[var(--ov-line)]"
                 role="progressbar"
                 aria-label={`Upload progress for ${u.name}`}
                 aria-valuemin={0}
@@ -266,7 +266,7 @@ export function AttachmentManager({
                 aria-valuenow={u.phase === "error" ? 0 : u.progress}
               >
                 <span
-                  className="block h-full bg-[var(--sign-fg)]"
+                  className="block h-full rounded-full bg-[var(--ov-accent-text)]"
                   style={{ width: `${u.phase === "error" ? 0 : u.progress}%` }}
                 />
               </span>
@@ -288,12 +288,12 @@ export function AttachmentManager({
           />
           <Button
             type="button"
-            className="min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85"
+            className={canonPrimaryButtonClass}
             onClick={() => inputRef.current?.click()}
           >
             <Upload size={16} aria-hidden /> Upload files
           </Button>
-          <p className="mt-2 text-xs text-[var(--sign-muted)]">
+          <p className="mt-2 text-xs text-[var(--ov-muted)]">
             PDF, DOCX, PPTX, XLSX, PNG, JPEG, or WebP · up to 10 MB each · files are
             scanned before students can download them.
           </p>

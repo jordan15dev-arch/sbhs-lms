@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { signInputClass, signPrimaryButtonClass } from "@/components/sign/sign-classes";
+import { canonInputClass, canonPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,7 +47,7 @@ export function WeightsForm({
               id={`weight-${field.name}`}
               name={field.name}
               type="number"
-              className={signInputClass}
+              className={canonInputClass}
               min={0}
               step={1}
               value={values[field.key]}
@@ -66,7 +66,7 @@ export function WeightsForm({
       <p
         className={
           sum === 100
-            ? "text-xs text-[var(--sign-muted)]"
+            ? "text-xs text-[var(--ov-muted)]"
             : "text-xs font-bold text-destructive"
         }
       >
@@ -77,7 +77,7 @@ export function WeightsForm({
         <p className="text-xs font-bold text-destructive">{state.error}</p>
       ) : null}
 
-      <Button type="submit" disabled={disabled || pending} className={signPrimaryButtonClass}>
+      <Button type="submit" disabled={disabled || pending} className={canonPrimaryButtonClass}>
         {pending ? "Saving…" : "Save weights"}
       </Button>
     </form>

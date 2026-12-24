@@ -23,7 +23,7 @@ export function SubmissionsTable({
 }) {
   if (submissions.length === 0) {
     return (
-      <p className="text-sm text-[var(--sign-muted)]">
+      <p className="text-sm text-[var(--ov-muted)]">
         No submissions yet. Students appear here once they save or submit work.
       </p>
     );
@@ -32,7 +32,7 @@ export function SubmissionsTable({
   return (
     <Table className="text-sm">
       <TableHeader>
-        <TableRow className="bg-[var(--sign-ground)] hover:bg-[var(--sign-ground)]">
+        <TableRow className="bg-[var(--ov-tint)] text-[var(--ov-tint-fg)] hover:bg-[var(--ov-tint)]">
           <TableHead className="h-11 px-3 font-bold">Student</TableHead>
           <TableHead className="h-11 px-3 font-bold">Status</TableHead>
           <TableHead className="h-11 px-3 font-bold">Submitted</TableHead>
@@ -46,7 +46,7 @@ export function SubmissionsTable({
           <TableRow key={submission.id}>
             <TableCell className="px-3 py-2.5">
               <div className="font-bold">{submission.studentName}</div>
-              <div className="text-xs text-[var(--sign-muted)]">
+              <div className="text-xs text-[var(--ov-muted)]">
                 {submission.studentEmail}
               </div>
             </TableCell>
@@ -64,7 +64,7 @@ export function SubmissionsTable({
               ) : null}
               {submission.linkUrl ? (
                 <a
-                  className="inline-block max-w-full font-bold break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
+                  className="inline-block max-w-full font-bold break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
                   href={submission.linkUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -93,7 +93,7 @@ export function SubmissionsTable({
                   "—"
                 )
               ) : submission.status === "IN_PROGRESS" ? (
-                <span className="text-xs text-[var(--sign-muted)]">Draft</span>
+                <span className="text-xs text-[var(--ov-muted)]">Draft</span>
               ) : (
                 <div className="min-w-48">
                   <GradeForm
