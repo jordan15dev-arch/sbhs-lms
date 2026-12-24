@@ -10,7 +10,9 @@ import { listGradeLevels } from "@/lib/lms/section-queries";
 import { gradeColor } from "@/components/dashboard/grade-color";
 
 import { effectiveRole } from "@/components/layouts/workspace-config";
-import { signTokensClass } from "@/components/sign/sign-classes";
+import { gradeThemeTokensClass } from "@/components/dashboard/grade-color";
+import { GradeBand } from "@/components/lms/student/grade-band";
+import { studentOverhaulBaseTokensClass } from "@/components/sign/sign-classes";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { prisma } from "@/server/db/prisma";
 import { parseRoles } from "@/lib/roles";
@@ -22,7 +24,7 @@ export const metadata = { title: "Browse Subjects" };
 // static shell — let it block and render per request instead.
 export const instant = false;
 
-/** Enrollment status as a sign chip (text always carries the state). */
+/** Enrollment status as a canon chip (text always carries the state). */
 function StatusChip({ kind }: { kind: "enrolled" | "awaiting" | "rejected" | "revoked" }) {
   const labels = {
     enrolled: "Enrolled",
@@ -31,15 +33,15 @@ function StatusChip({ kind }: { kind: "enrolled" | "awaiting" | "rejected" | "re
     revoked: "Access ended",
   } as const;
   const styles = {
-    enrolled: "bg-[var(--sign-panel)] text-[var(--sign-paper)]",
-    awaiting: "border-2 border-[var(--sign-line)] text-[var(--sign-fg)]",
-    revoked: "border-2 border-[var(--sign-line)] text-[var(--sign-muted)]",
+    enrolled: "bg-[var(--ov-accent)] text-[var(--ov-accent-fg)]",
+    awaiting: "border border-[var(--ov-line)] text-[var(--ov-fg)]",
+    revoked: "border border-[var(--ov-line)] text-[var(--ov-muted)]",
     rejected:
-      "border-2 border-[#B91C1C] text-[#B91C1C] dark:border-[#FF9AA0] dark:text-[#FF9AA0]",
+      "border border-[#B91C1C] text-[#B91C1C] dark:border-[#FF9AA0] dark:text-[#FF9AA0]",
   } as const;
   return (
     <span
-      className={`inline-flex min-h-7 items-center px-2.5 text-xs font-extrabold uppercase tracking-wide ${styles[kind]}`}
+      className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-bold ${styles[kind]}`}
     >
       {labels[kind]}
     </span>
@@ -63,10 +65,10 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   const roles = parseRoles(session.user.role);
   const isStudent = roles.includes("student");
   // Non-student viewers render in their own workspace shell (see
-  // student/layout.tsx). The Admin shell is the Register rendering and
-  // does not define --sign-* tokens, so declare them on <main> for
-  // admin viewers; student/teacher shells already provide them.
-  const needsPageSignTokens = effectiveRole(roles) === "admin";
+  // student/layout.tsx), which defines no --ov-* tokens, so declare the
+  // base tokens plus the blue default theme on <main> for them; the
+  // student shell already provides the viewer's grade theme.
+  const needsPageOverhaulTokens = effectiveRole(roles) !== "student";
 
   const subjects = await prisma.subject.findMany({
     where: { published: true, ...(grade ? { subjectDefinition: { gradeLevel: { code: grade } } } : {}) },
@@ -88,18 +90,22 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
   return (
     <main
       id="main-content"
-      className={needsPageSignTokens ? `flex flex-col gap-5 ${signTokensClass}` : "flex flex-col gap-5"}
+      className={needsPageOverhaulTokens ? `flex flex-col gap-5 ${studentOverhaulBaseTokensClass} ${gradeThemeTokensClass(null)}` : "flex flex-col gap-5"}
     >
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+        <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
           Browse subjects
         </h1>
-        <p className="text-sm text-[var(--sign-muted)]">
+        <p className="text-sm text-[var(--ov-muted)]">
           {isStudent
             ? "When an administrator approves your section, you get access to its published subjects."
             : "Published subjects across all grades."}
-          {isStudent && <Link href="/student/sections" className="ml-1 font-bold underline">Choose a section</Link>}
         </p>
+        {isStudent && (
+          <p>
+            <Link href="/student/sections" className="inline-flex min-h-11 items-center font-bold text-[var(--ov-accent-text)] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-ground)]">Choose a section</Link>
+          </p>
+        )}
       </header>
 
       {notice === "unavailable" ? (
@@ -115,16 +121,16 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
               key={value ?? "all"}
               href={value ? `/student/subjects?grade=${value}` : "/student/subjects"}
               aria-current={active || undefined}
-              className={`inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none ${
                 active && colors
-                  ? `border-transparent ${colors.tileClass} ${colors.focusRingClass}`
+                  ? `border border-transparent ${colors.tileClass} ${colors.focusRingClass}`
                   : active
-                    ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
-                    : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
+                    ? "border border-transparent bg-[var(--ov-accent)] text-[var(--ov-accent-fg)] focus-visible:ring-[var(--ov-accent-fg)]"
+                    : "border border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]"
               }`}
             >
               {colors && !active ? (
-                <span aria-hidden className={`size-2.5 shrink-0 ${colors.swatchClass}`} />
+                <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${colors.progressClass}`} />
               ) : null}
               {label}
             </Link>
@@ -133,7 +139,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
       </nav>
 
       {subjects.length === 0 ? (
-        <Empty className="w-full border-2 border-solid border-[var(--sign-line)] bg-[var(--sign-card)]">
+        <Empty className="w-full rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
           <EmptyHeader>
             <EmptyTitle>{selected ? `No ${selected.name} subjects published yet` : "No subjects published yet"}</EmptyTitle>
             <EmptyDescription>
@@ -142,7 +148,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {subjects.map((subject) => {
             const lessonCount = subject.modules.reduce(
               (total, module) => total + module.lessons.length,
@@ -153,33 +159,26 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
             return (
               <article
                 key={subject.id}
-                className="flex overflow-hidden border-2 border-[var(--sign-line)] bg-[var(--sign-card)]"
+                className="flex flex-col overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]"
               >
-                <div
-                  aria-hidden
-                  className={`flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:w-20 ${gradeColor(subject.subjectDefinition.gradeLevel.code).tileClass}`}
-                >
-                  <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
-                    Grade
-                  </span>
-                  <span className="text-3xl font-black leading-none [font-family:var(--font-display)]">
-                    {subject.subjectDefinition.gradeLevel.code.replace(/^GRADE_/, "")}
-                  </span>
-                </div>
+                <GradeBand
+                  gradeLevel={subject.subjectDefinition.gradeLevel.code}
+                  label={subject.subjectDefinition.gradeLevel.name}
+                />
 
                 <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
                   <div>
-                    <h2 className="text-lg font-extrabold leading-tight [font-family:var(--font-display)]">
+                    <h2 className="text-lg font-extrabold leading-tight tracking-tight">
                       {subject.title}
                     </h2>
-                    <p className="mt-1 text-xs text-[var(--sign-muted)]">
-                      {subject.subjectDefinition.gradeLevel.name} · {subject.teacher?.name ?? "Unassigned"} · {lessonCount} lessons
+                    <p className="mt-1 text-xs text-[var(--ov-muted)]">
+                      {subject.teacher?.name ?? "Unassigned"} · {lessonCount} lessons
                     </p>
                     {subject.sectionAssignments.map(({ section }) => <p key={section.name} className="text-sm">{section.name} · {section.academicYear}</p>)}
                   </div>
 
                   {subject.description ? (
-                    <p className="text-sm text-[var(--sign-muted)]">{subject.description}</p>
+                    <p className="text-sm text-[var(--ov-muted)]">{subject.description}</p>
                   ) : null}
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -190,7 +189,7 @@ export default async function BrowseSubjectsPage({ searchParams }: PageProps<"/s
                     ) : status ? (
                       <StatusChip kind={status === "APPROVED" ? "enrolled" : "awaiting"} />
                     ) : (
-                      <span className="text-xs font-bold text-[var(--sign-muted)]">
+                      <span className="text-xs font-bold text-[var(--ov-muted)]">
                         Read-only catalogue
                       </span>
                     )}

@@ -23,15 +23,15 @@ export function AssessmentRow({
   const submission = assessment.submission;
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sign-line)] py-2.5 last:border-b-0">
+    <li className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ov-line)] py-2.5 last:border-b-0">
       <div className="flex min-w-0 flex-col">
         <Link
-          className="inline-flex min-h-11 items-center truncate font-bold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
+          className="inline-flex min-h-11 items-center truncate font-bold text-[var(--ov-accent-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
           href={href}
         >
           {assessment.title}
         </Link>
-        <span className="text-xs text-[var(--sign-muted)]">
+        <span className="text-xs text-[var(--ov-muted)]">
           {assessmentTypeLabel(assessment.type)} · {assessment.maxScore} points
           · {dueHint(assessment.dueAt, now)}
           {assessment.acceptUntil
@@ -45,7 +45,7 @@ export function AssessmentRow({
 
       <div className="flex items-center gap-3">
         {assessment.displayStatus === "GRADED" && submission?.score !== null ? (
-          <span className="text-xs font-bold tabular-nums text-[var(--sign-fg)]">
+          <span className="text-xs font-bold tabular-nums text-[var(--ov-fg)]">
             {formatScore(submission?.score ?? null, assessment.maxScore)}
           </span>
         ) : null}

@@ -24,14 +24,14 @@ export function CategoryBreakdown({
         return (
           <li key={category} className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-              <span className="font-bold text-[var(--sign-fg)]">
+              <span className="font-bold text-[var(--ov-fg)]">
                 {categoryLabel(category)}
-                <span className="font-medium text-[var(--sign-muted)]">
+                <span className="font-medium text-[var(--ov-muted)]">
                   {" "}
                   · {result.weight}%
                 </span>
               </span>
-              <span className="font-bold tabular-nums text-[var(--sign-muted)]">
+              <span className="font-bold tabular-nums text-[var(--ov-muted)]">
                 {result.percent === null
                   ? "Not graded yet"
                   : `${result.percent}%`}
@@ -48,10 +48,10 @@ export function CategoryBreakdown({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={result.percent ?? 0}
-              className="h-1.5 w-full overflow-hidden bg-[var(--sign-ground)]"
+              className="h-2 w-full overflow-hidden rounded-full bg-[var(--ov-line)]"
             >
               <div
-                className="h-full bg-[var(--sign-fg)]"
+                className="h-full rounded-full bg-[var(--ov-accent-text)]"
                 style={{ width: `${result.percent ?? 0}%` }}
               />
             </div>

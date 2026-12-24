@@ -2,18 +2,20 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { academicPageSession } from "@/lib/lms/access";
+import {
+  canonLinkClass,
+  canonPanelClass,
+  canonSectionTitleClass,
+} from "@/components/sign/sign-classes";
 
 export const metadata = { title: "Help" };
 
 export const instant = false;
 
-const panelClass =
-  "flex flex-col gap-4 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 sm:p-5";
-const sectionTitleClass =
-  "text-xl font-extrabold [font-family:var(--font-display)]";
-const bodyClass = "max-w-prose text-sm leading-relaxed text-[var(--sign-fg)]";
-const linkClass =
-  "font-bold underline underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
+const panelClass = canonPanelClass;
+const sectionTitleClass = canonSectionTitleClass;
+const bodyClass = "max-w-prose text-sm leading-relaxed text-[var(--ov-fg)]";
+const linkClass = canonLinkClass;
 
 /**
  * Student help: how terms, grades, deadlines, and the exam work.
@@ -26,10 +28,10 @@ export default async function StudentHelpPage() {
   return (
     <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+        <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
           Help
         </h1>
-        <p className="max-w-prose text-sm text-[var(--sign-muted)]">
+        <p className="max-w-prose text-sm text-[var(--ov-muted)]">
           How subjects, grades, deadlines, and the term exam work in SBHS
           LMS.
         </p>
@@ -43,6 +45,13 @@ export default async function StudentHelpPage() {
             Every term has 18 numbered modules, and each module has lessons
             and assessments. Open a subject, choose the term at the top, and
             work through its modules in order.
+          </p>
+          <p className={bodyClass}>
+            Subjects are colour-coded by grade: Grade 7 green, Grade 8
+            yellow, Grade 9 red, and Grade 10 blue. Your buttons and
+            highlights use your grade&rsquo;s colour — the grade most of
+            your approved subjects are in — and the next-lesson banner on
+            your Overview uses the colour of that lesson&rsquo;s subject.
           </p>
         </div>
       </section>
@@ -109,16 +118,18 @@ export default async function StudentHelpPage() {
         <h2 className={sectionTitleClass}>Enrolling in subjects</h2>
         <div className="flex flex-col gap-3">
           <p className={bodyClass}>
-            Tap{" "}
+            Tap Sections to request your section or a transfer. When an
+            administrator approves your section, its approved subjects appear
+            on your Overview. Contact your administrator if a subject is
+            missing.
+          </p>
+          <p className="flex flex-wrap gap-x-5">
             <Link href="/student/sections" className={linkClass}>
               Sections
-            </Link>{" "}
-            to request your section or a transfer. When an administrator approves your section,
-            its approved subjects appear on your{" "}
+            </Link>
             <Link href="/student" className={linkClass}>
               Overview
             </Link>
-            . Contact your administrator if a subject is missing.
           </p>
         </div>
       </section>

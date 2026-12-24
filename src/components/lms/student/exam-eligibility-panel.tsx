@@ -40,11 +40,11 @@ export function ExamEligibilityPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-lg font-extrabold [font-family:var(--font-display)]">
+        <p className="text-lg font-extrabold tracking-tight">
           {statusLabel}
         </p>
         {required > 0 ? (
-          <span className="text-sm font-bold tabular-nums text-[var(--sign-muted)]">
+          <span className="text-sm font-bold tabular-nums text-[var(--ov-muted)]">
             {completed} of {required} required complete
           </span>
         ) : null}
@@ -57,20 +57,20 @@ export function ExamEligibilityPanel({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          className="h-1.5 w-full overflow-hidden bg-[var(--sign-ground)]"
+          className="h-2 w-full overflow-hidden rounded-full bg-[var(--ov-line)]"
         >
           <div
-            className="h-full bg-[var(--sign-fg)]"
+            className="h-full rounded-full bg-[var(--ov-accent-text)]"
             style={{ width: `${percent}%` }}
           />
         </div>
       ) : null}
 
       {reason ? (
-        <p className="text-sm text-[var(--sign-muted)]">{reason}</p>
+        <p className="text-sm text-[var(--ov-muted)]">{reason}</p>
       ) : null}
       {showOpensAt ? (
-        <p className="text-sm text-[var(--sign-muted)]">
+        <p className="text-sm text-[var(--ov-muted)]">
           Exam opens {opensLabel}.
         </p>
       ) : null}
@@ -79,16 +79,16 @@ export function ExamEligibilityPanel({
 
       {incompleteModules.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <p className="text-base font-extrabold [font-family:var(--font-display)]">
+          <p className="text-base font-extrabold tracking-tight">
             Still needed for the term exam
           </p>
           {incompleteModules.map((group) => (
             <div key={group.id} className="flex flex-col">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                <span className="font-bold text-[var(--sign-muted)]">
+                <span className="font-bold text-[var(--ov-muted)]">
                   Module {group.position} · {group.title}
                 </span>
-                <span className="font-bold tabular-nums text-[var(--sign-muted)]">
+                <span className="font-bold tabular-nums text-[var(--ov-muted)]">
                   {group.completed}/{group.total} complete
                 </span>
               </div>
@@ -106,12 +106,12 @@ export function ExamEligibilityPanel({
                   return (
                     <li
                       key={`${component.kind}-${component.lessonId ?? component.assessmentId ?? "none"}`}
-                      className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--sign-line)] py-2.5 text-sm last:border-b-0"
+                      className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ov-line)] py-2.5 text-sm last:border-b-0"
                     >
                       <div className="flex min-w-0 flex-col break-words">
                         {href ? (
                           <Link
-                            className="inline-flex min-h-11 items-center font-bold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
+                            className="inline-flex min-h-11 items-center font-bold text-[var(--ov-accent-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
                             href={href}
                           >
                             {title}
@@ -119,11 +119,11 @@ export function ExamEligibilityPanel({
                         ) : (
                           <span className="font-medium">{title}</span>
                         )}
-                        <span className="text-xs text-[var(--sign-muted)]">
+                        <span className="text-xs text-[var(--ov-muted)]">
                           {componentLabels[component.kind]}
                         </span>
                       </div>
-                      <span className="shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums text-[var(--sign-muted)]">
+                      <span className="shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums text-[var(--ov-muted)]">
                         Pending
                       </span>
                     </li>
@@ -134,7 +134,7 @@ export function ExamEligibilityPanel({
           ))}
         </div>
       ) : allComplete ? (
-        <p className="text-sm text-[var(--sign-muted)]">
+        <p className="text-sm text-[var(--ov-muted)]">
           All required work complete.
         </p>
       ) : null}

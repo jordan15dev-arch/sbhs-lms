@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 
 import { gradeColor } from "@/components/dashboard/grade-color";
 import { NoticeBanner } from "@/components/lms/student/notice-banner";
 import { WorkflowForm } from "@/components/lms/workflow-form";
-import { signPrimaryButtonClass } from "@/components/sign/sign-classes";
+import {
+  canonChipOutlineClass,
+  canonChipSolidClass,
+  canonPrimaryButtonClass,
+} from "@/components/sign/sign-classes";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { academicPageSession, isImpersonatedSession } from "@/lib/lms/access";
 import { parsePage } from "@/lib/lms/admin-queries";
@@ -21,37 +25,23 @@ import { requestSection } from "./actions";
 export const metadata = { title: "Sections" };
 export const instant = false;
 
-/** Section state as a sign chip (text always carries the state; Browse Subjects pattern). */
-function SectionStateChip({ kind }: { kind: "current" | "awaiting" }) {
-  const labels = { current: "Current section", awaiting: "Pending" } as const;
-  const styles = {
-    current: "bg-[var(--sign-panel)] text-[var(--sign-paper)]",
-    awaiting: "border-2 border-[var(--sign-line)] text-[var(--sign-fg)]",
-  } as const;
-  return (
-    <span
-      className={`inline-flex min-h-7 items-center px-2.5 text-xs font-extrabold uppercase tracking-wide ${styles[kind]}`}
-    >
-      {labels[kind]}
-    </span>
-  );
-}
-
 const chipBaseClass =
-  "inline-flex min-h-11 items-center gap-1.5 border-2 px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none";
 
 const searchFormClass =
-  "flex min-h-11 w-full items-center gap-2 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--sign-focus)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--sign-ground)] sm:w-96";
+  "flex min-h-11 w-full items-center gap-2 rounded-[10px] border border-[var(--ov-line)] bg-[var(--ov-card)] px-3 focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--ov-focus)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--ov-card)] sm:w-96";
 const searchInputClass =
-  "h-11 w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[var(--sign-fg)] outline-none placeholder:text-[var(--sign-muted)]";
+  "h-11 w-full min-w-0 bg-transparent py-2 text-sm font-medium text-[var(--ov-fg)] outline-none placeholder:text-[var(--ov-muted)]";
 const searchClearClass =
-  "grid size-11 shrink-0 place-items-center text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]";
+  "grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--ov-fg)] hover:bg-[var(--ov-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)]";
 
 /**
- * Student section browser (Yellow Signs, mirroring Browse Subjects):
+ * Student section browser (canon LMS pattern, mirroring Browse Subjects):
  * year/grade chip filters + search drive a server-paged, numerically
- * ordered card grid. Requesting stays the existing admin-approved flow
- * (`requestSection`); filters never affect authorization.
+ * ordered card grid with expandable published-subject lists. Requesting
+ * stays the existing admin-approved flow (`requestSection`); filters
+ * never affect authorization. The `--ov-*` tokens come from the student
+ * shell root (this page is student-only).
  */
 export default async function StudentSections({ searchParams }: PageProps<"/student/sections">) {
   await connection();
@@ -107,7 +97,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
   return (
     <main id="main-content" className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+        <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
           Sections
         </h1>
         <p className="font-bold">
@@ -115,9 +105,11 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
             ? `Current section: ${current.name} · ${current.gradeLevel.name} · ${current.academicYear}`
             : "No section assigned"}
         </p>
-        <p className="max-w-prose text-sm text-[var(--sign-muted)]">
+        <p className="max-w-prose text-sm text-[var(--ov-muted)]">
           Choose your school year and section. An administrator reviews your request before you can open its published subjects.
-          {" "}<Link className="font-bold underline" href="/student">View my subjects</Link>
+        </p>
+        <p>
+          <Link className="inline-flex min-h-11 items-center font-bold text-[var(--ov-accent-text)] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-ground)]" href="/student">View my subjects</Link>
         </p>
         {current && (
           <p className="max-w-prose text-sm">
@@ -137,7 +129,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
         <form action="/student/sections" method="get" role="search" className={searchFormClass}>
           {selectedYear && <input type="hidden" name="year" value={selectedYear} />}
           {selectedGrade && <input type="hidden" name="grade" value={selectedGrade.code} />}
-          <Search size={18} aria-hidden className="shrink-0 text-[var(--sign-muted)]" />
+          <Search size={18} aria-hidden className="shrink-0 text-[var(--ov-muted)]" />
           <input
             name="q"
             type="search"
@@ -153,7 +145,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
           ) : null}
           <button
             type="submit"
-            className={`${signPrimaryButtonClass} shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]`}
+            className={`${canonPrimaryButtonClass} shrink-0`}
           >
             Search
           </button>
@@ -169,8 +161,8 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
                 aria-current={active || undefined}
                 className={`${chipBaseClass} ${
                   active
-                    ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
-                    : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
+                    ? "border-transparent bg-[var(--ov-accent)] text-[var(--ov-accent-fg)] focus-visible:ring-[var(--ov-accent-fg)]"
+                    : "border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]"
                 }`}
               >
                 {label}
@@ -192,12 +184,12 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
                   active && colors
                     ? `border-transparent ${colors.tileClass} ${colors.focusRingClass}`
                     : active
-                      ? "border-transparent bg-[var(--sign-panel)] text-[var(--sign-paper)] focus-visible:ring-[var(--sign-paper)]"
-                      : "border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]"
+                      ? "border-transparent bg-[var(--ov-accent)] text-[var(--ov-accent-fg)] focus-visible:ring-[var(--ov-accent-fg)]"
+                      : "border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]"
                 }`}
               >
                 {colors && !active ? (
-                  <span aria-hidden className={`size-2.5 shrink-0 ${colors.swatchClass}`} />
+                  <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${colors.progressClass}`} />
                 ) : null}
                 {label}
               </Link>
@@ -206,13 +198,16 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
         </nav>
       </section>
 
-      <p aria-live="polite" className="text-sm text-[var(--sign-muted)]">
+      <p aria-live="polite" className="text-sm text-[var(--ov-muted)]">
         {total} section{total === 1 ? "" : "s"} · Page {page} of {pageCount}
       </p>
 
       {requests.length > 0 && (
-        <details className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 text-sm">
-          <summary className="flex min-h-11 cursor-pointer items-center font-bold">Recent requests</summary>
+        <details className="rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] p-4 text-sm">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-[8px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-ground)] [&::-webkit-details-marker]:hidden">
+            Recent requests
+            <ChevronDown size={16} aria-hidden className="ml-1 shrink-0" />
+          </summary>
           <ul>
             {requests.map(r => (
               <li key={r.id} className="py-1">
@@ -224,7 +219,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
       )}
 
       {total === 0 ? (
-        <Empty className="w-full border-2 border-solid border-[var(--sign-line)] bg-[var(--sign-card)]">
+        <Empty className="w-full rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
           <EmptyHeader>
             <EmptyTitle>
               {years.length === 0 ? "No sections are available yet" : "No sections match your filters"}
@@ -239,7 +234,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
             <EmptyContent>
               <Link
                 href="/student/sections"
-                className={`${chipBaseClass} border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]`}
+                className={`${chipBaseClass} border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]`}
               >
                 Clear filters
               </Link>
@@ -264,24 +259,24 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
             return (
               <article
                 key={section.id}
-                className="flex overflow-hidden border-2 border-[var(--sign-line)] bg-[var(--sign-card)]"
+                className="flex overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]"
               >
                 <div
                   aria-hidden
                   className={`flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:w-20 ${gradeColor(section.gradeLevel.code).tileClass}`}
                 >
                   <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">Grade</span>
-                  <span className="text-3xl font-black leading-none [font-family:var(--font-display)]">
+                  <span className="text-3xl font-black leading-none">
                     {section.gradeLevel.code.replace(/^GRADE_/, "")}
                   </span>
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
                   <div>
-                    <h2 className="text-lg font-extrabold leading-tight [font-family:var(--font-display)]">
+                    <h2 className="text-lg font-extrabold leading-tight tracking-tight">
                       {section.name}
                     </h2>
-                    <p className="mt-1 text-xs text-[var(--sign-muted)]">
+                    <p className="mt-1 text-xs text-[var(--ov-muted)]">
                       {section.gradeLevel.name} · {section.academicYear}
                     </p>
                     {section.adviser && (
@@ -294,10 +289,11 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
                       <p className="text-sm font-bold tabular-nums">No published subjects yet.</p>
                     ) : (
                       <details>
-                        <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sign-focus)]">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-[8px] text-sm font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-ground)] [&::-webkit-details-marker]:hidden">
                           {publishedCount} published subject{publishedCount === 1 ? "" : "s"}
+                          <ChevronDown size={16} aria-hidden className="shrink-0" />
                         </summary>
-                        <ul className="mt-1 text-sm text-[var(--sign-muted)]">
+                        <ul className="mt-1 text-sm text-[var(--ov-muted)]">
                           {section.assignments.map(({ subject }) => (
                             <li key={subject.id}>
                               {subject.title} · {subject.teacher?.name ?? "Unassigned"}
@@ -311,16 +307,16 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
                     {isCurrent ? (
-                      <SectionStateChip kind="current" />
+                      <span className={canonChipSolidClass}>Current section</span>
                     ) : isPending ? (
-                      <SectionStateChip kind="awaiting" />
+                      <span className={canonChipOutlineClass}>Pending</span>
                     ) : !pending && !readOnly ? (
                       <WorkflowForm
                         action={requestSection}
                         fields={{ sectionId: section.id }}
                         label={retry ? "Request again" : current ? "Request transfer" : "Request section"}
                         confirmation={confirmation}
-                        buttonClassName={`${signPrimaryButtonClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]`}
+                        buttonClassName={canonPrimaryButtonClass}
                       />
                     ) : null}
                   </div>
@@ -337,24 +333,24 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
             <Link
               href={pageHref(page - 1)}
               aria-label="Previous page"
-              className={`${chipBaseClass} border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]`}
+              className={`${chipBaseClass} border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]`}
             >
               Previous
             </Link>
           ) : (
-            <span aria-disabled="true" className="inline-flex min-h-11 items-center px-3.5 text-[var(--sign-muted)]">
+            <span aria-disabled="true" className="inline-flex min-h-11 items-center px-3.5 text-[var(--ov-muted)]">
               Previous
             </span>
           )}
           {pageWindow.map((n, i) => (
             <span key={n} className="inline-flex items-center gap-2">
               {i > 0 && pageWindow[i - 1] < n - 1 && (
-                <span aria-hidden="true" className="text-[var(--sign-muted)]">…</span>
+                <span aria-hidden="true" className="text-[var(--ov-muted)]">…</span>
               )}
               {n === page ? (
                 <span
                   aria-current="page"
-                  className="inline-flex min-h-11 items-center border-2 border-transparent bg-[var(--sign-panel)] px-3.5 font-extrabold text-[var(--sign-paper)]"
+                  className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-[var(--ov-accent)] px-3.5 font-extrabold text-[var(--ov-accent-fg)]"
                 >
                   {n}
                 </span>
@@ -362,7 +358,7 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
                 <Link
                   href={pageHref(n)}
                   aria-label={`Page ${n}`}
-                  className={`${chipBaseClass} border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]`}
+                  className={`${chipBaseClass} border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]`}
                 >
                   {n}
                 </Link>
@@ -373,12 +369,12 @@ export default async function StudentSections({ searchParams }: PageProps<"/stud
             <Link
               href={pageHref(page + 1)}
               aria-label="Next page"
-              className={`${chipBaseClass} border-[var(--sign-line)] bg-[var(--sign-card)] text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] focus-visible:ring-[var(--sign-focus)]`}
+              className={`${chipBaseClass} border-[var(--ov-line)] bg-[var(--ov-card)] text-[var(--ov-fg)] hover:border-[var(--ov-accent)] hover:text-[var(--ov-accent-text)] focus-visible:ring-[var(--ov-focus)]`}
             >
               Next
             </Link>
           ) : (
-            <span aria-disabled="true" className="inline-flex min-h-11 items-center px-3.5 text-[var(--sign-muted)]">
+            <span aria-disabled="true" className="inline-flex min-h-11 items-center px-3.5 text-[var(--ov-muted)]">
               Next
             </span>
           )}

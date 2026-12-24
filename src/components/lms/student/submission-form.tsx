@@ -8,17 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult, FormAction } from "@/lib/lms/action-result";
+import {
+  canonInputClass,
+  canonOutlineButtonClass,
+  canonPrimaryButtonClass,
+  canonTextareaClass,
+} from "@/components/sign/sign-classes";
 
 type FieldName = "content" | "link";
-
-const signFieldClass =
-  "border-2 border-[var(--sign-line)] bg-[var(--sign-card)] text-sm text-[var(--sign-fg)] focus-visible:border-[var(--sign-line)] focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)]";
-const signPrimaryButtonClass =
-  "min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
-// No "outline" variant on these buttons: its dark: input tokens outrank the
-// sign tokens in dark mode; the sign class supplies border and background.
-const signOutlineButtonClass =
-  "min-h-11 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-4 text-sm font-bold text-[var(--sign-fg)] hover:bg-[var(--sign-ground)] hover:text-[var(--sign-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
 
 /** Which fields a server error refers to, so alerts can be tied to them. */
 function errorTargets(error: string): FieldName[] {
@@ -175,12 +172,12 @@ export function SubmissionForm({
       <div className="flex flex-col gap-1.5">
         <Label
           htmlFor={`content-${assessmentId}`}
-          className="text-sm font-bold text-[var(--sign-fg)]"
+          className="text-sm font-bold text-[var(--ov-fg)]"
         >
           Answer
         </Label>
         <Textarea
-          className={signFieldClass}
+          className={canonTextareaClass}
           id={`content-${assessmentId}`}
           value={content}
           disabled={submitted}
@@ -201,7 +198,7 @@ export function SubmissionForm({
           rows={8}
           placeholder="Type your answer here…"
         />
-        <p id={contentHintId} className="text-xs text-[var(--sign-muted)]">
+        <p id={contentHintId} className="text-xs text-[var(--ov-muted)]">
           Write your answer here. Save a draft to come back later.
         </p>
       </div>
@@ -209,12 +206,12 @@ export function SubmissionForm({
       <div className="flex flex-col gap-1.5">
         <Label
           htmlFor={`link-${assessmentId}`}
-          className="text-sm font-bold text-[var(--sign-fg)]"
+          className="text-sm font-bold text-[var(--ov-fg)]"
         >
           Link (optional)
         </Label>
         <Input
-          className={`min-h-11 px-3 ${signFieldClass}`}
+          className={canonInputClass}
           id={`link-${assessmentId}`}
           type="url"
           value={link}
@@ -232,7 +229,7 @@ export function SubmissionForm({
           }}
           placeholder="https://…"
         />
-        <p id={linkHintId} className="text-xs text-[var(--sign-muted)]">
+        <p id={linkHintId} className="text-xs text-[var(--ov-muted)]">
           Paste a link to your document or file, for example https://…
         </p>
       </div>
@@ -248,7 +245,7 @@ export function SubmissionForm({
           ref={statusRef}
           tabIndex={-1}
           role="status"
-          className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 py-2.5 text-sm outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
+          className="rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] px-3 py-2.5 text-sm outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
         >
           Submitted — turning in is final. Your answers are saved as turned
           in.
@@ -256,7 +253,7 @@ export function SubmissionForm({
       ) : showDraftSaved ? (
         <div
           role="status"
-          className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 py-2.5 text-sm"
+          className="rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)] px-3 py-2.5 text-sm"
         >
           Draft saved · {draftSavedAt}
         </div>
@@ -276,7 +273,7 @@ export function SubmissionForm({
                 <input type="hidden" name="linkUrl" value={link} />
                 <Button
                   type="submit"
-                  className={signOutlineButtonClass}
+                  className={canonOutlineButtonClass}
                   disabled={draftPending || submitPending}
                 >
                   {draftPending ? "Saving…" : "Save draft"}
@@ -287,7 +284,7 @@ export function SubmissionForm({
             {confirming ? null : (
               <Button
                 type="button"
-                className={signPrimaryButtonClass}
+                className={canonPrimaryButtonClass}
                 disabled={submitPending || draftPending}
                 onClick={() => setConfirming(true)}
               >
@@ -302,7 +299,7 @@ export function SubmissionForm({
               tabIndex={-1}
               role="group"
               aria-labelledby={reviewTitleId}
-              className="flex flex-col gap-3 border-2 border-[var(--sign-line)] bg-[var(--sign-ground)] p-3 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]"
+              className="flex flex-col gap-3 rounded-xl border border-[var(--ov-line)] bg-[var(--ov-tint)] p-3 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
             >
               <p id={reviewTitleId} className="text-sm font-bold">
                 Review your submission
@@ -310,20 +307,20 @@ export function SubmissionForm({
 
               {content.trim().length > 0 ? (
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sign-muted)]">Answer</span>
+                  <span className="text-xs text-[var(--ov-tint-fg)]">Answer</span>
                   <p className="max-h-40 overflow-y-auto whitespace-pre-wrap text-sm">
                     {content}
                   </p>
                 </div>
               ) : (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-[var(--ov-tint-fg)]">
                   No written answer.
                 </p>
               )}
 
               {link.trim().length > 0 ? (
                 <p className="text-sm break-all">
-                  <span className="text-xs text-[var(--sign-muted)]">Link: </span>
+                  <span className="text-xs text-[var(--ov-tint-fg)]">Link: </span>
                   {link}
                 </p>
               ) : null}
@@ -349,7 +346,7 @@ export function SubmissionForm({
                   <input type="hidden" name="linkUrl" value={link} />
                   <Button
                     type="submit"
-                    className={signPrimaryButtonClass}
+                    className={canonPrimaryButtonClass}
                     disabled={submitPending || isEmpty}
                   >
                     {submitPending ? "Submitting…" : "Confirm submit"}
@@ -357,7 +354,7 @@ export function SubmissionForm({
                 </form>
                 <Button
                   type="button"
-                  className={signOutlineButtonClass}
+                  className={canonOutlineButtonClass}
                   disabled={submitPending}
                   onClick={() => setConfirming(false)}
                 >

@@ -12,7 +12,7 @@ function MarkReadSubmit({ read }: { read: boolean }) {
       type="submit"
       aria-pressed={read}
       disabled={pending}
-      className="inline-flex min-h-11 items-center gap-1.5 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] px-3 text-sm font-bold text-[var(--sign-fg)] transition-colors duration-200 hover:bg-[var(--sign-ground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--ov-line)] bg-[var(--ov-card)] px-3 text-sm font-bold text-[var(--ov-fg)] transition-colors duration-200 hover:bg-[var(--ov-tint)] hover:text-[var(--ov-tint-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
     >
       {pending ? (
         read ? (
@@ -48,7 +48,7 @@ export function MarkReadButton({
 }) {
   if (read && !allowUndo) {
     return (
-      <span className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[var(--sign-fg)]">
+      <span className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[var(--ov-fg)]">
         <Check size={16} aria-hidden className="shrink-0" />
         Read <span className="sr-only">(completed)</span>
       </span>

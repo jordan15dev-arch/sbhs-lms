@@ -8,7 +8,15 @@ import { AttachmentList } from "@/components/lms/student/attachment-list";
 import { listStudentAttachments } from "@/lib/lms/attachment-queries";
 import { MarkReadButton } from "@/components/lms/student/mark-read-button";
 import { Markdown } from "@/components/lms/markdown";
-import { gradeColor } from "@/components/dashboard/grade-color";
+import { GradeBand } from "@/components/lms/student/grade-band";
+import {
+  canonChipOutlineClass,
+  canonChipSolidClass,
+  canonLinkClass,
+  canonPanelClass,
+  canonSectionDescClass,
+  canonSectionTitleClass,
+} from "@/components/sign/sign-classes";
 import { gradeLevelLabel } from "@/lib/lms/grade-level";
 import { allowsDemoDownloads, requireSession } from "@/lib/lms/access";
 import { componentLabels } from "@/lib/lms/curriculum";
@@ -19,17 +27,12 @@ export const metadata = { title: "Lesson" };
 
 export const instant = false;
 
-const panelClass =
-  "flex flex-col gap-4 border-2 border-[var(--sign-line)] bg-[var(--sign-card)] p-4 sm:p-5";
-const sectionTitleClass =
-  "text-xl font-extrabold [font-family:var(--font-display)]";
-const sectionDescClass = "text-sm text-[var(--sign-muted)]";
-const signLinkClass =
-  "inline-flex min-h-11 items-center font-bold text-[var(--sign-fg)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sign-card)]";
-const chipClass =
-  "inline-flex min-h-7 items-center border-2 border-[var(--sign-line)] px-2.5 text-xs font-extrabold uppercase tracking-wide text-[var(--sign-fg)]";
-const finalizedChipClass =
-  "inline-flex min-h-7 items-center bg-[var(--sign-panel)] px-2.5 text-xs font-extrabold uppercase tracking-wide text-[var(--sign-paper)]";
+const panelClass = canonPanelClass;
+const sectionTitleClass = canonSectionTitleClass;
+const sectionDescClass = canonSectionDescClass;
+const signLinkClass = canonLinkClass;
+const chipClass = canonChipOutlineClass;
+const finalizedChipClass = canonChipSolidClass;
 
 /** One lesson for a student: the Markdown material plus its assessments. */
 export default async function StudentLessonPage({
@@ -72,28 +75,17 @@ export default async function StudentLessonPage({
   return (
     <main id="main-content" className="flex flex-col gap-5">
       <header className="flex flex-col gap-4">
-        <div className="flex items-start gap-4">
-          <div
-            aria-hidden
-            className={`flex size-16 shrink-0 flex-col items-center justify-center gap-0.5 sm:size-20 ${gradeColor(data.subject.gradeLevel).tileClass}`}
-          >
-            <span className="text-xs font-extrabold uppercase tracking-wide opacity-80">
-              Grade
-            </span>
-            <span className="text-2xl font-black leading-none [font-family:var(--font-display)] sm:text-3xl">
-              {data.subject.gradeLevel.replace(/^GRADE_/, "")}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+        <section className="overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
+          <GradeBand
+            gradeLevel={data.subject.gradeLevel}
+            label={`${gradeLevelLabel(data.subject.gradeLevel)} · ${termLabel(data.module.term)}`}
+          />
+          <div className="flex flex-col gap-2 p-4 sm:p-5">
+            <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
               {data.lesson.title}
             </h1>
-            <p className="mt-1.5 text-sm text-[var(--sign-muted)]">
-              {gradeLevelLabel(data.subject.gradeLevel)} ·{" "}
-              {termLabel(data.module.term)}
-            </p>
             {data.lesson.slotKind || data.finalized ? (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {data.lesson.slotKind ? (
                   <span className={chipClass}>
                     {componentLabels[data.lesson.slotKind]}
@@ -101,14 +93,14 @@ export default async function StudentLessonPage({
                   </span>
                 ) : null}
                 {data.finalized ? (
-                  <span className={finalizedChipClass}>finalized</span>
+                  <span className={finalizedChipClass}>Finalized</span>
                 ) : null}
               </div>
             ) : null}
           </div>
-        </div>
+        </section>
         <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--sign-muted)]">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--ov-muted)]">
             <li>
               <Link
                 href={`/student/subjects/${subjectId}`}
@@ -132,7 +124,7 @@ export default async function StudentLessonPage({
               <ChevronRight size={14} aria-hidden />
             </li>
             <li>
-              <span aria-current="page" className="text-[var(--sign-fg)]">
+              <span aria-current="page" className="text-[var(--ov-fg)]">
                 {data.lesson.title}
               </span>
             </li>
@@ -151,19 +143,21 @@ export default async function StudentLessonPage({
                 : "Mark this lesson as read when you finish it."}
           </p>
         </div>
-        <p className="text-sm text-[var(--sign-muted)]">
+        <p className="text-sm text-[var(--ov-muted)]">
           Marking this lesson as read records your progress only — it does
           not submit any assessment. Turn in work from the assessments
           list.
         </p>
         {data.lesson.content ? (
-          <Markdown>{data.lesson.content}</Markdown>
+          <div className="max-w-[65ch]">
+            <Markdown>{data.lesson.content}</Markdown>
+          </div>
         ) : (
           <p className={sectionDescClass}>This lesson has no content yet.</p>
         )}
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--sign-line)] pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ov-line)] pt-4">
           {data.finalized && !data.isRead ? (
-            <span className="text-xs text-[var(--sign-muted)]">
+            <span className="text-xs text-[var(--ov-muted)]">
               Not marked as read
             </span>
           ) : (
@@ -215,7 +209,7 @@ export default async function StudentLessonPage({
         ) : (
           <span aria-hidden="true" />
         )}
-        <span className="text-xs tabular-nums text-[var(--sign-muted)]">
+        <span className="text-xs tabular-nums text-[var(--ov-muted)]">
           Lesson {data.lessonNav.index + 1} of {data.lessonNav.total} · Module{" "}
           {data.module.position}
         </span>

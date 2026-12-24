@@ -34,7 +34,7 @@ export function workspaceLinksForRoles(roles: readonly AppRole[]): DashboardNavI
     { href: "/student/subjects", label: "Browse subjects", icon: "learning" },
   ];
   if (roles.includes("student")) {
-    links.push({ href: "/student", label: "My learning", icon: "learning" });
+    links.push({ href: "/student", label: "Overview", icon: "learning" });
   }
   if (roles.includes("admin")) {
     // Option C: administrators enter the /teacher routes as read-only
@@ -51,7 +51,7 @@ export function workspaceLinksForRoles(roles: readonly AppRole[]): DashboardNavI
 
 export const STUDENT_NAV_ITEMS: DashboardNavItem[] = [
   { href: "/student", label: "Overview", icon: "overview", exact: true },
-  { href: "/student/subjects", label: "Subjects", icon: "subjects" },
+  { href: "/student/subjects", label: "Browse subjects", icon: "subjects" },
   { href: "/student/sections", label: "Sections", icon: "users" },
   { href: "/student/calendar", label: "Deadlines", icon: "calendar" },
   { href: "/student/help", label: "Help", icon: "help" },

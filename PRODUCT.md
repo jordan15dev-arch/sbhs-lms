@@ -53,6 +53,7 @@ Hard constraints future work must preserve:
 
 - Product and school name: **SBHS LMS** for **San Bartolome High School** (Quezon City, per the official seal).
 - Official logo asset on hand at `src/images/san-bartolome-highschool-logo.webp`. It exists in the working tree but is not yet referenced by any source file; future work should use it as the school's identity asset rather than substituting a drawn substitute.
+- Student dashboard direction (owner-chosen canon, 2026-12-23): the category-standard LMS home played straight at full fidelity — craft bar Canvas + Google Classroom, layout adapted from `ui-prototype/student-dashboard-prototype.png`, recorded in `.impeccable/surfaces/src-app-protected-student-page-tsx.md`. The accent theme is the student's grade colour (7 green / 8 yellow / 9 red / 10 blue, blue default before enrollment), per-grade shade variants keep AA in both modes.
 - No other brand assets are on hand: `public/` contains only the stock Next.js/Vercel SVGs. No school colors, voice, or typography commitments beyond the logo and name have been confirmed — do not invent them.
 
 ## Evidence on Hand

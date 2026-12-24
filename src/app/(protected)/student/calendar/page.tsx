@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { CalendarDays, ChevronRight } from "lucide-react";
-import { getUpcomingDeadlines } from "@/features/assessments/student-deadlines";
+import { getOverdueDeadlines, getUpcomingDeadlines } from "@/features/assessments/student-deadlines";
 import { academicPageSession } from "@/lib/lms/access";
 import { formatDateTime } from "@/lib/lms/format";
 import { gradeColor } from "@/components/dashboard/grade-color";
+import { canonPrimaryButtonClass } from "@/components/sign/sign-classes";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -22,7 +23,11 @@ const day = new Intl.DateTimeFormat("en-PH", { dateStyle: "full", timeZone: "Asi
 export default async function DeadlinesPage() {
   await connection();
   const session = await academicPageSession(["student"]);
-  const work = await getUpcomingDeadlines(session.user.id, new Date());
+  const fetchedAt = new Date();
+  const [work, overdue] = await Promise.all([
+    getUpcomingDeadlines(session.user.id, fetchedAt),
+    getOverdueDeadlines(session.user.id, fetchedAt),
+  ]);
   const groups = new Map<string, typeof work>();
   for (const item of work) {
     if (!item.dueAt) continue;
@@ -36,17 +41,56 @@ export default async function DeadlinesPage() {
   const tomorrowLabel = day.format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
   const relativeLabel = (key: string) =>
     key === todayLabel ? "Today" : key === tomorrowLabel ? "Tomorrow" : key;
+  const renderItem = (item: (typeof work)[number]) => {
+    const closes =
+      item.acceptUntil !== null &&
+      item.dueAt !== null &&
+      item.acceptUntil.getTime() !== item.dueAt.getTime()
+        ? ` · closes ${formatDateTime(item.acceptUntil)}`
+        : "";
+    return (
+      <li key={item.id} className="border-b border-[var(--ov-line)] last:border-b-0">
+        <Link
+          href={`/student/assessments/${item.id}`}
+          className="group flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors duration-200 hover:bg-[var(--ov-tint)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ov-focus)]"
+        >
+          <span
+            aria-hidden
+            className={`flex size-11 shrink-0 items-center justify-center rounded-[10px] text-lg font-black ${gradeColor(item.subjectTerm.subject.subjectDefinition.gradeLevel.code).tileClass}`}
+          >
+            {item.subjectTerm.subject.subjectDefinition.gradeLevel.code.replace(/^GRADE_/, "")}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-bold leading-snug underline-offset-4 group-hover:underline">
+              {item.title}
+            </span>
+            <span className="text-xs text-[var(--ov-tint-fg)]">
+              <span className="sr-only">
+                Grade {item.subjectTerm.subject.subjectDefinition.gradeLevel.code.replace(/^GRADE_/, "")} ·{" "}
+              </span>
+              {item.subjectTerm.subject.title} · {formatDateTime(item.dueAt)}{closes}
+            </span>
+          </span>
+          <ChevronRight
+            size={20}
+            aria-hidden
+            className="shrink-0 text-[var(--ov-muted)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+          />
+        </Link>
+      </li>
+    );
+  };
   return <main id="main-content" className="flex flex-col gap-6">
     <header className="flex flex-col gap-1.5">
-      <h1 className="text-3xl font-extrabold leading-tight [font-family:var(--font-display)] sm:text-4xl">
+      <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
         Deadlines
       </h1>
-      <p className="text-sm text-[var(--sign-muted)]">
-        Upcoming assessment deadlines in Philippine time.
+      <p className="text-sm text-[var(--ov-muted)]">
+        Overdue and upcoming assessment deadlines in Philippine time.
       </p>
     </header>
-    {groups.size === 0 ? (
-      <Empty className="w-full border-2 border-solid border-[var(--sign-line)] bg-[var(--sign-card)]">
+    {groups.size === 0 && overdue.length === 0 ? (
+      <Empty className="w-full rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CalendarDays aria-hidden />
@@ -61,49 +105,37 @@ export default async function DeadlinesPage() {
           <Button
             nativeButton={false}
             render={<Link href="/student/subjects" />}
-            className="min-h-11 bg-[var(--sign-panel)] px-4 text-sm font-bold text-[var(--sign-paper)] hover:bg-[var(--sign-panel)]/85"
+            className={canonPrimaryButtonClass}
           >
             Browse subjects
           </Button>
         </EmptyContent>
       </Empty>
     ) : null}
+    {overdue.length > 0 ? (
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="text-xl font-extrabold tracking-tight">Overdue</h2>
+          <span className="text-xs font-bold tabular-nums text-[var(--ov-amber-fg)]">
+            {overdue.length} overdue
+          </span>
+        </div>
+        <ul className="overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
+          {overdue.map(renderItem)}
+        </ul>
+      </section>
+    ) : null}
     {Array.from(groups, ([label, items]) => <section key={label} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-xl font-extrabold [font-family:var(--font-display)]">
+        <h2 className="text-xl font-extrabold tracking-tight">
           {relativeLabel(label)}
         </h2>
-        <span className="text-xs font-bold tabular-nums text-[var(--sign-muted)]">
+        <span className="text-xs font-bold tabular-nums text-[var(--ov-muted)]">
           {items.length} due
         </span>
       </div>
-      <ul className="border-2 border-[var(--sign-line)] bg-[var(--sign-card)]">
-        {items.map(item => <li key={item.id} className="border-b border-[var(--sign-line)] last:border-b-0">
-          <Link
-            href={`/student/assessments/${item.id}`}
-            className="group flex min-h-14 items-center gap-3 px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sign-focus)] focus-visible:ring-inset"
-          >
-            <span
-              aria-hidden
-              className={`flex size-11 shrink-0 items-center justify-center text-lg font-black [font-family:var(--font-display)] ${gradeColor(item.subjectTerm.subject.subjectDefinition.gradeLevel.code).tileClass}`}
-            >
-              {item.subjectTerm.subject.subjectDefinition.gradeLevel.code.replace(/^GRADE_/, "")}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-bold leading-snug underline-offset-4 group-hover:underline">
-                {item.title}
-              </span>
-              <span className="text-xs text-[var(--sign-muted)]">
-                {item.subjectTerm.subject.title} · {formatDateTime(item.dueAt)}
-              </span>
-            </span>
-            <ChevronRight
-              size={20}
-              aria-hidden
-              className="shrink-0 text-[var(--sign-muted)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-            />
-          </Link>
-        </li>)}
+      <ul className="overflow-hidden rounded-xl border border-[var(--ov-line)] bg-[var(--ov-card)]">
+        {items.map(renderItem)}
       </ul>
     </section>)}
   </main>;
