@@ -121,9 +121,9 @@ async function sendAccountLink(email: string, subject: string, url: string) {
  * Every feature enabled here needs its matching client plugin in
  * `lib/auth-client.ts` and its UI plugin in `components/providers.tsx`.
  */
-export const auth = betterAuth({
+export const createServerAuth = (baseURL: string | undefined, candidate = false) => betterAuth({
   // Explicit so OAuth redirect URLs never depend on auto-detection.
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
     // Real adapter transactions (Phase 1B): admin endpoints replaced by
@@ -131,7 +131,7 @@ export const auth = betterAuth({
     transaction: true,
   }),
   emailAndPassword: createEmailAndPassword(after),
-  emailVerification: {
+  emailVerification: candidate ? {} : {
     sendOnSignUp: true,
     sendOnSignIn: true,
     sendVerificationEmail: ({ user, url }) => sendAccountLink(user.email, "Verify your SBHS LMS email", url)
@@ -172,3 +172,5 @@ export const auth = betterAuth({
     ...adminPlugins(),
   ],
 });
+
+export const auth = createServerAuth(process.env.BETTER_AUTH_URL);

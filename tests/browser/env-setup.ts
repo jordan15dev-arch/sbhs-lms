@@ -92,7 +92,8 @@ async function seed(db: Client, password: string) {
       [
         args.id, args.name, args.email, createdAt, args.role ?? null,
         args.teacherReview ?? null, args.banned ?? false, args.banReason ?? null, args.banExpires ?? null,
-        args.email.split("@")[0],
+        // Better Auth usernames allow underscores, but not hyphens.
+        args.email.split("@")[0].replaceAll("-", "_"),
       ]
     );
     await db.query(
