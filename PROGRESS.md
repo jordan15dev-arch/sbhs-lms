@@ -10,6 +10,12 @@ This file records evidence, not intentions. Status labels:
 
 ## Current status
 
+### 2026-12-26 — Owner manual production acceptance; Teacher redesign and candidate-authentication release complete
+
+- The owner performed manual production acceptance testing against live `sbhslms.online` (D3 `dpl_7fmTJCPSgKorNzfgKKyudEdczXKj` @ `fb1923e`) and confirmed it **passed**.
+- With Gate D promotion, 30-minute monitoring, and this manual acceptance complete, both workstreams are marked **complete**: the Teacher workspace canon redesign (`e271e1f`, live via D3) and the candidate-authentication release (`f3a756f`, with the candidate opt-in off on the canonical production deployment). Production remains on D3; rollback target `dpl_HcktV8dthrK1aBmhkEM9caKEfpmu` @ `cefce99` is preserved.
+- Recorded at owner direction and committed locally only; no push, deployment, or database change in this step.
+
 ### 2026-12-26 — Gate D controlled production promotion of D3; released, monitoring clean
 
 - **Decision:** Owner approved Gate D Option 1 — promote D3 `dpl_7fmTJCPSgKorNzfgKKyudEdczXKj` only. D2 was not promoted. No security controls weakened; no academic data modified.
