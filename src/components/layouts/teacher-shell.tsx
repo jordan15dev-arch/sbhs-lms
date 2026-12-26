@@ -74,6 +74,7 @@ export function TeacherShell({
     label: isAdmin ? "Academic Oversight" : "Teaching",
     items: [
       { href: "/teacher", label: "Overview", icon: "teaching", exact: true },
+      { href: "/teacher/students", label: "Students", icon: "users" },
     ],
   };
 

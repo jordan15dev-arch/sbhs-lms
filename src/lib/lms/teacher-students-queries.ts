@@ -64,6 +64,9 @@ export type TeacherStudentSubjectChip = {
   title: string;
   published: boolean;
   gradeLevel: { id: string; code: string; name: string };
+  /** Active section assignment of the offering, for display disambiguation. */
+  sectionName: string | null;
+  academicYear: string | null;
   status: ReviewStatus;
   enrolledAt: Date;
 };
@@ -273,6 +276,12 @@ export async function getTeacherStudents(
             id: true,
             title: true,
             published: true,
+            academicYear: true,
+            sectionAssignments: {
+              where: { endedAt: null },
+              take: 1,
+              select: { section: { select: { name: true } } }
+            },
             subjectDefinition: {
               select: { gradeLevel: { select: { id: true, code: true, name: true } } }
             }
@@ -323,6 +332,8 @@ export async function getTeacherStudents(
       title: enrollment.subject.title,
       published: enrollment.subject.published,
       gradeLevel: enrollment.subject.subjectDefinition.gradeLevel,
+      sectionName: enrollment.subject.sectionAssignments[0]?.section.name ?? null,
+      academicYear: enrollment.subject.academicYear,
       status: enrollment.reviewStatus,
       enrolledAt: enrollment.enrolledAt
     });
@@ -399,6 +410,12 @@ export async function getTeacherStudents(
                 id: true,
                 title: true,
                 published: true,
+                academicYear: true,
+                sectionAssignments: {
+                  where: { endedAt: null },
+                  take: 1,
+                  select: { section: { select: { name: true } } }
+                },
                 subjectDefinition: {
                   select: { gradeLevel: { select: { id: true, code: true, name: true } } }
                 }
@@ -415,6 +432,8 @@ export async function getTeacherStudents(
       title: enrollment.subject.title,
       published: enrollment.subject.published,
       gradeLevel: enrollment.subject.subjectDefinition.gradeLevel,
+      sectionName: enrollment.subject.sectionAssignments[0]?.section.name ?? null,
+      academicYear: enrollment.subject.academicYear,
       status: enrollment.reviewStatus,
       enrolledAt: enrollment.enrolledAt
     });
