@@ -1,6 +1,6 @@
 # Teacher Students — owner acceptance and controlled release
 
-**Prepared 2026-12-27 · implementation `54c680d` · owner decision PENDING.**
+**2026-12-27 · implementation `54c680d` · owner manual acceptance PASSED · Phase 5 complete.**
 This is a checklist for future decisions. No remote operation is authorized by
 this document. The Dec 26 acceptance was for a different release.
 
@@ -43,7 +43,10 @@ Verify port 3115 is closed and remove the temporary preview directory afterward.
 An abrupt shutdown may require manual cleanup of the temporary files. A restart
 requires a fresh fixture; never reconnect to a persistent database.
 
-## 2. Owner checklist — leave unchecked until personally reviewed
+## 2. Owner checklist — retained for repeat verification
+
+The owner confirmed overall success. Individual checkbox results were not
+reported; the blank boxes below are a reusable checklist for subsequent reviews.
 
 Record **pass / fail / deferred**, role, browser, viewport and any issue for
 each group. Use only synthetic screenshots. Avoid changing grades or memberships
@@ -106,13 +109,22 @@ before checking the expected baseline.
   fixture models shared visibility; actual transfer/reversal and preservation
   are covered by the section integration and browser suites.
 
-**Owner decision:** PENDING · **Reviewer/date:** — · **Revision:** —
+**Owner decision:** PASSED · **Reviewer/date:** Owner, 2026-12-27 · **Local build:** `54c680d`
 
-**Findings or accepted exceptions:** — · **Permission to proceed:** none recorded.
+**Reported exceptions:** none. **Authorization:** Gate 1 local freeze only.
 
 ## 3. Controlled release plan — future, separately authorized gates
 
 ### A. Freeze and review locally
+
+**Gate 1 record, 2026-12-27:** Remote `main` fetched and independently confirmed
+at `2a48d83`. `02c342e` documents the accepted application. The seventh outgoing
+commit, containing this sign-off, is the freeze point. Use its full Git SHA for
+the candidate; any change requires a new comparison and freeze decision.
+Last recorded healthy rollback destination: D3 `dpl_7fmTJCPSgKorNzfgKKyudEdczXKj`
+at `fb1923e9c13c2af529ea8626d408c5f9df5dae68`. The older `cefce99` was D3's
+predecessor. No live check was authorized. If D3 has changed or is unavailable,
+stop and obtain approval for a verified replacement. Gate 2 remains closed.
 
 1. Obtain explicit owner acceptance of the reviewed revision and record all
    exceptions. Treat any unauthorized disclosure, write, lost history or wrong
@@ -142,7 +154,7 @@ before checking the expected baseline.
    Do not inherit a real database URL. Confirm teardown. Compare results with
    the [Phase 4 baseline](../../PROGRESS.md).
 
-### B. Candidate creation and verification
+### B. Candidate creation and verification (Gate 2 — pending approval)
 
 1. Obtain separate publication and candidate authorization. Verify team, project,
    protected Git integration, target, allowed origin and deployment-protection

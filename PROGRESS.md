@@ -10,9 +10,13 @@ Historical deployment references: the original documentation alignment recorded 
 
 ## Current status
 
-### 2026-12-27 — Teacher Students: local implementation and regression approved; manual acceptance pending
+### 2026-12-27 — Teacher Students: owner acceptance passed, Phase 5 complete, Gate 1 local freeze
 
-**Implemented · Automatically verified · Local only.** Phases 0–4 approved. Phase 5 prepares owner review; **owner manual acceptance, candidate verification, promotion and production monitoring are pending**. The Dec 26 sign-off below belongs only to the preceding release. No production state was checked or changed during this preparation.
+**Implemented · Automatically verified · Manually verified locally by owner.** The owner confirmed successful manual acceptance of Teacher Students on the local synthetic preview (`54c680d`, documentation at `02c342e`). Phase 5 is complete. No exceptions were reported. This confirmation covers overall acceptance; individual device and assistive-technology checks were not separately reported.
+
+- **Gate 1:** fetched `origin/main` and confirmed the remote head independently at `2a48d83481360493e57021976ad9ba64371e2f04`. Reviewed six outgoing commits before this documentation-only sign-off: `52493b0` (prior release record), `4227091`, `250a4c8`, `2805cc1`, `54c680d` and `02c342e`. The commit containing this entry is the release freeze point. Changes since the tested implementation are documentation only. Release guards rerun: **8/8 passed**. TypeScript and changed-file ESLint passed. The regression figures below are Phase 4 evidence.
+- **Rollback destination from records:** D3 `dpl_7fmTJCPSgKorNzfgKKyudEdczXKj` at `fb1923e9c13c2af529ea8626d408c5f9df5dae68`, owner-accepted Dec 26. Reconfirm live identity, health and rollback availability before promotion. No schema, migration, dependency, authentication or deployment configuration change is required.
+- **Stopped before Gate 2.** No push, candidate creation, deployment or production access. Candidate verification, promotion and production monitoring remain pending separate approval.
 
 - [Implemented specification and TST-01–05 evidence](docs/specifications/2026-12-20-teacher-students.md) · [Role checklist and controlled release plan](docs/deployment/2026-12-27-teacher-students.md).
 - Phase 0: approved enrollment-based visibility, active section as context/filter, email, cross-subject list and individual detail, status-only inactive rows, detail-only performance and existing grading routes. The owner accepted a labelled sort select for the responsive list.

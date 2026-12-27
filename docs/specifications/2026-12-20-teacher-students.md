@@ -1,7 +1,7 @@
 # Teacher Students — implemented specification
 
-- **Status (2026-12-27):** Implemented locally through `54c680d`; Phases 0–4 approved.
-  [Owner acceptance and release gates](../deployment/2026-12-27-teacher-students.md) are pending.
+- **Status (2026-12-27):** Owner manual acceptance passed for local build `54c680d`.
+  Phase 5 complete. [Gate 1 local freeze recorded; Gate 2 pending approval](../deployment/2026-12-27-teacher-students.md).
   Functional rules remain in [`academic-workflows.md`](academic-workflows.md).
 - **Requested:** 2026-12-20 (thesis adviser). Teachers must have a dedicated
   list of their students.
