@@ -437,6 +437,7 @@ test("teacher students: scoped list/detail, section filters, transfer, parity", 
       adaMath2.submissions.map(s => s.assessmentId),
       ["ma3", "ma2", "ma1"] // submittedAt desc
     );
+    assert.ok(adaMath2.submissions.every(s => s.term === "PRELIM" && s.maxScore === 10));
     assert.equal(adaMath2.submissions[2].feedback, "Good");
     assert.equal(adaMath2.submissions[2].displayStatus, "GRADED");
 

@@ -1,15 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { ClipboardCheck, Search, X } from "lucide-react";
+
 import {
-  BanIcon,
-  CircleCheck,
-  CircleXIcon,
-  ClipboardCheck,
-  Clock,
-  Search,
-  X,
-  type LucideIcon
-} from "lucide-react";
+  EnrollmentStatusChip,
+  subjectChipLabel
+} from "@/components/lms/teacher/enrollment-status-chip";
 
 import {
   canonInputClass,
@@ -57,35 +53,6 @@ const selectClass = `${canonInputClass} w-full min-w-0`;
 const filterLabelClass =
   "flex min-w-0 flex-col gap-1.5 text-xs font-bold text-[var(--ov-muted)]";
 
-/**
- * Enrollment status is carried by icon + text + colour together (never
- * colour alone): Approved (check, emerald), Pending (clock, amber wash),
- * Rejected (x, red), Revoked (ban, dashed neutral — lifecycle withdrawal,
- * visually and verbally distinct from an administrative rejection).
- */
-const STATUS_META: Record<
-  ReviewStatus,
-  { icon: LucideIcon; className: string }
-> = {
-  APPROVED: {
-    icon: CircleCheck,
-    className: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
-  },
-  PENDING: {
-    icon: Clock,
-    className: "bg-[var(--ov-amber-bg)] text-[var(--ov-amber-fg)]"
-  },
-  REJECTED: {
-    icon: CircleXIcon,
-    className: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200"
-  },
-  REVOKED: {
-    icon: BanIcon,
-    className:
-      "border border-dashed border-zinc-400 text-zinc-600 dark:border-zinc-500 dark:text-zinc-300"
-  }
-};
-
 const SORT_OPTIONS = [
   { value: "name", label: "Name (A–Z)" },
   { value: "email", label: "Email (A–Z)" },
@@ -96,12 +63,12 @@ const SORT_OPTIONS = [
 const STATUS_VALUES: ReviewStatus[] = ["APPROVED", "PENDING", "REJECTED", "REVOKED"];
 
 /**
- * Teacher Students roster (TST-01/02, Phase 2): one row per unique student
- * in the viewer's subjects (admins: all subjects, read-only Academic
- * Oversight). Section selection is the prominent chip row; search/filter/
- * sort are a server GET form preserving the section choice. Rows are
- * deliberately not links — the detail page is Phase 3, and grading stays on
- * the existing per-assessment pages (awaiting counts carry no link).
+ * Teacher Students roster (TST-01/02): one row per unique student in the
+ * viewer's subjects (admins: all subjects, read-only Academic Oversight).
+ * Section selection is the prominent chip row; search/filter/sort are a
+ * server GET form preserving the section choice. Student names link to the
+ * Phase 3 detail page; awaiting counts deliberately carry no link — grading
+ * stays on the existing per-assessment pages.
  */
 export default async function TeacherStudentsPage({
   searchParams
@@ -398,7 +365,12 @@ export default async function TeacherStudentsPage({
               >
                 <div className="min-w-0">
                   <h2 className="text-base font-bold leading-snug tracking-tight">
-                    {row.student.name}
+                    <Link
+                      href={`/teacher/students/${row.student.id}`}
+                      className="rounded-[4px] text-[var(--ov-fg)] underline-offset-4 hover:text-[var(--ov-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ov-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ov-card)]"
+                    >
+                      {row.student.name}
+                    </Link>
                   </h2>
                   <p className="mt-0.5 text-sm text-[var(--ov-muted)] [overflow-wrap:anywhere]">
                     {row.student.email}
@@ -426,28 +398,13 @@ export default async function TeacherStudentsPage({
                     Subjects
                   </p>
                   <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                    {row.subjects.map((subject) => {
-                      const meta = STATUS_META[subject.status];
-                      const Icon = meta.icon;
-                      const context = [
-                        subject.title,
-                        subject.sectionName,
-                        subject.published ? null : "Draft",
-                        subject.academicYear
-                      ]
-                        .filter(Boolean)
-                        .join(" · ");
-                      return (
-                        <li key={subject.subjectId}>
-                          <span
-                            className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${meta.className}`}
-                          >
-                            <Icon size={13} aria-hidden className="shrink-0" />
-                            {context} — {reviewStatusLabel(subject.status)}
-                          </span>
-                        </li>
-                      );
-                    })}
+                    {row.subjects.map((subject) => (
+                      <li key={subject.subjectId}>
+                        <EnrollmentStatusChip status={subject.status}>
+                          {subjectChipLabel(subject)} — {reviewStatusLabel(subject.status)}
+                        </EnrollmentStatusChip>
+                      </li>
+                    ))}
                   </ul>
                 </div>
 

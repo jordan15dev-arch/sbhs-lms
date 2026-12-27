@@ -13,10 +13,11 @@ import {
 import { apiSignIn, loginAsAdmin } from "./helpers";
 
 /**
- * Teacher Students list (Phase 2, TST-01/02 surface): canon shell, sidebar
+ * Teacher Students list (TST-01/02 surface): canon shell, sidebar
  * integration, prominent section chips (incl. Unassigned), search/filter/
  * sort/pagination, status chips for all four enrollment statuses, awaiting
- * counts without grading links, admin Academic Oversight, student denial.
+ * counts without grading links, detail name links, admin Academic
+ * Oversight, student denial.
  * Fixture rows are synthetic phase5-ts-* inserts on the disposable DB,
  * removed in afterAll so shared-state specs see the seeded baseline again.
  */
@@ -155,9 +156,10 @@ test("teacher students: roster, section chips, filters, pagination, canon respon
     await expect(ada.locator("p", { hasText: "submissions awaiting grading" })).toContainText("1");
     const ben = rowFor(page, "TS Ben Pending");
     await expect(ben).toContainText("Pending");
-    // No functional detail/grading links from rows (Phase 3 not built).
-    await expect(page.locator('a[href^="/teacher/students/"]')).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /TS Ada Approved/ })).toHaveCount(0);
+    // Student names link to the Phase 3 detail page; awaiting counts carry
+    // no grading link (grading stays on per-assessment pages).
+    await expect(page.getByRole("link", { name: "TS Ada Approved", exact: true }))
+      .toHaveAttribute("href", "/teacher/students/phase5-ts-a");
 
     // Pagination at 25/page: seeded 23 + fixture 5 teacher-visible students.
     const resultLine = page.getByText(/^\d+ students? · Page \d+ of \d+$/);
@@ -183,6 +185,7 @@ test("teacher students: roster, section chips, filters, pagination, canon respon
     await expect(rowFor(page, "TS Ada Approved")).toHaveCount(0);
     await expect(rowFor(page, "Phase5 Student One")).toBeVisible();
     await page.getByRole("link", { name: "All sections", exact: true }).click();
+    await expect(page).not.toHaveURL(/section=/);
 
     // Search + status/grade filters + sort, all via URL.
     await page.getByLabel("Search students").fill("TS Ada");
@@ -250,6 +253,11 @@ test("teacher students: roster, section chips, filters, pagination, canon respon
       fullPage: true
     });
     await page.goto("/teacher/students");
+    await expect(rowFor(page, "TS Ada Approved")).toBeVisible();
+    const mobile = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(mobile.violations.filter(v => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     const mobileOverflow = await page.evaluate(() => {
       const el = document.scrollingElement;
       return el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : null;
@@ -278,7 +286,8 @@ test("teacher students: admin oversight is read-only and sees all subjects", asy
   // Admin slice includes the other teacher's offering chip on Eli's row.
   await expect(rowFor(page, "TS Eli Transfer")).toContainText("TS Other Subject");
   await expect(page.getByRole("button", { name: /grade/i })).toHaveCount(0);
-  await expect(page.locator('a[href^="/teacher/students/"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "TS Eli Transfer", exact: true }))
+    .toHaveAttribute("href", "/teacher/students/phase5-ts-e");
 });
 
 test("teacher students: student sessions are denied server-side", async ({ browser }) => {

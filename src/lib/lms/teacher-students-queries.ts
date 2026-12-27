@@ -31,6 +31,7 @@ import {
   type TermGradeView,
   type TermView
 } from "./student-queries";
+import type { TermValue } from "./terms";
 
 export const TEACHER_STUDENTS_PAGE_SIZE = 25;
 export const UNASSIGNED_SECTION_FILTER = "unassigned";
@@ -105,6 +106,8 @@ export type TeacherStudentSubmission = {
   assessmentId: string;
   assessmentTitle: string;
   type: AssessmentType;
+  term: TermValue;
+  maxScore: number;
   status: "IN_PROGRESS" | "SUBMITTED" | "GRADED";
   displayStatus: DisplayStatus;
   score: number | null;
@@ -125,6 +128,8 @@ export type TeacherStudentDetailSubject = {
   title: string;
   published: boolean;
   juniorHighWorkflow: boolean;
+  sectionName: string | null;
+  academicYear: string | null;
   gradeLevel: { id: string; code: string; name: string };
   enrollment: {
     id: string;
@@ -494,6 +499,12 @@ export async function getTeacherStudentDetail(
           title: true,
           published: true,
           juniorHighWorkflow: true,
+          academicYear: true,
+          sectionAssignments: {
+            where: { endedAt: null },
+            take: 1,
+            select: { section: { select: { name: true } } }
+          },
           subjectDefinition: {
             select: { gradeLevel: { select: { id: true, code: true, name: true } } }
           }
@@ -525,6 +536,8 @@ export async function getTeacherStudentDetail(
         title: enrollment.subject.title,
         published: enrollment.subject.published,
         juniorHighWorkflow: enrollment.subject.juniorHighWorkflow,
+        sectionName: enrollment.subject.sectionAssignments[0]?.section.name ?? null,
+        academicYear: enrollment.subject.academicYear,
         gradeLevel: enrollment.subject.subjectDefinition.gradeLevel,
         enrollment: {
           id: enrollment.id,
@@ -563,6 +576,7 @@ export async function getTeacherStudentDetail(
             acceptUntil: true,
             maxScore: true,
             subjectTermId: true,
+            subjectTerm: { select: { term: true } },
             submissions: {
               where: { studentId },
               select: {
@@ -664,6 +678,8 @@ export async function getTeacherStudentDetail(
             assessmentId: assessment.id,
             assessmentTitle: assessment.title,
             type: assessment.type,
+            term: assessment.subjectTerm.term,
+            maxScore: Number(assessment.maxScore),
             status: submission.status,
             displayStatus: deriveDisplayStatus({
               status: submission.status,
