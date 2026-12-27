@@ -35,7 +35,11 @@ test("admin pages: axe scan, screenshots, no page-level horizontal overflow", as
       (violation) => violation.impact === "serious" || violation.impact === "critical"
     );
     expect(
-      blocking.map((v) => `${v.id}: ${v.nodes.length} node(s)`),
+      blocking.map(v => ({
+        rule: v.id,
+        // Keep selectors and measured contrast for intermittent failures.
+        nodes: v.nodes.map(({ target, failureSummary }) => ({ target, failureSummary }))
+      })),
       `${target.name} serious/critical axe violations`
     ).toEqual([]);
 
@@ -127,7 +131,7 @@ test("keyboard alone reaches a Manage button on Users", async ({ page }) => {
 test("manage focus return holds under reduced motion and CPU throttling", async ({ page }) => {
   await loginAsAdmin(page);
   await page.goto("/admin/users");
-  await page.getByLabel(/search by email/i).fill(PHASE5_EMAILS.student2);
+  await page.getByRole("textbox", { name: "Search by email", exact: true }).fill(PHASE5_EMAILS.student2);
   const manage = page.getByRole("button", { name: /Manage Phase5 Student Two/ });
   await expect(manage).toBeVisible({ timeout: 15_000 });
 

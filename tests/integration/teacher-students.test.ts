@@ -35,6 +35,7 @@ test("teacher students: scoped list/detail, section filters, transfer, parity", 
   } = await import("@/lib/lms/teacher-students-queries");
   const { curriculumProgress, examEligibility } = await import("@/lib/lms/curriculum");
   const { computeProvisional } = await import("@/lib/lms/grades");
+  const { getStudentSubjectPage } = await import("@/lib/lms/student-queries");
   try {
     const directory = "prisma/migrations";
     const migrations = (await readdir(directory, { withFileTypes: true }))
@@ -432,6 +433,19 @@ test("teacher students: scoped list/detail, section filters, transfer, parity", 
     assert.equal(midtermView.final?.finalGrade, 87);
     assert.equal(midtermView.final?.activitiesPct, 90);
     assert.equal(midtermView.provisional.grade, null);
+
+    // Compare the two actual page queries, including unpublished slots,
+    // eligibility reasons, the frozen snapshot and the unconfigured term.
+    for (const term of adaMath2.terms) {
+      const student = await getStudentSubjectPage("sA", mathMab.id, term.term);
+      assert.ok(student);
+      assert.equal(student.selectedTerm, term.term);
+      assert.deepEqual(term.curriculum, student.curriculum);
+      assert.deepEqual(term.examEligibility, student.examEligibility);
+      assert.deepEqual(term.provisional, student.grade.provisional);
+      assert.deepEqual(term.final, student.grade.final);
+    }
+    assert.equal(await getStudentSubjectPage("sX", mathMab.id), null);
 
     assert.deepEqual(
       adaMath2.submissions.map(s => s.assessmentId),

@@ -83,6 +83,14 @@ type Exam = { subjectTermId: string; scope: string; dueAt: Date | null; acceptUn
 /** Called under the term, subject, actor and approved enrollment locks. */
 export async function examEligibility(tx: Tx, exam: Exam, enrollment: { id: string; studentId: string },
   confirmed: boolean, now: Date) {
+  const result = await curriculumAndExamEligibility(tx, exam, enrollment, confirmed, now);
+  return result?.eligibility ?? null;
+}
+
+/** Return the precise progress used by the gate for read-only performance views.
+ * The gate always calculates fresh progress with the supplied transaction. */
+export async function curriculumAndExamEligibility(tx: Tx, exam: Exam, enrollment: { id: string; studentId: string },
+  confirmed: boolean, now: Date) {
   if (exam.scope !== "TERM") return null;
   const term = await tx.subjectTerm.findUniqueOrThrow({
     where: { id: exam.subjectTermId }, include: { subject: { select: { juniorHighWorkflow: true } } }
@@ -106,7 +114,7 @@ export async function examEligibility(tx: Tx, exam: Exam, enrollment: { id: stri
     total: m.components.length,
     components: m.components.filter(c => !c.complete)
   })).filter(m => m.components.length > 0);
-  return { reason, opensAt, statusLabel, configured, completed, required, incompleteModules };
+  return { progress, eligibility: { reason, opensAt, statusLabel, configured, completed, required, incompleteModules } };
 }
 
 export type CurriculumChange =

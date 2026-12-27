@@ -23,7 +23,7 @@ import type {
 } from "@/generated/prisma/client";
 
 import { deriveDisplayStatus, type DisplayStatus } from "./assessment-status";
-import { curriculumProgress, examEligibility } from "./curriculum";
+import { curriculumAndExamEligibility, type curriculumProgress, type examEligibility } from "./curriculum";
 import { computeProvisional, type GradeResult } from "./grades";
 import {
   buildTermViews,
@@ -252,103 +252,56 @@ export async function getTeacherStudents(
         : {})
   };
 
-  const [enrollments, memberships] = await Promise.all([
-    prisma.enrollment.findMany({
+  // Keep the existing locale-aware ordering. Only fetch the sort keys
+  // before pagination; the full offering data belongs to the page below.
+  const matching: Prisma.EnrollmentWhereInput = {
+    ...(status ? { reviewStatus: status } : {}),
+    subject: subjectWhere
+  };
+  const [students, sections] = await Promise.all([
+    prisma.user.findMany({
       where: {
-        ...(status ? { reviewStatus: status } : {}),
-        subject: subjectWhere,
-        student: studentWhere
+        ...studentWhere,
+        enrollments: { some: matching }
       },
-      orderBy: [{ subject: { title: "asc" } }, { enrolledAt: "asc" }, { id: "asc" }],
       select: {
-        studentId: true,
-        enrolledAt: true,
-        reviewStatus: true,
-        student: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            sectionMemberships: {
-              where: { endedAt: null },
-              take: 1,
-              select: { section: { select: activeSectionSelect } }
-            }
-          }
+        id: true,
+        name: true,
+        email: true,
+        sectionMemberships: {
+          where: { endedAt: null },
+          take: 1,
+          select: { section: { select: activeSectionSelect } }
         },
-        subject: {
-          select: {
-            id: true,
-            title: true,
-            published: true,
-            academicYear: true,
-            sectionAssignments: {
-              where: { endedAt: null },
-              take: 1,
-              select: { section: { select: { name: true } } }
-            },
-            subjectDefinition: {
-              select: { gradeLevel: { select: { id: true, code: true, name: true } } }
-            }
-          }
+        enrollments: {
+          where: matching,
+          orderBy: { enrolledAt: "desc" },
+          take: 1,
+          select: { enrolledAt: true }
         }
       }
     }),
     // Section filter options: distinct active sections among students with
     // any enrollment in viewer-scoped subjects, ignoring other filters.
-    prisma.studentSectionMembership.findMany({
+    prisma.section.findMany({
       where: {
-        endedAt: null,
-        student: { enrollments: { some: { subject: scope } } }
+        memberships: {
+          some: { endedAt: null, student: { enrollments: { some: { subject: scope } } } }
+        }
       },
-      select: { section: { select: activeSectionSelect } }
+      select: activeSectionSelect
     })
   ]);
 
-  const sectionOptions = new Map<string, TeacherStudentSection>();
-  for (const row of memberships) {
-    if (!sectionOptions.has(row.section.id)) {
-      sectionOptions.set(row.section.id, row.section);
-    }
-  }
-  const sections = [...sectionOptions.values()].sort(compareSections);
-
-  const byStudent = new Map<
-    string,
-    Omit<TeacherStudentRow, "awaitingGradingCount">
-  >();
-  for (const enrollment of enrollments) {
-    let row = byStudent.get(enrollment.studentId);
-    if (!row) {
-      row = {
-        student: {
-          id: enrollment.student.id,
-          name: enrollment.student.name,
-          email: enrollment.student.email
-        },
-        section: enrollment.student.sectionMemberships[0]?.section ?? null,
-        subjects: [],
-        mostRecentEnrolledAt: enrollment.enrolledAt
-      };
-      byStudent.set(enrollment.studentId, row);
-    }
-    row.subjects.push({
-      subjectId: enrollment.subject.id,
-      title: enrollment.subject.title,
-      published: enrollment.subject.published,
-      gradeLevel: enrollment.subject.subjectDefinition.gradeLevel,
-      sectionName: enrollment.subject.sectionAssignments[0]?.section.name ?? null,
-      academicYear: enrollment.subject.academicYear,
-      status: enrollment.reviewStatus,
-      enrolledAt: enrollment.enrolledAt
-    });
-    if (enrollment.enrolledAt > row.mostRecentEnrolledAt) {
-      row.mostRecentEnrolledAt = enrollment.enrolledAt;
-    }
-  }
-
-  const all = [...byStudent.values()];
-  type StudentRowDraft = Omit<TeacherStudentRow, "awaitingGradingCount">;
+  sections.sort(compareSections);
+  type StudentRowDraft = Omit<TeacherStudentRow, "awaitingGradingCount" | "subjects">;
+  const all: StudentRowDraft[] = students.flatMap(({ enrollments, sectionMemberships, ...student }) =>
+    enrollments.map(({ enrolledAt }) => ({
+      student,
+      section: sectionMemberships[0]?.section ?? null,
+      mostRecentEnrolledAt: enrolledAt
+    }))
+  );
   const byNameThenId = (a: StudentRowDraft, b: StudentRowDraft) =>
     compareText(a.student.name, b.student.name) ||
     compareText(a.student.email, b.student.email) ||
@@ -449,9 +402,11 @@ export async function getTeacherStudents(
   );
 
   return {
-    rows: pageRows.map((row) => ({
+    // A concurrent reassignment can remove the last visible offering.
+    // Never fall back to stale chips from an earlier authorization check.
+    rows: pageRows.filter(row => chipsByStudent.has(row.student.id)).map((row) => ({
       ...row,
-      subjects: chipsByStudent.get(row.student.id) ?? row.subjects,
+      subjects: chipsByStudent.get(row.student.id)!,
       awaitingGradingCount: awaitingByStudent.get(row.student.id) ?? 0
     })),
     total,
@@ -602,22 +557,14 @@ export async function getTeacherStudentDetail(
       const terms: TeacherStudentTerm[] = await Promise.all(
         buildTermViews(termRows).map(async (term) => {
           const termAssessments = term.id ? (byTerm.get(term.id) ?? []) : []
-          const curriculum =
-            term.id && enrollment.subject.juniorHighWorkflow
-              ? await curriculumProgress(prisma, term.id, {
-                  id: enrollment.id,
-                  studentId
-                })
-              : null;
-
           const termExam =
             termAssessments.find((row) => row.scope === "TERM") ?? null;
           const examConfirmed =
             !!termExam?.submissions[0] &&
             termExam.submissions[0].status !== "IN_PROGRESS";
-          const eligibility =
-            curriculum && term.id
-              ? await examEligibility(
+          const performance =
+            enrollment.subject.juniorHighWorkflow && term.id
+              ? await curriculumAndExamEligibility(
                   prisma,
                   termExam
                     ? {
@@ -668,7 +615,13 @@ export async function getTeacherStudentDetail(
             if (snapshot) final = toTermGradeView(snapshot);
           }
 
-          return { ...term, curriculum, examEligibility: eligibility, provisional, final };
+          return {
+            ...term,
+            curriculum: performance?.progress ?? null,
+            examEligibility: performance?.eligibility ?? null,
+            provisional,
+            final
+          };
         })
       );
 
