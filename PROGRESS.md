@@ -1,14 +1,26 @@
 # SBSH-LMS progress
 
-Last documentation update: **2026-12-26**. Current deployment and local Gate A evidence are recorded below. Older entries describe the state at their respective checkpoints.
+Last documentation update: **2026-12-27**. Older entries describe the state at their respective checkpoints.
 
 This file records evidence, not intentions. Status labels:
 
 `Implemented` · `Automatically verified` · `Deployed` · `Manually verified` · `Pending operational configuration` · `Planned` · `Known limitation`
 
-“Deployed” refers to application revision `2274bb9`. Automated tests recorded here were **not rerun** during the documentation alignment; the results are the last recorded evidence. **Superseding note (2026-12-13):** current production is revision `fc6c942` (deployment `dpl_GcFqGsDoUi8YarmSx5WDHvBQkTH1`) on the December 8 recovery database migrated to the 10-migration `fc6c942` schema — see the 2026-12-13 log entry and `docs/deployment/recovery-2026-12-13-p3005.md`.
+Historical deployment references: the original documentation alignment recorded `2274bb9` without rerunning tests. On 2026-12-13, `fc6c942` (deployment `dpl_GcFqGsDoUi8YarmSx5WDHvBQkTH1`) superseded it on the December 8 recovery database with the 10-migration `fc6c942` schema — see the 2026-12-13 log entry and `docs/deployment/recovery-2026-12-13-p3005.md`. See the latest dated promotion entry below for the last recorded deployment.
 
 ## Current status
+
+### 2026-12-27 — Teacher Students: local implementation and regression approved; manual acceptance pending
+
+**Implemented · Automatically verified · Local only.** Phases 0–4 approved. Phase 5 prepares owner review; **owner manual acceptance, candidate verification, promotion and production monitoring are pending**. The Dec 26 sign-off below belongs only to the preceding release. No production state was checked or changed during this preparation.
+
+- [Implemented specification and TST-01–05 evidence](docs/specifications/2026-12-20-teacher-students.md) · [Role checklist and controlled release plan](docs/deployment/2026-12-27-teacher-students.md).
+- Phase 0: approved enrollment-based visibility, active section as context/filter, email, cross-subject list and individual detail, status-only inactive rows, detail-only performance and existing grading routes. The owner accepted a labelled sort select for the responsive list.
+- `4227091` — scoped roster/detail reads. `250a4c8` — Teaching → Students, section chips, search, filters, ordering, paging and awaiting-grading counts. `2805cc1` — linked names, term navigation, completion, exam reasons, provisional grades, frozen snapshots, submission feedback and grading links. `54c680d` — reduced duplicate reads, added parity and scale coverage and improved accessibility diagnostics.
+- Access: teacher assignment plus enrollment, any status for inclusion; approved only for performance. Current membership never grants access. Out-of-scope detail uses `notFound()`. Admin oversight and impersonation remain read-only. No new writes, schema changes or feature migrations.
+- Phase 4 local results at the implementation checkpoint: **91/91** unit/integration (62 unit, 29 integration), **67/67** PostgreSQL concurrency, **8/8** release guards, **42 passed / 1 intentional mobile zoom skip** in the full browser suite. After a focus-test locator change, accessibility rerun **9 passed / 1 same skip**. Production build and start against disposable synthetic data, TypeScript, changed-file ESLint and whitespace checks passed. Test-only initialization used existing SQL with explicit authorization.
+- Disposable PostgreSQL 18 benchmark **1/1**: 2,000 students, 50 teachers, 50 sections, 400 offerings, 16,000 enrollments, 160,000 submissions. Same-data medians in ms (`2805cc1` → `54c680d`, one warm-up then 11 samples each): teacher roster 30 → 16, admin roster 269 → 58, admin search 19 → 7, teacher detail 38 → 19, admin detail 213 → 102. Local results exclude network and concurrent production traffic.
+- Known limitations: in-memory sorting of matching students, all-term detail reads, simulated mobile, outstanding physical-device and assistive-technology checks. Earlier Admin Users contrast finding absent in 24 targeted scans; cause unresolved. A separate duplicate search-input locator was corrected. Repository-wide lint **50 errors / 55 warnings** outside the change is separate maintenance. No unrelated cleanup included.
 
 ### 2026-12-26 — Owner manual production acceptance; Teacher redesign and candidate-authentication release complete
 
